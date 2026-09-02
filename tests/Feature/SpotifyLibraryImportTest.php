@@ -14,6 +14,16 @@ class SpotifyLibraryImportTest extends TestCase
 {
     use RefreshDatabase;
 
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        config([
+            'services.spotify.client_id' => 'client-id',
+            'services.spotify.client_secret' => 'client-secret',
+        ]);
+    }
+
     private function connectedUser(bool $expired = false): User
     {
         $user = User::forceCreate([
@@ -368,6 +378,34 @@ class SpotifyLibraryImportTest extends TestCase
             ->assertJson(['success' => false]);
 
         Http::assertNothingSent();
+    }
+
+    public function test_explains_missing_server_credentials(): void
+    {
+        Http::fake();
+        config(['services.spotify.client_id' => null, 'services.spotify.client_secret' => null]);
+
+        $error = $this->actingAs($this->plainUser())
+            ->postJson('/spotify-library', ['action' => 'plan', 'profile' => 'https://open.spotify.com/user/matei'])
+            ->assertOk()
+            ->assertJson(['success' => false])
+            ->json('error');
+
+        $this->assertStringContainsString('SPOTIFY_CLIENT_ID', $error);
+        Http::assertNothingSent();
+    }
+
+    public function test_explains_rejected_server_credentials(): void
+    {
+        Http::fake(['accounts.spotify.com/*' => Http::response(['error' => 'invalid_client'], 400)]);
+
+        $error = $this->actingAs($this->plainUser())
+            ->postJson('/spotify-library', ['action' => 'plan', 'profile' => 'https://open.spotify.com/user/matei'])
+            ->assertOk()
+            ->assertJson(['success' => false])
+            ->json('error');
+
+        $this->assertStringContainsString('rejected', $error);
     }
 
     public function test_rejects_a_link_that_is_not_a_profile(): void
