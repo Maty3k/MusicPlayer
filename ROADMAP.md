@@ -86,6 +86,14 @@ Last reviewed: 2026-12-21.
 
 ## Decisions to make
 
+- [ ] **Desktop Now Playing on smaller screens (about 1024x768 and
+      below).** The lyrics sit under the turntable with only a 28px strip
+      showing, so the sung line and the lyric controls are below the fold
+      and nothing scrolls them into view. Showing a 3–4 line lyrics box
+      means shrinking the turntable from about 660px to about 470px wide
+      at 1024x768. Pick one: a smaller turntable, lyrics beside it from a
+      lower width, or keep it as it is.
+
 - [ ] **The mobile app (`MusicPlayerMobile/`).** Its README calls it
       unverified scaffolding. It targets the pre-Laravel PHP API
       (`save-music.php`, `config.php`), which no longer exists. Since then
@@ -111,6 +119,17 @@ Last reviewed: 2026-12-21.
 
 ## Done
 
+- 2026-12-21: Lyrics pick the song's own language (title and artist must
+  match, then the script most entries of the played version agree on);
+  "Other lyrics" switches and is remembered per song. LRC offsets,
+  repeated timestamps and instrumental breaks are timed right.
+  `lyrics-check` covers it.
+- 2026-12-21: Phone landscape is a split: playlist left, playing song
+  right with the full transport; the installed app may rotate.
+  `landscape-check` covers it.
+- 2026-12-21: A UI audit's fixes: broken covers fall back to the ♪, and
+  the phone lyrics' expand chip and "0s" chip no longer overlap or squash.
+  `ui-fixes-check` covers them.
 - 2026-12-21: `composer update` within the constraints (Laravel 13.38 →
   13.48, Symfony 8.1 → 8.2, Guzzle kept on 7.x): `composer audit` is clean.
   `UploadSongTest` now expects Laravel to refuse a file hidden behind an
