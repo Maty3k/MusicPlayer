@@ -2,6 +2,7 @@
 
 use App\Http\Middleware\EndSessionsOnPasswordChange;
 use App\Http\Middleware\SecurityHeaders;
+use App\Support\ErrorAlerts;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -30,6 +31,12 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->append(SecurityHeaders::class);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
+        // Every reported error (not validation, 404s or sign-in failures) is
+        // still logged, and also emailed when ERROR_ALERTS_TO is set
+        $exceptions->report(function (Throwable $e): void {
+            ErrorAlerts::exception($e);
+        });
+
         // settings/* is consumed by fetch() in the Settings modal, and
         // cloud-music/* by the Cloudflare source (fetch, an upload, <audio>) —
         // validation and auth failures must come back as JSON, not redirects.
