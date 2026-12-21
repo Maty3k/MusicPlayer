@@ -18,7 +18,7 @@ namespace App\Support;
 class AppBuild
 {
     /** Under public/: what player.blade.php loads with ?v= (AppVersionTest keeps the two in step). */
-    public const ASSETS = ['css/styles.css', 'vendor/gif.js/gif.js', 'js/player-debug.js', 'js/gif-maker.js', 'js/song-scanner.js', 'js/script.js', 'js/cloud-music.js'];
+    public const ASSETS = ['css/styles.css', 'vendor/gif.js/gif.js', 'js/player-debug.js', 'js/gif-maker.js', 'js/song-scanner.js', 'js/spotify-playback.js', 'js/script.js', 'js/cloud-music.js'];
 
     /** The build's number: a Unix time. */
     public static function id(): int
