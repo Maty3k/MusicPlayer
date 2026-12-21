@@ -101,8 +101,12 @@ class UploadSongTest extends TestCase
         // A hand-made request: an empty text part and a file part, both named cover.
         $res = $this->actingAs($user)->call('POST', '/upload-song', ['cover' => ''], [], ['audio' => $this->makeMp3(), 'cover' => $page]);
 
-        $res->assertOk()->assertJson(['success' => true, 'cover' => '']);
-        $this->assertCount(1, Storage::disk('local')->files("music/{$user->id}"));
+        // Laravel 13.38 let the empty text part hide the file from validation
+        // (the controller then stored only what was validated); later 13.x
+        // releases validate the file itself, so the request is refused. Either
+        // way the unchecked page must never be stored.
+        $res->assertSessionHasErrors('cover');
+        $this->assertCount(0, Storage::disk('local')->files("music/{$user->id}"));
     }
 
     public function test_rejects_non_audio_and_traversal_probes(): void

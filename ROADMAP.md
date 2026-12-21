@@ -9,7 +9,7 @@ Last reviewed: 2026-12-21.
 
 ## Now: make the base safe and green
 
-- [ ] **Clear the security advisories.** `composer audit --locked` on
+- [x] **Clear the security advisories.** `composer audit --locked` on
       `origin/main` reports 85 advisories in 14 packages, most of them in
       `laravel/framework` (28), `symfony/http-foundation` (13),
       `symfony/http-kernel` (9), `guzzlehttp/guzzle` (6), `symfony/mime` (6)
@@ -20,7 +20,7 @@ Last reviewed: 2026-12-21.
 - [ ] **Bring `safer-song-edits` up to date with `origin/main` and merge
       it.** It is 2 commits ahead and 10 behind (the `security-updates` merge).
       The two merge cleanly.
-- [ ] **Stop the PHP tests depending on the local `.env`.** With
+- [x] **Stop the PHP tests depending on the local `.env`.** With
       `SPOTIFY_CLIENT_ID` set locally, 2 tests in `PhoneYouPageTest` fail
       because the You page then says "…, Spotify". Add
       `<env name="SPOTIFY_CLIENT_ID" value=""/>` (and any other optional keys:
@@ -111,5 +111,11 @@ Last reviewed: 2026-12-21.
 
 ## Done
 
+- 2026-12-21: `composer update` within the constraints (Laravel 13.38 →
+  13.48, Symfony 8.1 → 8.2, Guzzle kept on 7.x): `composer audit` is clean.
+  `UploadSongTest` now expects Laravel to refuse a file hidden behind an
+  empty field of the same name, which later 13.x releases do.
+- 2026-12-21: `phpunit.xml` blanks the Spotify and Gemini keys, so the tests
+  pass with a filled-in local `.env`.
 - 2026-12-21: Restored `public/vendor/gif.js`. Deleting it in a working copy
   made the player page return 500.

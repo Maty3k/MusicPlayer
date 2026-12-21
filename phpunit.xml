@@ -32,6 +32,10 @@
         <!-- The Cloudflare source stays off whatever a local .env says; its tests set it themselves -->
         <env name="CLOUD_MUSIC_URL" value=""/>
         <env name="CLOUD_MUSIC_TOKEN" value=""/>
+        <!-- Optional services stay off, so a key in a local .env can't change the pages under test. -->
+        <env name="SPOTIFY_CLIENT_ID" value=""/>
+        <env name="SPOTIFY_CLIENT_SECRET" value=""/>
+        <env name="GEMINI_API_KEY" value=""/>
         <env name="PULSE_ENABLED" value="false"/>
         <env name="TELESCOPE_ENABLED" value="false"/>
         <env name="NIGHTWATCH_ENABLED" value="false"/>
