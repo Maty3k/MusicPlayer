@@ -17,9 +17,8 @@ Last reviewed: 2026-12-21.
       constraints (Laravel 13.19 → 13.48 at the time of writing), run both
       test suites, and deploy. The live site at music4u.online is probably
       running these versions too.
-- [ ] **Bring `safer-song-edits` up to date with `origin/main` and merge
-      it.** It is 2 commits ahead and 10 behind (the `security-updates` merge).
-      The two merge cleanly.
+- [x] **`safer-song-edits` is already merged.** Its two commits are on
+      `origin/main`; the branch can be deleted with the others below.
 - [x] **Stop the PHP tests depending on the local `.env`.** With
       `SPOTIFY_CLIENT_ID` set locally, 2 tests in `PhoneYouPageTest` fail
       because the You page then says "…, Spotify". Add
@@ -39,7 +38,7 @@ Last reviewed: 2026-12-21.
     the branch.
   - Delete the merged branches (`cloudflare-offline`, `cloudflare-source`,
     `iphone-polish`, `queue-and-updates`, `queue-everywhere`,
-    `security-updates`) locally and on GitHub.
+    `security-updates`, `safer-song-edits`) locally and on GitHub.
   - `local-wip` (2026-08-07) holds the only copy of the fuller Expo app and
     the deepsec workspace. Keep it until the mobile decision below is made.
 
