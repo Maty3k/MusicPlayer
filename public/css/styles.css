@@ -4536,6 +4536,17 @@ body.song-dragging .song-list-item { transition: none; }
     opacity: 0.35;
 }
 
+/* "Other lyrics" only when LRCLIB has another language or wording. It
+   switches unsynced lyrics too, so .no-sync doesn't hide it. */
+.lyrics-controls .lyrics-ctrl-version {
+    display: none;
+}
+
+.lyrics-controls.has-versions .lyrics-ctrl-version {
+    display: flex;
+    visibility: visible;
+}
+
 .sleeve-lyrics::-webkit-scrollbar {
     display: none;
 }
@@ -9239,6 +9250,16 @@ html[data-theme="greenroom"] {
     #lyricsOffsetPlus,
     .lyrics-ctrl-toggle {
         display: none;
+    }
+
+    .lyrics-controls.has-versions .lyrics-ctrl-version {
+        display: none;
+    }
+
+    body.m-lyrics-open .lyrics-controls.has-versions .lyrics-ctrl-version {
+        display: flex;
+        align-items: center;
+        justify-content: center;
     }
 
     body.m-lyrics-open #lyricsOffsetMinus,
