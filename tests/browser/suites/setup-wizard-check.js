@@ -294,7 +294,9 @@ const check = (name, ok, info) => results.push({ name, ok: !!ok, info });
         check('D3 Tab from the heading reaches Get started; Enter → your name, focus on its heading', t1 === 'Get started' && s.step === 'name' && s.active === 'setupTitleName', { t1, s });
         await p.keyboard.press('Tab');
         const t2 = await p.evaluate(() => document.activeElement && document.activeElement.id);
-        await p.keyboard.press('Control+A');
+        // Select all: Ctrl on Linux and Windows, Cmd on a Mac (Ctrl+A there
+        // only jumps to the start, so the name was typed in front of the old one)
+        await p.keyboard.press('ControlOrMeta+A');
         await p.keyboard.type('Desk Person');
         await p.keyboard.press('Enter'); await wait(p, 900);
         s = await look(p);

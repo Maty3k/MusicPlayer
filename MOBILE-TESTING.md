@@ -331,9 +331,15 @@ Browser suite: `tests/browser/suites/onboarding-check.js`.
 
 ## Rotation
 
-- [ ] Rotate mid-song in the browser (not the PWA — it's portrait-locked):
-  landscape shows track list + compact now-playing + dock; rotating back
-  restores the portrait shell; nothing gets stuck.
+- [ ] Rotate mid-song, in the browser and in the installed app:
+  the player screen splits into the playlist on the left and the playing
+  song on the right (cover, title, lyrics, progress, shuffle / previous /
+  play / next / repeat), with no dock over it; rotating back restores the
+  portrait shell; nothing gets stuck.
+- [ ] In the landscape split: drag the progress bar with a thumb (it seeks
+  where you let go), scroll the list without moving the right side, and
+  check the notch side keeps clear of the list and the controls.
+- [ ] "← Crate" in landscape brings the dock back.
 - [ ] Landscape (wider than 600px — most phones) has no tab bar: the full
   crate (Search, Stats, Settings buttons) shows. Very small phones
   (568x320) keep the phone layout, tabs included. Rotating from the Search or Library tab lands on Home

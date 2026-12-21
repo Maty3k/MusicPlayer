@@ -4536,6 +4536,17 @@ body.song-dragging .song-list-item { transition: none; }
     opacity: 0.35;
 }
 
+/* "Other lyrics" only when LRCLIB has another language or wording. It
+   switches unsynced lyrics too, so .no-sync doesn't hide it. */
+.lyrics-controls .lyrics-ctrl-version {
+    display: none;
+}
+
+.lyrics-controls.has-versions .lyrics-ctrl-version {
+    display: flex;
+    visibility: visible;
+}
+
 .sleeve-lyrics::-webkit-scrollbar {
     display: none;
 }
@@ -9196,6 +9207,14 @@ html[data-theme="greenroom"] {
         text-shadow: 0 0 14px rgba(212, 165, 116, 0.35);
     }
 
+    /* The preview's expand chip sits bottom-right; on a short preview a
+       wrapped sung line ran under it. Keep the text out of its lane, on
+       both sides so the lines stay centred. Full screen has no chip there. */
+    body:not(.m-lyrics-open) .sleeve-lyrics {
+        padding-left: 54px;
+        padding-right: 54px;
+    }
+
     /* Controls float as glass chips on the card corner; the offset-nudge
        cluster only appears in full-screen mode, where syncing matters.
        In the preview the chip lives bottom-right, over the mask-faded
@@ -9241,6 +9260,16 @@ html[data-theme="greenroom"] {
         display: none;
     }
 
+    .lyrics-controls.has-versions .lyrics-ctrl-version {
+        display: none;
+    }
+
+    body.m-lyrics-open .lyrics-controls.has-versions .lyrics-ctrl-version {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+
     body.m-lyrics-open #lyricsOffsetMinus,
     body.m-lyrics-open #lyricsOffsetPlus,
     body.m-lyrics-open .lyrics-ctrl-toggle {
@@ -9254,6 +9283,12 @@ html[data-theme="greenroom"] {
         align-items: center;
         justify-content: center;
         font-variant-numeric: tabular-nums;
+        /* The same pill as the buttons beside it (it had their border but
+           its text's 14px height) */
+        align-self: stretch;
+        min-height: 36px;
+        min-width: 48px;
+        padding: 0 10px;
     }
 
     #mLyricsExpand {
@@ -19885,4 +19920,400 @@ html.dv2 #mSearchResults .m-sr-yt .search-result-info { padding-right: 34px; }
     body:not(.m-playing) .song-list-playing-indicator span { animation-play-state: paused; }
     .sleeve-progress-fill { transition: none; }
     .sleeve-progress-knob { transition: opacity 0.2s; }
+}
+
+/* ============================================================
+   PHONE LANDSCAPE: list + player. A phone on its side (the landscape
+   shell: wider than 600px, at most 500px tall, touch) splits the player
+   screen in two: the playlist on the left, the playing song on the right
+   with its cover, names, lyrics, progress and the full transport. The
+   dock would repeat the right side and covered both, so it steps aside
+   while the split shows (the crate keeps it). Last in the file: these win
+   the older landscape rules above at equal specificity.
+   ============================================================ */
+@media (min-width: 601px) and (max-height: 500px) and (pointer: coarse) {
+    html:not(.app-shell) body:has(#musicPlayerView.active) #mDock {
+        display: none;
+    }
+
+    html:not(.app-shell) #musicPlayerView.active {
+        --m-land-pad: 12px;
+    }
+
+    /* ---- Left: the list, with a header that leaves it room ---- */
+    html:not(.app-shell) #musicPlayerView.active .music-sidebar {
+        width: calc(clamp(300px, 44vw, 420px) + env(safe-area-inset-left, 0px));
+        flex: 0 0 auto;
+        display: flex;
+        flex-direction: column;
+        min-height: 0;
+        height: 100%;
+        padding-top: max(6px, env(safe-area-inset-top, 0px));
+    }
+
+    html:not(.app-shell) #musicPlayerView.active .back-to-crate {
+        margin: 0 0 4px 14px;
+        padding: 4px 10px;
+        min-height: 32px;
+        align-self: flex-start;
+    }
+
+    html:not(.app-shell) #musicPlayerView.active .sidebar-header-area {
+        padding: 2px 14px 8px;
+        flex: 0 0 auto;
+    }
+
+    html:not(.app-shell) #musicPlayerView.active .sidebar-header-row {
+        gap: 8px;
+    }
+
+    html:not(.app-shell) #musicPlayerView.active .music-sidebar-title {
+        font-size: 1.1rem;
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    html:not(.app-shell) #musicPlayerView.active .sidebar-track-count {
+        margin: 0;
+    }
+
+    html:not(.app-shell) #musicPlayerView.active #mFilterInput {
+        margin-top: 6px;
+        height: 32px;
+        min-height: 0;
+        padding-top: 0;
+        padding-bottom: 0;
+    }
+
+    html:not(.app-shell) #musicPlayerView.active .song-list {
+        flex: 1 1 auto;
+        min-height: 0;
+        max-height: none;
+        overflow-y: auto;
+        -webkit-overflow-scrolling: touch;
+        padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+    }
+
+    /* ---- Right: the playing song ---- */
+    html:not(.app-shell) #musicPlayerView.active .music-main {
+        flex: 1 1 auto;
+        min-width: 0;
+        height: 100%;
+        padding: 0 env(safe-area-inset-right, 0px) 0 0;
+        overflow: hidden;
+    }
+
+    html:not(.app-shell) #musicPlayerView.active .turntable-area {
+        display: flex;
+        flex-direction: column;
+        align-items: stretch;
+        justify-content: flex-start;
+        height: 100%;
+        max-height: none;
+        padding: max(var(--m-land-pad), env(safe-area-inset-top, 0px)) 16px
+            calc(6px + env(safe-area-inset-bottom, 0px));
+        box-sizing: border-box;
+    }
+
+    /* The sleeve as a grid: cover beside the names, lyrics below them,
+       then the progress; the transport follows the sleeve */
+    html:not(.app-shell) #musicPlayerView.active .vinyl-sleeve {
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr);
+        grid-template-rows: auto minmax(0, 1fr) auto;
+        grid-template-areas:
+            "art  info"
+            "lyr  lyr"
+            "prog prog";
+        column-gap: 14px;
+        width: 100%;
+        max-width: 640px;
+        margin: 0 auto;
+        flex: 1 1 auto;
+        min-height: 0;
+        height: auto;
+        padding: 0;
+        /* No card: it cut the cover's corner and sat the progress on its edge */
+        background: transparent;
+        border: none;
+        border-radius: 0;
+        box-shadow: none;
+        overflow: visible;
+    }
+
+    html:not(.app-shell) #musicPlayerView.active .sleeve-art {
+        grid-area: art;
+        display: block;
+        position: relative;
+        width: clamp(64px, 24vh, 104px);
+        height: clamp(64px, 24vh, 104px);
+        border-radius: 10px;
+        overflow: hidden;
+        box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
+        transform: none;
+    }
+
+    html:not(.app-shell) #musicPlayerView.active .sleeve-art img,
+    html:not(.app-shell) #musicPlayerView.active .sleeve-art-placeholder {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+    }
+
+    html:not(.app-shell) #musicPlayerView.active .sleeve-art-placeholder {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 2rem;
+        background: rgba(212, 165, 116, 0.12);
+        color: rgba(242, 232, 216, 0.6);
+    }
+
+    html:not(.app-shell) #musicPlayerView.active .sleeve-mobile-nowplaying {
+        grid-area: info;
+        order: 0;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        align-items: flex-start;
+        gap: 4px;
+        padding: 0;
+        min-width: 0;
+    }
+
+    html:not(.app-shell) #musicPlayerView.active .sleeve-mobile-nowplaying .song-title {
+        font-size: 1.15rem;
+        line-height: 1.25;
+        max-width: 100%;
+        white-space: normal;
+        display: -webkit-box;
+        -webkit-line-clamp: 2;
+        -webkit-box-orient: vertical;
+    }
+
+    html:not(.app-shell) #musicPlayerView.active .sleeve-mobile-nowplaying .song-artist {
+        font-size: 0.85rem;
+        max-width: 100%;
+    }
+
+    html:not(.app-shell) #musicPlayerView.active .sleeve-lyrics-zone {
+        grid-area: lyr;
+        order: 0;
+        display: flex;
+        flex-direction: column;
+        min-height: 0;
+        margin-top: 8px;
+        position: relative;
+    }
+
+    html:not(.app-shell) #musicPlayerView.active .sleeve-lyrics {
+        flex: 1 1 auto;
+        min-height: 0;
+        height: auto;
+        max-height: none;
+        overflow-y: auto;
+        /* The lit line grows 8%: room at the sides so it isn't clipped */
+        padding: 6px 6%;
+    }
+
+    /* Sync, other lyrics and on/off as a small row under the lyrics; the
+       portrait "expand" chevron has no full-screen sheet to open here */
+    html:not(.app-shell) #musicPlayerView.active .lyrics-controls {
+        position: static;
+        display: flex;
+        justify-content: flex-end;
+        gap: 6px;
+        padding: 2px 0 0;
+    }
+
+    html:not(.app-shell) #musicPlayerView.active #lyricsOffsetMinus,
+    html:not(.app-shell) #musicPlayerView.active #lyricsOffsetPlus,
+    html:not(.app-shell) #musicPlayerView.active #lyricsOffsetValue,
+    html:not(.app-shell) #musicPlayerView.active .lyrics-ctrl-toggle {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 32px;
+        height: 28px;
+    }
+
+    html:not(.app-shell) #musicPlayerView.active .lyrics-controls.has-versions .lyrics-ctrl-version {
+        display: flex;
+        min-width: 32px;
+        height: 28px;
+    }
+
+    html:not(.app-shell) #musicPlayerView.active .lyrics-controls.no-sync #lyricsOffsetMinus,
+    html:not(.app-shell) #musicPlayerView.active .lyrics-controls.no-sync #lyricsOffsetPlus,
+    html:not(.app-shell) #musicPlayerView.active .lyrics-controls.no-sync #lyricsOffsetValue,
+    html:not(.app-shell) #musicPlayerView.active #mLyricsExpand {
+        display: none;
+    }
+
+    html:not(.app-shell) #musicPlayerView.active .sleeve-progress {
+        grid-area: prog;
+        order: 0;
+        padding: 6px 0 0;
+        margin: 0;
+    }
+
+    /* A taller hit area for a thumb; the bar itself stays thin */
+    html:not(.app-shell) #musicPlayerView.active .sleeve-progress-bar {
+        position: relative;
+        touch-action: none;
+    }
+
+    html:not(.app-shell) #musicPlayerView.active .sleeve-progress-bar::before {
+        content: '';
+        position: absolute;
+        left: 0;
+        right: 0;
+        top: -12px;
+        bottom: -12px;
+    }
+
+    html:not(.app-shell) #musicPlayerView.active #mTransport {
+        display: flex;
+        order: 0;
+        flex: 0 0 auto;
+        justify-content: space-between;
+        align-items: center;
+        width: min(100%, 360px);
+        margin: 4px auto 0;
+        padding: 0;
+        animation: none;
+    }
+
+    html:not(.app-shell) #musicPlayerView.active #mTransport button {
+        min-width: 44px;
+        min-height: 44px;
+    }
+
+    html:not(.app-shell) #musicPlayerView.active #mTransport #mPlayBtn {
+        width: 56px;
+        height: 56px;
+    }
+
+    /* The portrait transport's look (its rules are portrait-only) */
+    html:not(.app-shell) #musicPlayerView.active #mTransport button {
+        background: none;
+        border: none;
+        color: var(--m-cream);
+        font-family: inherit;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        border-radius: 50%;
+    }
+
+    /* Shuffle/loop carry a tiny caption naming the current mode — three
+       silent states each were unreadable from the icon alone */
+    html:not(.app-shell) #musicPlayerView.active #mTransport #mShuffleBtn,
+    html:not(.app-shell) #musicPlayerView.active #mTransport #mLoopBtn {
+        width: 52px;
+        height: auto;
+        min-height: 48px;
+        flex-direction: column;
+        gap: 3px;
+        color: var(--m-cream-dim);
+        position: relative;
+        border-radius: 12px;
+    }
+
+    html:not(.app-shell) #musicPlayerView.active #mTransport #mShuffleBtn[aria-pressed="true"],
+    html:not(.app-shell) #musicPlayerView.active #mTransport #mLoopBtn[aria-pressed="true"] {
+        color: var(--m-gold);
+    }
+
+    html:not(.app-shell) #musicPlayerView.active #mTransport #mShuffleBtn::after,
+    html:not(.app-shell) #musicPlayerView.active #mTransport #mLoopBtn::after {
+        font-size: 0.52rem;
+        font-weight: 700;
+        letter-spacing: 0.8px;
+        text-transform: uppercase;
+        line-height: 1;
+        color: inherit;
+        content: 'off';
+    }
+
+    html:not(.app-shell) #musicPlayerView.active #mTransport #mShuffleBtn[data-mode="shuffle"]::after { content: 'on'; }
+    html:not(.app-shell) #musicPlayerView.active #mTransport #mShuffleBtn[data-mode="smart"]::after { content: 'smart'; }
+    html:not(.app-shell) #musicPlayerView.active #mTransport #mLoopBtn::after { content: 'all'; }
+    html:not(.app-shell) #musicPlayerView.active #mTransport #mLoopBtn[data-mode="off"]::after { content: 'off'; }
+    html:not(.app-shell) #musicPlayerView.active #mTransport #mLoopBtn[data-mode="single"]::after { content: 'one'; }
+
+    html:not(.app-shell) #musicPlayerView.active #mLoopBtn .m-loop-one {
+        display: none;
+    }
+
+    html:not(.app-shell) #musicPlayerView.active #mTransport #mPrevBtn,
+    html:not(.app-shell) #musicPlayerView.active #mTransport #mNextBtn {
+        width: 52px;
+        height: 52px;
+        color: var(--m-cream);
+    }
+
+    /* Flat, modern play button — one solid gold disc, soft emission */
+    html:not(.app-shell) #musicPlayerView.active #mTransport #mPlayBtn {
+        width: 60px;
+        height: 60px;
+        border-radius: 50%;
+        background: var(--m-gold);
+        color: var(--m-ink);
+        box-shadow: 0 8px 24px color-mix(in srgb, var(--m-gold) 35%, transparent);
+        transition: transform 120ms ease, box-shadow 120ms ease;
+    }
+
+    html:not(.app-shell) #musicPlayerView.active #mTransport #mPlayBtn:active {
+        transform: scale(0.95);
+        box-shadow: 0 4px 12px color-mix(in srgb, var(--m-gold) 25%, transparent);
+    }
+
+    html:not(.app-shell) #musicPlayerView.active #mPlayBtn .m-ic-play,
+    html:not(.app-shell) #musicPlayerView.active #mPlayBtn .m-ic-pause {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+    html:not(.app-shell) #musicPlayerView.active #mPlayBtn .m-ic-play svg {
+        width: 24px;
+        height: 24px;
+    }
+
+    html:not(.app-shell) #musicPlayerView.active #mPlayBtn .m-ic-pause svg {
+        width: 22px;
+        height: 22px;
+    }
+
+    html:not(.app-shell) #musicPlayerView.active #mPlayBtn .m-ic-pause {
+        display: none;
+    }
+
+    html:not(.app-shell) body.m-playing #musicPlayerView.active #mPlayBtn .m-ic-pause {
+        display: flex;
+    }
+
+    html:not(.app-shell) body.m-playing #musicPlayerView.active #mPlayBtn .m-ic-play {
+        display: none;
+    }
+}
+
+/* Short landscape phones (iPhone SE and the like): no room for lyrics
+   beside a 56px transport, so the cover and names take the middle */
+@media (min-width: 601px) and (max-height: 340px) and (pointer: coarse) {
+    html:not(.app-shell) #musicPlayerView.active .vinyl-sleeve {
+        grid-template-rows: minmax(0, 1fr) auto;
+        grid-template-areas:
+            "art  info"
+            "prog prog";
+        align-items: center;
+    }
+
+    html:not(.app-shell) #musicPlayerView.active .sleeve-lyrics-zone {
+        display: none;
+    }
 }

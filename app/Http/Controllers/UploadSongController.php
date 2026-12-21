@@ -26,9 +26,10 @@ class UploadSongController extends Controller
     public function __invoke(Request $request): JsonResponse
     {
         // Store what was validated, not whatever the request holds under the
-        // same name: since Laravel 13.38 an empty text field called 'cover'
-        // hides a file called 'cover' from validation, while file() and
-        // hasFile() still return that file.
+        // same name: in Laravel 13.38 an empty text field called 'cover'
+        // hid a file called 'cover' from validation, while file() and
+        // hasFile() still returned that file. Later releases validate the
+        // file, but only validated input is stored all the same.
         $validated = $request->validate([
             // ~40 MB max — a full album-length FLAC won't fit, normal songs will.
             'audio' => ['required', 'file', 'max:40960', 'mimes:mp3,mpga,m4a,mp4,aac,ogg,oga,opus,wav,flac,webm'],
