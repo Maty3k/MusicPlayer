@@ -68,6 +68,7 @@ Last reviewed: 2026-12-21.
       player, the queue and the desktop and phone layouts. Do one piece per
       pull request, with the browser suites green each time.
       - [x] The GIF maker → `public/js/gif-maker.js`.
+      - [x] The Song Scanner → `public/js/song-scanner.js`.
       - Each piece is a plain `<script>` file, not an ES module, for now.
         Modules always run after every plain script, but script.js reaches
         into the pieces as it runs (it wraps their open/close functions for
