@@ -63,11 +63,18 @@ Last reviewed: 2026-12-21.
 ## Later: make it easier to change
 
 - [ ] **Split `public/js/script.js` (16k lines) and `public/css/styles.css`
-      (20k lines).** Keep the no-build-step rule and use native ES modules
-      (`<script type="module">`): pull out the self-contained pieces first,
-      such as the GIF maker, the Song Scanner, the Spotify player, the queue
-      and the desktop and phone layouts. Do one module per pull request, with
-      the browser suites green each time.
+      (20k lines).** Keep the no-build-step rule: pull out the self-contained
+      pieces first, such as the GIF maker, the Song Scanner, the Spotify
+      player, the queue and the desktop and phone layouts. Do one piece per
+      pull request, with the browser suites green each time.
+      - [x] The GIF maker → `public/js/gif-maker.js`.
+      - Each piece is a plain `<script>` file, not an ES module, for now.
+        Modules always run after every plain script, but script.js reaches
+        into the pieces as it runs (it wraps their open/close functions for
+        the phone's back button, for one). So the pieces load before
+        script.js and share the page's globals, as before. Switching to
+        `type="module"` can come once script.js is small enough to be a
+        module itself.
 - [ ] **Slim `resources/views/music/player.blade.php` (2.5k lines)** into
       Blade components or partials that match the JS modules above.
 - [ ] **Split `MusicController` (1.3k lines)** by job: playlists, songs, and

@@ -48,7 +48,7 @@ tests with `Http::fake` (see `tests/Feature/SpotifyLibraryImportTest.php`).
 | Part | Where |
 |---|---|
 | The page | `resources/views/music/player.blade.php` |
-| All client code | `public/js/script.js` (one file; desktop code is prefixed `dv`, phone code `m`) |
+| All client code | `public/js/script.js` (desktop code is prefixed `dv`, phone code `m`), plus pieces split out of it: `gif-maker.js` (the vinyl GIF maker) and `cloud-music.js` (the Cloudflare source). The pieces are plain scripts loaded before or after `script.js` as the comment at the top of each says |
 | Styles | `public/css/styles.css` |
 | Playlists and songs API | `app/Http/Controllers/MusicController.php` (`POST /save-music`, one `action` per call) |
 | Other endpoints | `routes/web.php`, the rest of `app/Http/Controllers` |

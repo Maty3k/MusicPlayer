@@ -105,6 +105,7 @@ const SUITES = [
     { name: 'desktop-panel-check' },
     { name: 'lyrics-check' },
     { name: 'ui-fixes-check' },
+    { name: 'gif-maker-check' },
     { name: 'desktop-avatar-check' },
     { name: 'desktop-a11y-check' },
     { name: 'desktop-polish-check' },
