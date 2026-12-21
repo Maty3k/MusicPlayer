@@ -86,14 +86,6 @@ Last reviewed: 2026-12-21.
 
 ## Decisions to make
 
-- [ ] **Desktop Now Playing on smaller screens (about 1024x768 and
-      below).** The lyrics sit under the turntable with only a 28px strip
-      showing, so the sung line and the lyric controls are below the fold
-      and nothing scrolls them into view. Showing a 3–4 line lyrics box
-      means shrinking the turntable from about 660px to about 470px wide
-      at 1024x768. Pick one: a smaller turntable, lyrics beside it from a
-      lower width, or keep it as it is.
-
 - [ ] **The mobile app (`MusicPlayerMobile/`).** Its README calls it
       unverified scaffolding. It targets the pre-Laravel PHP API
       (`save-music.php`, `config.php`), which no longer exists. Since then
@@ -119,6 +111,10 @@ Last reviewed: 2026-12-21.
 
 ## Done
 
+- 2026-12-21: Desktop Now Playing keeps the lyrics beside the turntable
+  whenever that leaves the turntable at least 360px (so 1024x768 and
+  800x600 too); below it, only their top had shown and the sung line sat
+  below the fold. Decided: a smaller turntable beats hidden lyrics.
 - 2026-12-21: Lyrics pick the song's own language (title and artist must
   match, then the script most entries of the played version agree on);
   "Other lyrics" switches and is remembered per song. LRC offsets,

@@ -6,7 +6,7 @@
 // where it was opened from (Home or the playlist page) with focus back on
 // the control that opened it; the layout
 // (the turntable centred, bigger than step 5's deck, nothing overflowing;
-// the lyrics beside it on wide pages and below it on narrower ones, gone
+// the lyrics beside it (on every desktop size since December 2026), gone
 // while lyrics are off); the song, artist and "Playing from" (also after
 // adopting a playlist that was only shown); the turntable extras (pitch as
 // a keyboard slider, crackle in step with the sidebar and Settings, ⋯ with
@@ -154,22 +154,21 @@ const check = (name, ok, info) => results.push({ name, ok: !!ok, info });
             const colL = s.area.l + s.areaClientL + s.areaPad.l;
             const colR = s.wide && s.sleeve ? s.sleeve.l - s.colGap : s.area.l + s.areaClientL + s.areaClientW - s.areaPad.r;
             const centre = Math.abs((s.deck.l + s.deck.r) / 2 - (colL + colR) / 2);
-            const big = vp.width >= 1024 ? s.deck.w > BEFORE_W : s.deck.w >= 380;
-            check(`${tag} A the turntable is centred, ${vp.width >= 1024 ? 'bigger than step 5\'s deck' : 'a usable size beside the rail'}, fully on screen, and nothing overflows`,
+            // With lyrics beside it the turntable gives up a column: big on a
+            // wide page, a usable size (the layout's 360px floor) on smaller ones
+            const big = vp.width >= 1440 ? s.deck.w > BEFORE_W : s.deck.w >= 360;
+            check(`${tag} A the turntable is centred, ${vp.width >= 1440 ? 'bigger than step 5\'s deck' : 'a usable size beside the lyrics'}, fully on screen, and nothing overflows`,
                 centre <= 2 && big && s.deck.l >= s.main.l && s.deck.r <= s.main.r && s.deck.t >= s.main.t && s.deck.b <= s.main.b && !s.overflowX && Math.abs(s.deck.w / s.deck.h - 10 / 7) < 0.02,
                 { centre, w: Math.round(s.deck.w), h: Math.round(s.deck.h), zoom: s.zoom, deck: s.deck, main: s.main, overflowX: s.overflowX });
             check(`${tag} A the song under it: title, artist (album when there is one) and "Playing from <the playing playlist>"`,
                 s.infoShown && s.info.t >= s.deck.b && s.info.b <= s.main.b && s.title === s.want.title && s.title && s.artist === s.want.artist && s.album === s.want.album
                 && s.from === s.want.from && s.fromLine === 'Playing from ' + s.want.from, { title: s.title, artist: s.artist, album: s.album, from: s.fromLine, want: s.want, info: s.info, deck: s.deck });
-            if (vp.width >= 1440) {
-                check(`${tag} A wide: the lyrics sit beside the turntable, from its top to the song's bottom`,
-                    s.wide && s.sleeve && s.sleeve.l >= s.deck.r && s.sleeve.r <= s.main.r && Math.abs(s.sleeve.t - s.deck.t) <= 2 && Math.abs(s.sleeve.b - s.info.b) <= 2,
-                    { wide: s.wide, sleeve: s.sleeve, deck: s.deck, info: s.info });
-            } else {
-                check(`${tag} A narrower: the lyrics go below the song, their top showing without scrolling`,
-                    !s.wide && s.sleeve && s.sleeve.t >= s.info.b && s.sleeve.t < s.main.b - 8 && s.sleeve.l >= s.main.l && s.sleeve.r <= s.main.r,
-                    { wide: s.wide, sleeve: s.sleeve, info: s.info, main: s.main });
-            }
+            // Beside the turntable on every desktop size (below it, a 1024x768
+            // page showed only their top: the sung line sat below the fold)
+            check(`${tag} A the lyrics sit beside the turntable, from its top to the song's bottom, all of them on screen`,
+                s.wide && s.sleeve && s.sleeve.l >= s.deck.r && s.sleeve.r <= s.main.r && Math.abs(s.sleeve.t - s.deck.t) <= 2 && Math.abs(s.sleeve.b - s.info.b) <= 2
+                && s.sleeve.t >= s.main.t && s.sleeve.b <= s.main.b,
+                { wide: s.wide, sleeve: s.sleeve, deck: s.deck, info: s.info, main: s.main });
             const ly = await p.evaluate(() => {
                 ytPlayer.getCurrentTime = () => 21; updateSleeveProgress();
                 const lines = [...document.querySelectorAll('#sleeveLyrics .lyrics-line')];

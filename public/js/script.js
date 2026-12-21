@@ -15810,18 +15810,26 @@ if (IS_IOS) {
             if (fromLine) fromLine.hidden = !name;
         }
 
-        // ---- Layout: lyrics beside the turntable when the page is wide
-        // enough, below it otherwise, none while lyrics are off; the
-        // turntable (fixed-pixel art, 1000x700) zooms to the room left.
+        // ---- Layout: lyrics beside the turntable whenever that still leaves
+        // the turntable a usable column, below it only when it wouldn't,
+        // none while lyrics are off; the turntable (fixed-pixel art,
+        // 1000x700) zooms to the room left. Below, the lyrics only peeked
+        // out under the song on a 1024x768 page: the sung line and the
+        // lyric controls sat below the fold, and nothing scrolled to them.
         const DECK_W = 1000, DECK_H = 700;
+        const MIN_DECK_BESIDE = 360; // px of turntable column beside the lyrics
         let laidOut = '';
         function layout() {
             if (!isOpen()) return;
             const lyricsOn = !!lyricsEnabled;
-            const wide = lyricsOn && main.clientWidth >= 960;
+            const cs = getComputedStyle(area);
+            // The lyrics column: --dv-np-lyrics-w, clamp(260px, 26%, 340px)
+            const lyricsW = Math.min(340, Math.max(260, area.clientWidth * 0.26));
+            const room = area.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight)
+                - (parseFloat(cs.columnGap) || 0) - lyricsW;
+            const wide = lyricsOn && room >= MIN_DECK_BESIDE;
             main.classList.toggle('dv-np-wide', wide);
             main.classList.toggle('dv-np-nolyrics', !lyricsOn);
-            const cs = getComputedStyle(area);
             const padX = parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight);
             const padY = parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom);
             const colGap = parseFloat(cs.columnGap) || 0;
