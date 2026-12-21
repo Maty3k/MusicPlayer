@@ -6,6 +6,7 @@ use App\Models\SpotifyToken;
 use App\Models\User;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 
 /**
  * Spotify Web API access shared by the Spotify controllers and the library
@@ -17,6 +18,14 @@ class SpotifyApi
     public const ACCOUNTS_URL = 'https://accounts.spotify.com/api/token';
 
     public const API_URL = 'https://api.spotify.com/v1';
+
+    /**
+     * Whether this server has Spotify app credentials at all.
+     */
+    public function configured(): bool
+    {
+        return ! empty(config('services.spotify.client_id')) && ! empty(config('services.spotify.client_secret'));
+    }
 
     /**
      * Valid (refreshed-if-needed) access token for the user, or null.
@@ -55,6 +64,12 @@ class SpotifyApi
 
     public function accountsPost(array $form): ?array
     {
+        if (! $this->configured()) {
+            return null;
+        }
+
+        $grant = (string) ($form['grant_type'] ?? '');
+
         try {
             $response = Http::asForm()
                 ->withBasicAuth(
@@ -63,11 +78,25 @@ class SpotifyApi
                 )
                 ->timeout(15)
                 ->post(self::ACCOUNTS_URL, $form);
-        } catch (ConnectionException) {
+        } catch (ConnectionException $e) {
+            Log::warning('Spotify token request could not reach accounts.spotify.com', ['grant' => $grant, 'error' => $e->getMessage()]);
+
             return null;
         }
 
-        return $response->successful() ? $response->json() : null;
+        if (! $response->successful()) {
+            // Spotify's body says why (invalid_client, invalid_grant, ...), which
+            // is the one thing an operator needs when this fails in production.
+            Log::warning('Spotify token request rejected', [
+                'grant' => $grant,
+                'status' => $response->status(),
+                'body' => mb_substr($response->body(), 0, 300),
+            ]);
+
+            return null;
+        }
+
+        return $response->json();
     }
 
     /**

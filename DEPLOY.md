@@ -36,7 +36,7 @@ with one exception:
    | `RESEND_API_KEY` | your key from [resend.com/api-keys](https://resend.com/api-keys) |
    | `MAIL_FROM_ADDRESS` | a sender on a domain you verified in Resend |
    | `MAIL_FROM_NAME` | `Music Player` |
-   | `SPOTIFY_CLIENT_ID` / `SPOTIFY_CLIENT_SECRET` | optional — from the [Spotify dashboard](https://developer.spotify.com/dashboard) |
+   | `SPOTIFY_CLIENT_ID` / `SPOTIFY_CLIENT_SECRET` | from the [Spotify dashboard](https://developer.spotify.com/dashboard). Without them every Spotify feature is off: playlist and profile imports, Connect Spotify, and Continue with Spotify all report that Spotify is not set up |
    | `SPOTIFY_REDIRECT_URI` | `https://<your-app-domain>/spotify?action=callback` — must ALSO be registered on the Spotify app |
    | `GEMINI_API_KEY` | optional — enables Song Scanner cover identification |
 
