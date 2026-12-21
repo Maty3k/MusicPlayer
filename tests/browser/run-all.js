@@ -93,6 +93,7 @@ const SUITES = [
     { name: 'step12-check' },
     { name: 'fs-check' },
     { name: 'fs2-check' },
+    { name: 'landscape-check' },
     { name: 'onboarding-check' },
     { name: 'setup-wizard-check' },
     { name: 'desktop-bar-check' },

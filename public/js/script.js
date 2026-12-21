@@ -13956,7 +13956,8 @@ if (IS_IOS) {
         };
 
         progressBar.addEventListener('pointerdown', (e) => {
-            if (!onPhone()) return;
+            // Both phone shells: portrait's Now Playing and landscape's player
+            if (!inShell()) return;
             scrubbing = true;
             window.__mScrubbing = true;
             document.body.classList.add('m-scrubbing');
