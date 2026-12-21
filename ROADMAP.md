@@ -36,9 +36,8 @@ Last reviewed: 2026-12-21.
     nobody is using it") and `d11df59` ("Leave Safari's edge strips out in
     Brave on iPhone") against what `queue-and-updates` shipped, then delete
     the branch.
-  - Delete the merged branches (`cloudflare-offline`, `cloudflare-source`,
-    `iphone-polish`, `queue-and-updates`, `queue-everywhere`,
-    `security-updates`, `safer-song-edits`) locally and on GitHub.
+  - [x] Merged branches deleted (25, locally and on GitHub, each checked
+    to be fully on `main` first); `vanilla` and `laravel` became tags.
   - `local-wip` (2026-08-07) holds the only copy of the fuller Expo app and
     the deepsec workspace. Keep it until the mobile decision below is made.
 

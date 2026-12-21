@@ -76,7 +76,9 @@ Resend, Spotify/Gemini keys).
 - `database/legacy/music.json` — library snapshot used by `music:import`.
 - `MusicPlayerMobile/` — Expo/React Native shell (targets the legacy API;
   needs a Sanctum flow before it works against this backend).
-- The original vanilla-PHP implementation lives in git history on `main`.
+- The original vanilla-PHP implementation lives in git history: the
+  `vanilla` tag is its last state (`git checkout vanilla`), and the
+  `laravel` tag is the rewrite as first merged.
 
 ## Contributing
 
