@@ -964,8 +964,10 @@
             <!-- Vinyl Sleeve - Song Info -->
             <div class="vinyl-sleeve" id="vinylSleeve">
                 <div class="sleeve-art">
+                    {{-- The ♪ is always there: a cover that fails to load falls back to it --}}
                     @if (!empty($current['cover']))
-                        <img src="{{ $current['cover'] }}" alt="Album Cover" id="sleeveArtImg">
+                        <img src="{{ $current['cover'] }}" alt="" id="sleeveArtImg">
+                        <div class="sleeve-art-placeholder" id="sleeveArtPlaceholder" style="display:none;">&#9834;</div>
                     @else
                         <img src="" alt="" id="sleeveArtImg" style="display:none;">
                         <div class="sleeve-art-placeholder" id="sleeveArtPlaceholder">&#9834;</div>
@@ -1057,7 +1059,7 @@
                         <div class="record" id="vinyl">
                             <div class="record-label">
                                 @if (!empty($current['cover']))
-                                    <img src="{{ $current['cover'] }}" alt="Album Cover">
+                                    <img src="{{ $current['cover'] }}" alt="">
                                 @else
                                     <div class="record-label-placeholder">&#9834;</div>
                                 @endif

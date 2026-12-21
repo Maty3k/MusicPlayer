@@ -143,7 +143,7 @@ async function animateRecordChange(newSong) {
     const label = document.querySelector('.record-label');
     const newCoverUrl = safeUrl(newSong.cover);
     if (newCoverUrl) {
-        label.innerHTML = `<img src="${escapeHtml(newCoverUrl)}" alt="Album Cover">`;
+        label.innerHTML = `<img src="${escapeHtml(newCoverUrl)}" alt="">`;
     } else {
         label.innerHTML = '<div class="record-label-placeholder">&#9834;</div>';
     }
@@ -857,7 +857,7 @@ async function selectPlaylistFromCrate(playlistId) {
         const label = document.querySelector('.record-label');
         const cs_cover = safeUrl(currentSong.cover);
         if (cs_cover) {
-            label.innerHTML = `<img src="${escapeHtml(cs_cover)}" alt="Album Cover">`;
+            label.innerHTML = `<img src="${escapeHtml(cs_cover)}" alt="">`;
         } else {
             label.innerHTML = '<div class="record-label-placeholder">&#9834;</div>';
         }
@@ -4145,13 +4145,49 @@ document.getElementById('addSongYoutube')?.addEventListener('input', (e) => {
     // Direct audio URLs carry no metadata: the user fills it in.
 });
 
+// A cover that fails to load (offline, a removed thumbnail, a dead link)
+// showed the browser's broken-image icon, on the record label with the
+// words "Album Cover". One listener for every image: the label and the
+// sleeve fall back to their ♪, the backdrop and dock art step aside, and
+// any other cover hides its icon until a new picture loads in its place.
+(function coverFallbacks() {
+    document.addEventListener('error', (e) => {
+        const img = e.target;
+        if (!(img instanceof HTMLImageElement) || !img.getAttribute('src')) return;
+        const label = img.closest('.record-label');
+        if (label) {
+            label.innerHTML = '<div class="record-label-placeholder">&#9834;</div>';
+            return;
+        }
+        if (img.id === 'sleeveArtImg') {
+            img.style.display = 'none';
+            const ph = document.getElementById('sleeveArtPlaceholder');
+            if (ph) ph.style.display = '';
+            return;
+        }
+        if (img.id === 'backdropImg' || img.id === 'mDockArt') {
+            img.style.display = 'none';
+            return;
+        }
+        img.dataset.coverFailed = '1';
+        img.style.visibility = 'hidden';
+    }, true);
+    document.addEventListener('load', (e) => {
+        const img = e.target;
+        if (img instanceof HTMLImageElement && img.dataset.coverFailed) {
+            delete img.dataset.coverFailed;
+            img.style.visibility = '';
+        }
+    }, true);
+})();
+
 function updateSongDisplay(song) {
     // Record label
     const label = document.querySelector('.record-label');
     if (label) {
         const dispCover = safeUrl(song.cover);
         label.innerHTML = dispCover
-            ? `<img src="${escapeHtml(dispCover)}" alt="Album Cover">`
+            ? `<img src="${escapeHtml(dispCover)}" alt="">`
             : '<div class="record-label-placeholder">&#9834;</div>';
     }
     // Sleeve art

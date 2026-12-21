@@ -103,6 +103,8 @@ const SUITES = [
     { name: 'desktop-nowplaying-check' },
     { name: 'desktop-search-check' },
     { name: 'desktop-panel-check' },
+    { name: 'lyrics-check' },
+    { name: 'ui-fixes-check' },
     { name: 'desktop-avatar-check' },
     { name: 'desktop-a11y-check' },
     { name: 'desktop-polish-check' },

@@ -9207,6 +9207,14 @@ html[data-theme="greenroom"] {
         text-shadow: 0 0 14px rgba(212, 165, 116, 0.35);
     }
 
+    /* The preview's expand chip sits bottom-right; on a short preview a
+       wrapped sung line ran under it. Keep the text out of its lane, on
+       both sides so the lines stay centred. Full screen has no chip there. */
+    body:not(.m-lyrics-open) .sleeve-lyrics {
+        padding-left: 54px;
+        padding-right: 54px;
+    }
+
     /* Controls float as glass chips on the card corner; the offset-nudge
        cluster only appears in full-screen mode, where syncing matters.
        In the preview the chip lives bottom-right, over the mask-faded
@@ -9275,6 +9283,12 @@ html[data-theme="greenroom"] {
         align-items: center;
         justify-content: center;
         font-variant-numeric: tabular-nums;
+        /* The same pill as the buttons beside it (it had their border but
+           its text's 14px height) */
+        align-self: stretch;
+        min-height: 36px;
+        min-width: 48px;
+        padding: 0 10px;
     }
 
     #mLyricsExpand {
