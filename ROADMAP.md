@@ -26,16 +26,15 @@ Last reviewed: 2026-12-21.
       Gemini, Cloudflare) to `phpunit.xml`, so the tests pass on a laptop and
       in CI alike.
 - [ ] **Tidy the branches.**
-  - Reset the local `main` to `origin/main`. It is 134 commits behind and
-    still holds 2 commits that never reached `origin/main`:
-    `556a195` (song row restyle, CSS only) and `364b550` (say *why* Spotify
-    is unavailable, with tests). Decide whether each is still wanted. The
-    Spotify message one is probably worth rebasing onto a branch of its own.
-  - `app-updates-brave`: 6 of its 8 commits are on `origin/main` under other
-    hashes. Check `6fffe55` ("Bring an open page up to a new version when
-    nobody is using it") and `d11df59` ("Leave Safari's edge strips out in
-    Brave on iPhone") against what `queue-and-updates` shipped, then delete
-    the branch.
+  - [x] Local `main` reset to `origin/main`. Its two unpushed commits are
+    kept on `old-local-main` (local only). The Spotify one ("say *why*
+    Spotify is unavailable", with tests) is rebased onto today's `main` as
+    the `spotify-unavailable-reason` branch, ready for a PR. The other,
+    `556a195` (a song row restyle, CSS only), predates the desktop
+    redesign; decide whether any of it is still wanted, then delete
+    `old-local-main`.
+  - [x] `app-updates-brave` deleted: all 8 commits are on `main` (the last
+    two as `9404af9` and `39d3965`, the same changes after a rebase).
   - [x] Merged branches deleted (25, locally and on GitHub, each checked
     to be fully on `main` first); `vanilla` and `laravel` became tags.
   - `local-wip` (2026-08-07) holds the only copy of the fuller Expo app and
