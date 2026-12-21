@@ -28,6 +28,7 @@ Their password is written in the seeder, so it refuses to run in production.
 
 ```bash
 php artisan test                 # PHP feature tests
+php artisan test tests/Live      # search, matching and playlist import against the real YouTube
 ```
 
 The browser suites live in `tests/browser` (Playwright against a local server;
@@ -35,6 +36,11 @@ see its README). Both run on GitHub for every pull request: `tests` is quick,
 `browser` takes 30 to 45 minutes. The browser suites block YouTube, Spotify and
 every other outside service, so anything that talks to another server needs PHP
 tests with `Http::fake` (see `tests/Feature/SpotifyLibraryImportTest.php`).
+
+`tests/Live` is the exception: it talks to the real YouTube, so it is left out
+of the normal run. The `youtube` workflow runs it every Wednesday (and on pull
+requests that touch the YouTube code) and keeps one `youtube-check` issue open
+while it fails.
 
 ## Sending a change
 
