@@ -4,6 +4,11 @@ name: tests
 on:
   push:
   pull_request:
+  # Weekly, so an advisory published against code nobody is changing still
+  # fails a run (and GitHub emails about the failed run) within a week
+  schedule:
+    - cron: '17 6 * * 1'
+  workflow_dispatch:
 
 # The repo is public and anyone can open a pull request: the job only ever
 # needs to read the code.
@@ -33,9 +38,17 @@ jobs:
           php artisan key:generate
 
       - name: Run tests
+        id: tests
         run: php artisan test --log-junit junit.xml
+
+      - name: Check dependencies for security advisories
+        # Fails the job on any known advisory in composer.lock. After the
+        # tests, and even when they failed, so every run reports both.
+        if: ${{ !cancelled() }}
+        run: composer audit --locked --no-interaction
 
       - name: Name the failed tests
         # A job's log needs a GitHub sign-in to read; its annotations don't.
-        if: failure()
+        # Only when the tests failed (not for an audit-only failure).
+        if: failure() && steps.tests.outcome != 'success'
         run: python3 .github/scripts/annotate_junit.py junit.xml
