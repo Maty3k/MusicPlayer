@@ -1,0 +1,40 @@
+# Weekly update pull requests, one per ecosystem: patch and minor versions
+# come grouped into a single PR (each PR runs the browser suites, about 50
+# minutes), majors come one by one so each can be read on its own.
+# Security fixes don't wait for Monday: Dependabot security updates open
+# them as soon as an advisory lands (repository Settings → Code security).
+version: 2
+updates:
+  - package-ecosystem: composer
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 5
+    groups:
+      composer-minor-and-patch:
+        update-types: [minor, patch]
+
+  # The browser suites' Playwright and axe
+  - package-ecosystem: npm
+    directory: /tests/browser
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 3
+    groups:
+      browser-tests:
+        update-types: [minor, patch]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    groups:
+      actions:
+        update-types: [minor, patch]
+
+# MusicPlayerMobile/ is left out: it is unverified scaffolding against the
+# old API (see ROADMAP.md, "The mobile app"), and update PRs for it would be
+# noise until that is decided.

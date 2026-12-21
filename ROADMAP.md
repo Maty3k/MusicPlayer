@@ -42,7 +42,7 @@ Last reviewed: 2026-12-21.
 
 ## Next: keep it from slipping again
 
-- [ ] **Automate dependency updates.** Add `.github/dependabot.yml` for
+- [x] **Automate dependency updates.** Add `.github/dependabot.yml` for
       `composer`, `npm` in `tests/browser`, and `github-actions`, weekly.
       Add a `composer audit` step to `.github/workflows/tests.yml` so a new
       advisory fails CI rather than going unnoticed for months.
@@ -113,6 +113,11 @@ Last reviewed: 2026-12-21.
   `youtube` workflow runs it every Wednesday and on pull requests that
   touch the YouTube code, and opens, updates and closes a `youtube-check`
   issue.
+- 2026-12-21: Dependabot opens weekly update PRs (Composer, the browser
+  suites' npm packages, GitHub Actions; minor and patch grouped) and
+  security-fix PRs as soon as an advisory lands. The tests workflow runs
+  `composer audit` on every push and pull request and every Monday, so a
+  new advisory fails a run within a week.
 - 2026-12-21: Desktop Now Playing keeps the lyrics beside the turntable
   whenever that leaves the turntable at least 360px (so 1024x768 and
   800x600 too); below it, only their top had shown and the sung line sat
