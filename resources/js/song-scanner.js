@@ -5,7 +5,7 @@
 // (/search-youtube) so it can be added like any other song.
 //
 // Its own file, out of script.js, and joined into the app's script
-// (/js/app.js, App\Support\AppBuild::SCRIPT) BEFORE script.js on purpose:
+// (/js/script.js, App\Support\AppBuild::SCRIPT) BEFORE script.js on purpose:
 // script.js wraps showScanModal and hideScanModal for the phone's back
 // button (wrapModalPair) as it runs, so they must already exist by then.
 // Nothing here runs on load; it only declares, and the script.js helpers

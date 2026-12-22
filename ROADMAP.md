@@ -55,22 +55,25 @@ Last reviewed: 2026-12-21.
       Add a small scheduled GitHub Action (weekly) that runs one real search
       and one extraction and opens an issue if they fail, so breakage is
       found before users find it.
-- [ ] **Error reporting in production.** Make sure Laravel Cloud's logs, or
+- [x] **Error reporting in production.** Make sure Laravel Cloud's logs, or
       a service like Sentry or Flare, catch 500s. The gif.js mistake that
       took the player page down in a working copy is the kind of thing that
-      should page you.
+      should page you. Done by email through Resend (no new service): set
+      `ERROR_ALERTS_TO` in Laravel Cloud to turn it on. If the emails ever
+      get too many or too few, Sentry is the next step.
 
 ## Later: make it easier to change
 
-- [ ] **Split `public/js/script.js` (16k lines) and `public/css/styles.css`
+- [ ] **Split `resources/js/script.js` (16k lines) and `public/css/styles.css`
       (20k lines).** Keep the no-build-step rule: pull out the self-contained
       pieces first, such as the GIF maker, the Song Scanner, the Spotify
       player, the queue and the desktop and phone layouts. Do one piece per
       pull request, with the browser suites green each time. Each piece goes
-      in `AppBuild::SCRIPT`: the browser gets them joined into one script,
-      `/js/app.js`, so it never runs pieces of two builds together.
-      - [x] The GIF maker → `public/js/gif-maker.js`.
-      - [x] The Song Scanner → `public/js/song-scanner.js`.
+      in `resources/js/` and `AppBuild::SCRIPT`: the browser gets them
+      joined into one script, `/js/script.js`, so it never runs pieces of
+      two builds together.
+      - [x] The GIF maker → `resources/js/gif-maker.js`.
+      - [x] The Song Scanner → `resources/js/song-scanner.js`.
 - [ ] **Slim `resources/views/music/player.blade.php` (2.5k lines)** into
       Blade components or partials that match the JS modules above.
 - [ ] **Split `MusicController` (1.3k lines)** by job: playlists, songs, and
@@ -111,13 +114,17 @@ Last reviewed: 2026-12-21.
 
 ## Done
 
-- 2026-12-22: The page loads the app's script as one file, `/js/app.js`
-  (`AppScriptController`: the files `AppBuild::SCRIPT` lists, joined), so
-  that `script.js` can be split: split files could run parts of two builds
-  together while a deploy rolls over (Cloudflare keeps each `/js/` address
-  for 4 hours) or offline. A server asked for another build's script
-  answers `no-store`, which Cloudflare and now the service worker never
-  keep. `app-script-check` covers it, an offline start included.
+- 2026-12-22: The app's script is one file for the browser,
+  `/js/script.js`, made by the server from the files `AppBuild::SCRIPT`
+  lists (`AppScriptController`; they live in `resources/js/`), so that
+  `script.js` can be split: split files could run parts of two builds
+  together while a deploy rolls over, or offline. A server asked for
+  another build's script answers `no-store`, which browsers, Cloudflare and
+  now the service worker never keep. `app-script-check` covers it, an
+  offline start included.
+- 2026-12-22: server errors and the player page's browser errors are
+  logged and emailed to `ERROR_ALERTS_TO` (`App\Support\ErrorAlerts`,
+  `/client-error`), each distinct error at most once an hour.
 - 2026-12-21: `tests/Live` checks search, Spotify→YouTube matching and
   playlist import (past its first page) against the real YouTube; the
   `youtube` workflow runs it every Wednesday and on pull requests that
