@@ -4,16 +4,19 @@
 // song's menu, drag to reorder, saving it on this device).
 //
 // Its own file, out of script.js, and joined into the app's script
-// (/js/script.js, App\Support\AppBuild::SCRIPT) before script.js, like
-// gif-maker.js, song-scanner.js and spotify-playback.js. script.js reaches
-// into it as it runs: it wraps openQueueModal and hideQueueModal for the
-// phone's back button, the desktop's side panel wraps openQueueModal and
-// renderQueue, and it calls updateQueueBadge. They are declared at the top
-// level, so in the one joined script they exist from the start, wherever
-// this file sits. On load this file only declares, and nextFromClicks adds
-// a click listener to #queueBody; what it uses from script.js (playQueue,
-// songsData, switchSong…) is reached when script.js calls in, after its
-// own declarations ran, or once you act.
+// (/js/script.js, App\Support\AppBuild::SCRIPT) BEFORE script.js on
+// purpose: script.js reaches into it as it runs. It wraps openQueueModal
+// and hideQueueModal for the phone's back button, and the desktop's side
+// panel wraps openQueueModal and renderQueue and draws the queue as the
+// page loads. In one joined script these functions exist from the start,
+// but this file's let and const only once its part has run: after
+// script.js, the side panel's first renderQueue would read queueDragging
+// too early, and that ReferenceError would stop the rest of the script,
+// this file included (queue-wiring-check A1 and A3). On load this file
+// only declares, and nextFromClicks adds a click listener to #queueBody;
+// what it uses from script.js (playQueue, songsData, switchSong…) is
+// reached when script.js calls in, after its own declarations ran, or
+// once you act.
 //
 // One queue part stays in script.js: followSongChanges, which wraps
 // script.js's updateAmpDisplay as it runs.

@@ -3,7 +3,9 @@
 // does; this covers what moving it could break, the places where script.js
 // reaches into it as the page loads:
 //  A it is in the app's script (/js/script.js) after spotify-playback.js and
-//    before script.js, not loaded on its own, and its functions are global
+//    before script.js, not loaded on its own, and its functions are global;
+//    the page loads with no errors (after script.js, the desktop side
+//    panel's first draw would read queue.js's let and const too early)
 //  B desktop: queueing updates the bar's count; Up next opens in the side
 //    panel (script.js's wrapper of openQueueModal), its rows are labelled
 //    (the wrapper of renderQueue); a "Next from" song plays on a click
@@ -78,6 +80,7 @@ const READS = ['getPlaylist', 'searchLibrary', 'stats', 'getAll'];
         at('resources/js/spotify-playback.js') > -1 && at('resources/js/spotify-playback.js') < at('resources/js/queue.js') && at('resources/js/queue.js') < at('resources/js/script.js') && !app.alone, JSON.stringify(app));
     check('A2 its functions are global', await d.evaluate(() => ['queueSong', 'renderQueue', 'openQueueModal', 'hideQueueModal', 'updateQueueBadge', 'restoreQueue', 'nextFrom', 'queueWindowOpen']
         .every(n => typeof window[n] === 'function')));
+    check('A3 the page loads with no errors', d.__errs.length === 0, d.__errs.join(' | '));
 
     const titles = await d.evaluate(() => {
         if (songsData.length < 6) return null;
@@ -146,4 +149,11 @@ const READS = ['getPlaylist', 'searchLibrary', 'stats', 'getAll'];
     const passed = results.filter(r => r.ok).length;
     console.log(`\n${passed}/${results.length} passed`);
     process.exit(passed === results.length ? 0 : 1);
-})().catch(e => { console.error(e); process.exit(1); });
+})().catch(e => {
+    // What was checked before it stopped, and what stopped it
+    console.error(e);
+    results.forEach(r => console.log((r.ok ? 'PASS ' : 'FAIL ') + r.name + (r.ok || r.info === undefined ? '' : '  → ' + r.info)));
+    console.log('FAIL the suite stopped: ' + String((e && e.message) || e).split('\n')[0]);
+    console.log(`\n${results.filter(r => r.ok).length}/${results.length + 1} passed`);
+    process.exit(1);
+});
