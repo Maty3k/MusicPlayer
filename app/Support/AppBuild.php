@@ -23,11 +23,11 @@ use RuntimeException;
  * SCRIPT files, joined in order. Its parts reach into one another as the
  * page loads, so they have to come from one build. As separate files they
  * could not promise that: while a deploy rolls over, old and new servers
- * answer in turn, browsers keep what they get under each address, and the
- * service worker falls back file by file to older copies. The files live
- * outside public/, so that nothing serves one on its own, and the address
- * is the one script.js always had, so that a server from before the split
- * still answers it, with the whole app.
+ * can answer in turn, browsers keep what they get under each address, and
+ * the service worker falls back file by file to older copies. The files
+ * live outside public/, so that nothing serves one on its own, and the
+ * address is the one script.js always had, so that a server from before
+ * the split still answers it, with the whole app.
  */
 class AppBuild
 {
@@ -39,7 +39,9 @@ class AppBuild
      * joined in this order. None may start with a directive such as
      * 'use strict' (AppScriptTest): joined, the first file's would hold for
      * all of them, and another file's for none. Put it inside the file's
-     * own function instead, as gif-maker.js does.
+     * own function instead, as the GIF maker does. And none may throw as
+     * the page loads: joined, that would stop every file after it too, so
+     * keep a file's top level to declarations and work that can't fail.
      */
     public const SCRIPT = ['resources/js/script.js'];
 
