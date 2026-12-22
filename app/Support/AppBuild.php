@@ -29,10 +29,15 @@ use RuntimeException;
 class AppBuild
 {
     /** Under public/: what player.blade.php loads with ?v=<its time> (AppVersionTest keeps the two in step). */
-    public const ASSETS = ['css/styles.css', 'vendor/gif.js/gif.js', 'js/player-debug.js', 'js/gif-maker.js', 'js/cloud-music.js'];
+    public const ASSETS = ['css/styles.css', 'vendor/gif.js/gif.js', 'js/player-debug.js', 'js/cloud-music.js'];
 
-    /** Under public/: the app's script (/js/app.js), these files joined in this order. */
-    public const SCRIPT = ['js/script.js'];
+    /**
+     * Under public/: the app's script (/js/app.js), these files joined in
+     * this order. A file split out of script.js goes before it when
+     * script.js reaches into it as the page loads (the comment at the top
+     * of each says).
+     */
+    public const SCRIPT = ['js/gif-maker.js', 'js/script.js'];
 
     /** The build's number: a Unix time. */
     public static function id(): int

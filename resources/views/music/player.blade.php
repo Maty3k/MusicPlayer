@@ -2564,8 +2564,6 @@
     <!-- gif.js encoder for the Vinyl GIF Maker (client-side GIF encoding + worker) -->
     <script src="{{ asset('vendor/gif.js/gif.js') }}?v={{ filemtime(public_path('vendor/gif.js/gif.js')) }}" defer></script>
     <script src="{{ asset('js/player-debug.js') }}?v={{ filemtime(public_path('js/player-debug.js')) }}"></script>
-    {{-- Before script.js: it wraps the GIF maker's open/close for the back button --}}
-    <script src="{{ asset('js/gif-maker.js') }}?v={{ filemtime(public_path('js/gif-maker.js')) }}"></script>
     {{-- The app's script (script.js and the files split out of it), one
          file from one build: App\Support\AppBuild::SCRIPT --}}
     <script src="{{ route('app-script', ['v' => \App\Support\AppBuild::id()]) }}"></script>
