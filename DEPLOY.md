@@ -1,9 +1,10 @@
 # Deploying to Laravel Cloud
 
 This app is a standard Laravel 13 application: database-backed, no Node build
-step (plain CSS/JS in `public/`), sessions/cache/queue on the `database`
-drivers. That makes it a clean fit for Laravel Cloud's ephemeral containers —
-with one exception:
+step (plain CSS and JS in `public/`, and the app's script in `resources/js/`,
+which a route joins), sessions/cache/queue on the `database` drivers. That
+makes it a clean fit for Laravel Cloud's ephemeral containers — with one
+exception:
 
 > **⚠ Song uploads need a bucket in production.** The upload feature
 > (`POST /upload-song`, served back via `GET /media/{file}`) follows the
@@ -116,6 +117,10 @@ keep each one for a year without asking again (`max-age=31536000,
 immutable` on a GET; a HEAD request, as `curl -I` sends, says 4 hours
 instead, which is not what browsers get). The page asks for each with its
 build (`?v=`), so a deploy means new addresses and no copy has to run out.
+A few are named without one: `/sw.js` (below), the GIF maker's worker
+(`vendor/gif.js/gif.worker.js`), `manifest.webmanifest` and the icons. A
+browser that has one of those keeps it, so a change to one needs a new
+file name, or a `?v=` where it is named.
 
 While a deploy rolls over, old and new servers can answer in turn (how
 long that lasts on Laravel Cloud hasn't been measured), so a page of the
@@ -130,8 +135,12 @@ Cloudflare and the service worker never keep. The other files in `public/`
 come from an old server that way. Cloudflare can keep such a copy too, for
 every visitor, if it fetches one after the deploy has cleared its cache
 (when that clearing runs within the rollover hasn't been measured either).
-For `/sw.js`, which has no `?v=`, that would keep every browser on the old
-service worker until the next deploy.
+It doesn't keep its copies for a year, though: after one deploy that was
+measured, it was asking the server about them again within three hours.
+The server answers that by size alone (below), so a wrong copy there lasts
+until then, or until the next deploy if it is the same size as the right
+one. For `/sw.js`, which has no `?v=`, such a copy keeps browsers on the
+old service worker while it lasts.
 
 Their validators are odd too: every file's `Last-Modified` is 1 January
 1980 and its `ETag` only encodes its size, so asked whether a file changed,
