@@ -10,7 +10,7 @@
 //  C the audio upload in script.js still reads names through the
 //    scanner's cleanFilename
 //  D phone: back closes it (script.js wraps its open/close for the back
-//    button as it runs, which only works if the scanner ran first)
+//    button as it runs)
 //  E phone: Add songs → Snap a record cover names a playlist that isn't
 //    playing: the songs go there, its count and a toast say so, and the
 //    scanner closes itself without leaving a back step behind

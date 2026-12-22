@@ -5,13 +5,14 @@
 // (/search-youtube) so it can be added like any other song.
 //
 // Its own file, out of script.js, and joined into the app's script
-// (/js/script.js, App\Support\AppBuild::SCRIPT) BEFORE script.js on purpose:
-// script.js wraps showScanModal and hideScanModal for the phone's back
-// button (wrapModalPair) as it runs, so they must already exist by then.
-// Nothing here runs on load; it only declares, and the script.js helpers
-// it uses (postJsonRetrying, escapeHtml, the playlist state…) are reached
-// only once you act. readTagsFromFile and cleanFilename are also used by
-// the audio upload in script.js.
+// (/js/script.js, App\Support\AppBuild::SCRIPT) before script.js, like
+// gif-maker.js. script.js wraps showScanModal and hideScanModal for the
+// phone's back button (wrapModalPair) as it runs; they are declared at the
+// top level, so in the one joined script they exist from the start,
+// wherever this file sits. Nothing here runs on load; it only declares,
+// and the script.js helpers it uses (postJsonRetrying, escapeHtml, the
+// playlist state…) are reached only once you act. readTagsFromFile and
+// cleanFilename are also used by the audio upload in script.js.
 // ============================================================
 
 let scanResults = [];
