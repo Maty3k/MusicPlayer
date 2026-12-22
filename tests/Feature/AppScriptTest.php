@@ -28,6 +28,16 @@ class AppScriptTest extends TestCase
         return '/js/script.js'.($build === null ? '' : '?v='.$build);
     }
 
+    private function listener(): User
+    {
+        return User::forceCreate([
+            'name' => 'Pat',
+            'email' => 'pat@example.com',
+            'password' => bcrypt('a-long-password'),
+            'email_verified_at' => now(),
+        ]);
+    }
+
     /** A SCRIPT file's code as the script holds it: without its last newlines */
     private function code(string $file): string
     {
@@ -138,12 +148,7 @@ class AppScriptTest extends TestCase
 
     public function test_the_page_loads_the_script_of_its_own_build_once(): void
     {
-        $listener = User::forceCreate([
-            'name' => 'Pat',
-            'email' => 'pat@example.com',
-            'password' => bcrypt('a-long-password'),
-            'email_verified_at' => now(),
-        ]);
+        $listener = $this->listener();
         $html = $this->actingAs($listener)->get('/')->assertOk()->getContent();
 
         $this->assertSame(1, substr_count($html, '/js/script.js?v='.AppBuild::id().'"></script>'));
@@ -170,6 +175,45 @@ class AppScriptTest extends TestCase
             } finally {
                 touch($path, $was);
                 clearstatcache();
+            }
+        }
+    }
+
+    // Its address carries the build, the newest of all the page's files, not
+    // its own files' time. A deploy checks out every file with one time, so
+    // only a newer file elsewhere tells the two apart.
+    public function test_its_address_is_the_builds_not_its_files_time(): void
+    {
+        $path = public_path(AppBuild::ASSETS[0]);
+        $was = filemtime($path);
+        $later = AppBuild::id() + 60;
+        try {
+            touch($path, $later);
+            clearstatcache();
+            $this->assertSame($later, AppBuild::id());
+            $this->travelTo(Carbon::createFromTimestamp($later + 60));
+            $own = max(array_map(fn (string $f): int => (int) filemtime(base_path($f)), AppBuild::SCRIPT));
+            $this->assertLessThan($later, $own);
+
+            $html = $this->actingAs($this->listener())->get('/')->assertOk()->getContent();
+            $this->assertSame(1, substr_count($html, '/js/script.js?v='.$later.'"></script>'));
+            $this->assertStringContainsString('immutable', (string) $this->get($this->url($later))->headers->get('Cache-Control'));
+            $this->assertStringContainsString('no-store', (string) $this->get($this->url($own))->headers->get('Cache-Control'));
+        } finally {
+            touch($path, $was);
+            clearstatcache();
+        }
+    }
+
+    // source() counts lines by "\n". A browser also ends one at "\r" and at
+    // U+2028 and U+2029, even inside a string, so with one of those in a
+    // file every error line after it would be put in the wrong place.
+    public function test_its_files_end_lines_with_newlines_only(): void
+    {
+        foreach (AppBuild::SCRIPT as $file) {
+            $code = (string) file_get_contents(base_path($file));
+            foreach (["\r" => 'a carriage return', "\u{2028}" => 'U+2028', "\u{2029}" => 'U+2029'] as $char => $name) {
+                $this->assertStringNotContainsString($char, $code, "{$file} holds {$name}");
             }
         }
     }

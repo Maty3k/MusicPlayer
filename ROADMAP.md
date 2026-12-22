@@ -64,7 +64,7 @@ Last reviewed: 2026-12-21.
 
 ## Later: make it easier to change
 
-- [ ] **Split `resources/js/script.js` (16k lines) and `public/css/styles.css`
+- [ ] **Split `resources/js/script.js` (17k lines) and `public/css/styles.css`
       (20k lines).** Keep the no-build-step rule: pull out the self-contained
       pieces first, such as the GIF maker, the Song Scanner, the Spotify
       player, the queue and the desktop and phone layouts. Do one piece per
@@ -73,7 +73,7 @@ Last reviewed: 2026-12-21.
       joined into one script, `/js/script.js`, so it never runs pieces of
       two builds together.
 - [ ] **Slim `resources/views/music/player.blade.php` (2.5k lines)** into
-      Blade components or partials that match the JS modules above.
+      Blade components or partials that match the JS pieces above.
 - [ ] **Split `MusicController` (1.3k lines)** by job: playlists, songs, and
       player state. Most of its routes already have feature tests to lean on.
 - [ ] **Tidy the browser suites.** `tests/browser/suites` has names that

@@ -144,24 +144,37 @@ class ErrorAlertsTest extends TestCase
     {
         $file = AppBuild::SCRIPT[array_key_last(AppBuild::SCRIPT)];
         $code = explode("\n", (string) file_get_contents(base_path($file)));
-        $k = 1 + (int) array_key_first(array_filter($code, fn (string $l): bool => str_contains($l, 'function switchSong(')));
+        $declared = array_key_first(array_filter($code, fn (string $l): bool => str_contains($l, 'function switchSong(')));
+        $this->assertNotNull($declared, "{$file} declares switchSong");
+        $k = 1 + $declared;
         $n = 1 + (int) array_search($code[$k - 1], explode("\n", AppBuild::script()), true);
         $this->assertSame([$file, $k], AppBuild::source($n));
 
-        $ours = url('/js/script.js?v='.AppBuild::id());
+        $build = AppBuild::id();
+        $ours = url('/js/script.js?v='.$build);
         $theirs = url('/js/script.js?v=1');
-        $this->actingAs($this->user())->postJson('/client-error', [
+        $elsewhere = "https://cdn.other.example/js/script.js?v={$build}";
+        $listener = $this->user();
+        $report = fn (string $source, int $line, int $column, string $stack = '') => $this->actingAs($listener)->postJson('/client-error', [
             'message' => 'TypeError: song is undefined',
-            'source' => $ours, 'line' => $n, 'column' => 9,
-            'stack' => "TypeError: song is undefined\n    at switchSong ({$ours}:{$n}:9)\n    at {$theirs}:{$n}:9",
+            'source' => $source, 'line' => $line, 'column' => $column, 'stack' => $stack,
             'page' => url('/'),
         ])->assertNoContent();
 
+        $report($ours, $n, 9, "TypeError: song is undefined\n    at switchSong ({$ours}:{$n}:9)\n    at {$theirs}:{$n}:9\n    at {$elsewhere}:{$n}:9");
         $body = $this->sent[0]['body'];
         $this->assertStringContainsString("Where: {$file}:{$k}:9", $body);
         $this->assertStringContainsString("at switchSong ({$file}:{$k}:9)", $body);
-        // Another build's place can't be told: it stays as it came
+        // Another build's place can't be told, nor another site's: they stay as they came
         $this->assertStringContainsString("at {$theirs}:{$n}:9", $body);
+        $this->assertStringContainsString("at {$elsewhere}:{$n}:9", $body);
+
+        // Only the app's script, and only on this site, is mapped
+        $report(url('/js/cloud-music.js?v='.$build), 50, 3);
+        $this->assertStringContainsString('Where: /js/cloud-music.js:50:3', $this->sent[1]['body']);
+        $report($elsewhere, $n, 9);
+        $this->assertStringContainsString("Where: cdn.other.example:{$n}:9", $this->sent[2]['body']);
+        $this->assertCount(3, $this->sent);
     }
 
     public function test_another_sites_address_is_kept_as_its_host_only(): void
