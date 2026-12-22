@@ -1,7 +1,7 @@
-// The Song Scanner (public/js/song-scanner.js, its own file since it came
+// The Song Scanner (resources/js/song-scanner.js, its own file since it came
 // out of script.js) still works end to end, with the cover service and
 // YouTube faked:
-//  A it is in the app's script (/js/app.js) before script.js, not loaded
+//  A it is in the app's script (/js/script.js) before script.js, not loaded
 //    on its own, and its functions are global
 //  B desktop: a cover and an audio file go in; the cover's songs (from
 //    /scan-cover) and the file's name-derived song are matched on YouTube
@@ -56,16 +56,16 @@ const COVER = path.join(__dirname, '..', '..', '..', 'public', 'icons', 'icon-19
     const p = await open({ width: 1440, height: 900 }, false);
     // The files the app's script joins, in order, from the lines naming them
     const app = await p.evaluate(async () => {
-        const tag = Array.from(document.scripts).find(s => /\/js\/app\.js\?/.test(s.src));
+        const tag = Array.from(document.scripts).find(s => /\/js\/script\.js\?/.test(s.src));
         const text = tag ? await (await fetch(tag.src)).text() : '';
         return {
-            parts: [...text.matchAll(/^\/\* ==== (js\/[\w.-]+) ==== \*\/$/gm)].map(m => m[1]),
+            parts: [...text.matchAll(/^\/\* ==== ([\w\/.-]+) ==== \*\/$/gm)].map(m => m[1]),
             alone: Array.from(document.scripts).some(s => /\/js\/song-scanner\.js/.test(s.src)),
         };
     });
     const at = f => app.parts.indexOf(f);
     check('A1 song-scanner.js is in the app\'s script, before script.js, and not loaded on its own',
-        at('js/song-scanner.js') > -1 && at('js/song-scanner.js') < at('js/script.js') && !app.alone, JSON.stringify(app));
+        at('resources/js/song-scanner.js') > -1 && at('resources/js/song-scanner.js') < at('resources/js/script.js') && !app.alone, JSON.stringify(app));
     // Every scanner function the page calls by name (its markup, and the
     // rows the scanner draws), and the two script.js's upload uses
     const NAMES = ['showScanModal', 'hideScanModal', 'handleScanFiles', 'toggleScanSelectAll', 'resetScanModal', 'scanAddSelected',

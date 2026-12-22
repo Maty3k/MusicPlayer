@@ -36,7 +36,7 @@ Turn on `?debug=1` to watch `media key:` and `media keeper:` lines.
 - [ ] Change tracks from the lock screen twice — metadata must follow each
   change (this was the bug fixed in phase 2).
 - [ ] If lock-screen controls behave well for MP3s: consider flipping
-  `PREFER_LOCAL_ON_PHONE` to `true` in `public/js/script.js` so dual-source
+  `PREFER_LOCAL_ON_PHONE` to `true` in `resources/js/script.js` so dual-source
   songs (YouTube + linked local file) play from the local file on phones and
   survive screen lock. Flip it, then re-run this section.
 

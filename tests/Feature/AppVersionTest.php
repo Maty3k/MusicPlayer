@@ -79,13 +79,14 @@ class AppVersionTest extends TestCase
         $html = $this->actingAs($this->listener())->get('/')->assertOk()->getContent();
 
         preg_match_all('#/((?:css|js|vendor)/[^"?]+)\?v=\d+#', $html, $found);
-        $this->assertEqualsCanonicalizing([...AppBuild::ASSETS, 'js/app.js'], array_values(array_unique($found[1])));
-        $this->assertSame([], array_intersect(AppBuild::ASSETS, AppBuild::SCRIPT));
+        $this->assertEqualsCanonicalizing([...AppBuild::ASSETS, 'js/script.js'], array_values(array_unique($found[1])));
+        // The app's script is no file in public/ (AppScriptTest)
+        $this->assertNotContains('js/script.js', AppBuild::ASSETS);
     }
 
     public function test_a_newer_file_makes_a_newer_build(): void
     {
-        $file = public_path('js/script.js');
+        $file = public_path('css/styles.css');
         $was = filemtime($file);
         $later = AppBuild::id() + 60;
         try {

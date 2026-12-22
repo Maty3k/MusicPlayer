@@ -6,7 +6,7 @@
 // for MP3s.
 //
 // Its own file, out of script.js, and joined into the app's script
-// (/js/app.js, App\Support\AppBuild::SCRIPT) before script.js, like
+// (/js/script.js, App\Support\AppBuild::SCRIPT) before script.js, like
 // gif-maker.js and song-scanner.js. The app's script comes before the
 // SDK's own <script> (sdk.scdn.co/spotify-player.js, async), which calls
 // window.onSpotifyWebPlaybackSDKReady once it loads. On load it only
