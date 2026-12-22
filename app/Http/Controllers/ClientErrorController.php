@@ -52,8 +52,11 @@ class ClientErrorController extends Controller
 
     /**
      * Where a line of this build's app script (/js/script.js?v=<build>)
-     * comes from: its file and that file's line. Another build's can't be
-     * told (its files may differ), so it stays as it came.
+     * comes from: its file and that file's line. It goes by the address,
+     * the build the page asked for: while a deploy rolls over, the script
+     * that ran under it can be another build's (DEPLOY.md), and then the
+     * place named can be off. Another build's address can't be told (its
+     * files may differ), so it stays as it came.
      *
      * @return array{0: string, 1: int}|null
      */
