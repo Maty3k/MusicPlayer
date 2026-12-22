@@ -5,19 +5,18 @@
 //
 // Its own file, out of script.js, and joined into the app's script
 // (/js/script.js, App\Support\AppBuild::SCRIPT) before script.js, like
-// gif-maker.js, song-scanner.js and spotify-playback.js: script.js
-// reaches into it as it runs. It wraps
-// openQueueModal and hideQueueModal for the phone's back button, the
-// desktop's side panel wraps openQueueModal and renderQueue, and it calls
-// updateQueueBadge, guarded by typeof, so the wrong order would fail
-// silently. On load this file only declares, and nextFromClicks adds a
-// click listener to #queueBody; what it uses from script.js (playQueue,
+// gif-maker.js, song-scanner.js and spotify-playback.js. script.js reaches
+// into it as it runs: it wraps openQueueModal and hideQueueModal for the
+// phone's back button, the desktop's side panel wraps openQueueModal and
+// renderQueue, and it calls updateQueueBadge. They are declared at the top
+// level, so in the one joined script they exist from the start, wherever
+// this file sits. On load this file only declares, and nextFromClicks adds
+// a click listener to #queueBody; what it uses from script.js (playQueue,
 // songsData, switchSong…) is reached when script.js calls in, after its
 // own declarations ran, or once you act.
 //
 // One queue part stays in script.js: followSongChanges, which wraps
-// script.js's updateAmpDisplay as it runs (from here it would find nothing
-// to wrap, and script.js's own declaration would replace the wrapper).
+// script.js's updateAmpDisplay as it runs.
 // ============================================================
 
 // A song's own fields (what a playlist stores), from any song-shaped object:

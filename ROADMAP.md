@@ -79,7 +79,7 @@ Last reviewed: 2026-12-21.
         playlist import beside it in script.js is a piece of its own.
       - [x] The Up next queue → `resources/js/queue.js` (all but
         `followSongChanges`, which wraps script.js's `updateAmpDisplay` as the
-        page loads and so stays in script.js).
+        page loads and stays beside it in script.js).
 - [ ] **Slim `resources/views/music/player.blade.php` (2.5k lines)** into
       Blade components or partials that match the JS modules above.
 - [ ] **Split `MusicController` (1.3k lines)** by job: playlists, songs, and

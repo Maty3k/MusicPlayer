@@ -1,8 +1,7 @@
 // The Up next queue (resources/js/queue.js, its own file since it came out of
 // script.js) is still wired to script.js. queue-check covers what the queue
 // does; this covers what moving it could break, the places where script.js
-// reaches into it as the page loads, several of them failing silently if
-// the order were wrong:
+// reaches into it as the page loads:
 //  A it is in the app's script (/js/script.js) after spotify-playback.js and
 //    before script.js, not loaded on its own, and its functions are global
 //  B desktop: queueing updates the bar's count; Up next opens in the side
