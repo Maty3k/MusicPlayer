@@ -59,4 +59,11 @@ return [
         'token' => (string) env('CLOUD_MUSIC_TOKEN', ''),
     ],
 
+    // Where errors are emailed (App\Support\ErrorAlerts): server errors and
+    // the player page's browser errors, each distinct one at most once an
+    // hour. Optional: without it errors only go to the log.
+    'error_alerts' => [
+        'to' => env('ERROR_ALERTS_TO'),
+    ],
+
 ];

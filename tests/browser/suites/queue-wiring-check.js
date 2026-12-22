@@ -1,9 +1,9 @@
-// The Up next queue (public/js/queue.js, its own file since it came out of
+// The Up next queue (resources/js/queue.js, its own file since it came out of
 // script.js) is still wired to script.js. queue-check covers what the queue
 // does; this covers what moving it could break, the places where script.js
 // reaches into it as the page loads, several of them failing silently if
 // the order were wrong:
-//  A it is in the app's script (/js/app.js) after spotify-playback.js and
+//  A it is in the app's script (/js/script.js) after spotify-playback.js and
 //    before script.js, not loaded on its own, and its functions are global
 //  B desktop: queueing updates the bar's count; Up next opens in the side
 //    panel (script.js's wrapper of openQueueModal), its rows are labelled
@@ -67,16 +67,16 @@ const READS = ['getPlaylist', 'searchLibrary', 'stats', 'getAll'];
     const d = await open({ width: 1440, height: 900 }, false);
     // The files the app's script joins, in order, from the lines naming them
     const app = await d.evaluate(async () => {
-        const tag = Array.from(document.scripts).find(s => /\/js\/app\.js\?/.test(s.src));
+        const tag = Array.from(document.scripts).find(s => /\/js\/script\.js\?/.test(s.src));
         const text = tag ? await (await fetch(tag.src)).text() : '';
         return {
-            parts: [...text.matchAll(/^\/\* ==== (js\/[\w.-]+) ==== \*\/$/gm)].map(m => m[1]),
+            parts: [...text.matchAll(/^\/\* ==== ([\w\/.-]+) ==== \*\/$/gm)].map(m => m[1]),
             alone: Array.from(document.scripts).some(s => /\/js\/queue\.js/.test(s.src)),
         };
     });
     const at = f => app.parts.indexOf(f);
     check('A1 queue.js is in the app\'s script after spotify-playback.js and before script.js, and not loaded on its own',
-        at('js/spotify-playback.js') > -1 && at('js/spotify-playback.js') < at('js/queue.js') && at('js/queue.js') < at('js/script.js') && !app.alone, JSON.stringify(app));
+        at('resources/js/spotify-playback.js') > -1 && at('resources/js/spotify-playback.js') < at('resources/js/queue.js') && at('resources/js/queue.js') < at('resources/js/script.js') && !app.alone, JSON.stringify(app));
     check('A2 its functions are global', await d.evaluate(() => ['queueSong', 'renderQueue', 'openQueueModal', 'hideQueueModal', 'updateQueueBadge', 'restoreQueue', 'nextFrom', 'queueWindowOpen']
         .every(n => typeof window[n] === 'function')));
 

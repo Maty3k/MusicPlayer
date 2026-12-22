@@ -1,8 +1,8 @@
-// Spotify playback (public/js/spotify-playback.js, its own file since it
+// Spotify playback (resources/js/spotify-playback.js, its own file since it
 // came out of script.js) still works end to end, with a stand-in for
 // Spotify's Web Playback SDK served at the SDK's own address, so the real
 // <script> order is what runs (queue-check calls initSpotifyPlayer itself):
-//  A it is in the app's script (/js/app.js) after the scanner and before
+//  A it is in the app's script (/js/script.js) after the scanner and before
 //    script.js, not loaded on its own, and the app's script comes before
 //    the SDK's <script>; its functions are global; when the SDK runs, its
 //    ready callback is there
@@ -138,17 +138,17 @@ async function run(b, APP) {
     // ---- A
     const app = await p.evaluate(async () => {
         const srcs = Array.from(document.scripts).map(s => s.src).filter(Boolean);
-        const tagAt = srcs.findIndex(s => /\/js\/app\.js\?/.test(s));
+        const tagAt = srcs.findIndex(s => /\/js\/script\.js\?/.test(s));
         const text = tagAt > -1 ? await (await fetch(srcs[tagAt])).text() : '';
         return {
-            parts: [...text.matchAll(/^\/\* ==== (js\/[\w.-]+) ==== \*\/$/gm)].map(m => m[1]),
+            parts: [...text.matchAll(/^\/\* ==== ([\w\/.-]+) ==== \*\/$/gm)].map(m => m[1]),
             alone: srcs.some(s => /\/js\/spotify-playback\.js/.test(s)),
             appBeforeSdk: tagAt > -1 && tagAt < srcs.findIndex(s => s.includes('sdk.scdn.co')),
         };
     });
     const at = f => app.parts.indexOf(f);
     check('A1 spotify-playback.js is in the app\'s script after the scanner and before script.js, not loaded on its own, and the app\'s script comes before the SDK',
-        at('js/song-scanner.js') > -1 && at('js/song-scanner.js') < at('js/spotify-playback.js') && at('js/spotify-playback.js') < at('js/script.js')
+        at('resources/js/song-scanner.js') > -1 && at('resources/js/song-scanner.js') < at('resources/js/spotify-playback.js') && at('resources/js/spotify-playback.js') < at('resources/js/script.js')
         && !app.alone && app.appBeforeSdk, JSON.stringify(app));
     check('A2 its functions are global', await p.evaluate(() => ['initSpotifyPlayer', 'getSpotifyToken', 'checkSpotifyStatus', 'connectSpotify', 'disconnectSpotify']
         .every(n => typeof window[n] === 'function')));

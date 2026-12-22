@@ -4,7 +4,7 @@
 // song's menu, drag to reorder, saving it on this device).
 //
 // Its own file, out of script.js, and joined into the app's script
-// (/js/app.js, App\Support\AppBuild::SCRIPT) before script.js, like
+// (/js/script.js, App\Support\AppBuild::SCRIPT) before script.js, like
 // gif-maker.js, song-scanner.js and spotify-playback.js: script.js
 // reaches into it as it runs. It wraps
 // openQueueModal and hideQueueModal for the phone's back button, the

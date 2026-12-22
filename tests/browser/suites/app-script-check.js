@@ -1,11 +1,15 @@
-// The app's script, /js/app.js (AppScriptController): the files it is kept
-// in, joined in AppBuild::SCRIPT's order, so the browser always runs one
-// build of all of them.
+// The app's script, /js/script.js (AppScriptController): the files it is
+// kept in, joined in AppBuild::SCRIPT's order, so the browser always runs
+// one build of all of them.
 //  A the page loads it once, for its own build, and none of its files on
 //    their own; it is those files, whole and in order; the app runs
-//  B with the service worker: this build's script is kept for offline, and
-//    an answer meant for nobody to keep (another build's address, as while
-//    a deploy rolls over) is not; offline, the app starts from the copies
+//  B with the service worker: this build's script is kept for offline; an
+//    answer meant for nobody to keep (another build's address, as while a
+//    deploy rolls over) is not, whether the page fetches it or asks the
+//    worker to keep it; the worker keeps what the stored page names even
+//    when the page asking names something else (the stored page is what an
+//    offline start runs); offline, the app starts from the copies
+const { execFileSync } = require('child_process');
 const fs = require('fs');
 const path = require('path');
 const L = require('../lib');
@@ -14,12 +18,9 @@ const REPO = path.resolve(__dirname, '../../..');
 const results = [];
 const check = (name, ok, info) => results.push({ name, ok: !!ok, info });
 
-// AppBuild::SCRIPT, read from the class itself so the two can't drift
-const SCRIPT = (() => {
-    const php = fs.readFileSync(path.join(REPO, 'app/Support/AppBuild.php'), 'utf8');
-    const m = php.match(/const SCRIPT = \[([^\]]*)\]/);
-    return m ? [...m[1].matchAll(/'([^']+)'/g)].map((x) => x[1]) : [];
-})();
+// AppBuild::SCRIPT, from the class itself
+const SCRIPT = JSON.parse(execFileSync('php', ['-r', 'require "vendor/autoload.php"; echo json_encode(App\\Support\\AppBuild::SCRIPT);'],
+    { cwd: REPO, encoding: 'utf8' }));
 // Functions of the app the page's own markup calls by name
 const APP_FUNCTIONS = ['switchSong', 'toggleMusic', 'isPlayerReady', 'checkSpotifyStatus'];
 
@@ -44,19 +45,21 @@ const APP_FUNCTIONS = ['switchSong', 'toggleMusic', 'isPlayerReady', 'checkSpoti
             build: (document.querySelector('meta[name="app-build"]') || {}).content,
             srcs: Array.from(document.scripts).map((s) => s.src).filter(Boolean),
         }));
-        const apps = page.srcs.filter((s) => new URL(s).pathname === '/js/app.js');
-        const own = page.srcs.filter((s) => SCRIPT.includes(new URL(s).pathname.slice(1)));
+        const at = (s) => new URL(s).pathname;
+        const apps = page.srcs.filter((s) => at(s) === '/js/script.js');
+        // A file of it by its own name, wherever it would be served
+        const own = page.srcs.filter((s) => at(s) !== '/js/script.js' && SCRIPT.some((f) => at(s).endsWith('/' + path.basename(f))));
         check('A1 the page loads the app\'s script once, for its own build, and none of its files on their own',
             SCRIPT.length > 0 && apps.length === 1 && new URL(apps[0]).searchParams.get('v') === page.build && own.length === 0,
             { SCRIPT, apps, own, build: page.build });
 
         const text = apps.length ? await p.evaluate((u) => fetch(u).then((r) => r.text()), apps[0]) : '';
-        let at = 0;
+        let from = 0;
         const missing = [];
         for (const file of SCRIPT) {
-            const body = fs.readFileSync(path.join(REPO, 'public', file), 'utf8').replace(/\n+$/, '');
-            const i = text.indexOf(`/* ==== ${file} ==== */\n${body}\n;\n`, at);
-            if (i < 0) missing.push(file); else at = i + 1;
+            const body = fs.readFileSync(path.join(REPO, file), 'utf8').replace(/\n+$/, '');
+            const i = text.indexOf(`/* ==== ${file} ==== */\n${body}\n;\n`, from);
+            if (i < 0) missing.push(file); else from = i + 1;
         }
         check('A2 it is AppBuild::SCRIPT\'s files, each whole and in its turn', text.length > 0 && missing.length === 0, { missing, length: text.length });
         check('A3 the app runs: its functions are there, with no errors', await ran(p) && p.__errs.length === 0, p.__errs);
@@ -75,33 +78,73 @@ const APP_FUNCTIONS = ['switchSong', 'toggleMusic', 'isPlayerReady', 'checkSpoti
         // Through the worker this time: it keeps the page and its files
         await p.reload(); await p.waitForLoadState('load');
         const build = await p.evaluate(() => document.querySelector('meta[name="app-build"]').content);
-        const keptScripts = () => p.evaluate(async () => {
-            const runtime = await caches.open('runtime-v1');
-            const shell = await caches.open('shell-v1');
+        // The worker's caches by their kind, whatever its version calls them
+        const kept = () => p.evaluate(async () => {
+            const names = await caches.keys();
+            const runtime = names.find((n) => n.startsWith('runtime-'));
+            const shell = names.find((n) => n.startsWith('shell-'));
             return {
-                app: (await runtime.keys()).map((k) => new URL(k.url)).filter((u) => u.pathname === '/js/app.js').map((u) => u.search),
-                shell: !!(await shell.match('/')),
+                names,
+                app: runtime ? (await (await caches.open(runtime)).keys()).map((k) => new URL(k.url)).filter((u) => u.pathname === '/js/script.js').map((u) => u.search) : [],
+                shell: !!shell && !!(await (await caches.open(shell)).match('/')),
             };
         });
-        let kept = await keptScripts();
-        for (let i = 0; i < 40 && !(kept.app.includes('?v=' + build) && kept.shell); i++) {
-            await p.waitForTimeout(250);
-            kept = await keptScripts();
-        }
+        const until = async (ok) => {
+            let k = await kept();
+            for (let i = 0; i < 40 && !ok(k); i++) {
+                await p.waitForTimeout(250);
+                k = await kept();
+            }
+            return k;
+        };
+        let k = await until((x) => x.app.includes('?v=' + build) && x.shell);
         check('B1 with the service worker in control, this build\'s script is kept for offline (and the page with it)',
-            controlled && kept.app.includes('?v=' + build) && kept.shell, { controlled, build, kept });
+            controlled && k.app.includes('?v=' + build) && k.shell, { controlled, build, k });
 
         // Another build's address, as a page from before or after a deploy
         // meets this server: answered, never kept
         const other = await p.evaluate(async () => {
-            const r = await fetch('/js/app.js?v=1');
+            const r = await fetch('/js/script.js?v=1');
             return { ok: r.ok, cache: r.headers.get('Cache-Control'), length: (await r.text()).length };
         });
         await p.waitForTimeout(800);
-        kept = await keptScripts();
+        k = await kept();
         check('B2 an answer for another build\'s address comes back, marked no-store, and is not kept',
-            other.ok && /no-store/.test(other.cache || '') && other.length > 0 && !kept.app.includes('?v=1') && kept.app.includes('?v=' + build),
-            { other, kept });
+            other.ok && /no-store/.test(other.cache || '') && other.length > 0 && !k.app.includes('?v=1') && k.app.includes('?v=' + build),
+            { other, k });
+
+        // Asked to keep it for offline (keepAppForOffline) by a page from
+        // before a deploy, whose build the stored page is too: the server
+        // answering is past it now
+        const stand = await p.evaluate(async () => {
+            const shell = await caches.open((await caches.keys()).find((n) => n.startsWith('shell-')));
+            window.__realShell = await shell.match('/');
+            await shell.put('/', new Response('<!doctype html><script src="/js/script.js?v=1"></script>', { headers: { 'Content-Type': 'text/html' } }));
+            navigator.serviceWorker.controller.postMessage({ type: 'keep-app', urls: [location.origin + '/js/script.js?v=1'] });
+            return !!window.__realShell;
+        });
+        await p.waitForTimeout(1500);
+        k = await kept();
+        await p.evaluate(async () => {
+            const shell = await caches.open((await caches.keys()).find((n) => n.startsWith('shell-')));
+            await shell.put('/', window.__realShell);
+        });
+        check('B3 asked to keep it for offline, the worker doesn\'t either, and this build\'s copy stays',
+            stand && !k.app.includes('?v=1') && k.app.includes('?v=' + build), { stand, k });
+
+        // An offline start runs the stored page, which can be another build
+        // than the page asking: what that page names is kept, even when the
+        // page asking names nothing
+        await p.evaluate(async () => {
+            const runtime = await caches.open((await caches.keys()).find((n) => n.startsWith('runtime-')));
+            for (const key of await runtime.keys()) {
+                if (new URL(key.url).pathname === '/js/script.js') await runtime.delete(key);
+            }
+            navigator.serviceWorker.controller.postMessage({ type: 'keep-app', urls: [] });
+        });
+        k = await until((x) => x.app.includes('?v=' + build));
+        check('B4 the worker keeps the script the stored page names, though the page asking didn\'t name it',
+            k.app.length === 1 && k.app[0] === '?v=' + build, k);
 
         // Offline: the page and its script come from the worker's copies
         p.__errs.length = 0;
@@ -113,7 +156,7 @@ const APP_FUNCTIONS = ['switchSong', 'toggleMusic', 'isPlayerReady', 'checkSpoti
             build: (document.querySelector('meta[name="app-build"]') || {}).content,
             songs: typeof songsData !== 'undefined' && Array.isArray(songsData) ? songsData.length : -1,
         })).catch((e) => ({ error: e.message }));
-        check('B3 offline, the app starts from the kept copies: this build\'s page, its script run, no errors',
+        check('B5 offline, the app starts from the kept copies: this build\'s page, its script run, no errors',
             offline.online === false && offline.build === build && offline.songs > 0 && await ran(p).catch(() => false) && p.__errs.length === 0,
             { offline, errs: p.__errs });
         await ctx.setOffline(false);
