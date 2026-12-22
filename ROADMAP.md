@@ -49,7 +49,7 @@ Last reviewed: 2026-12-21.
 - [ ] **Upgrade the dev tools.** PHPUnit 12 → 13 (a major release, so check
       the deprecations first), plus Pint, Pail and Collision. Run
       `vendor/bin/pint` once and add a `pint --test` step to CI.
-- [ ] **Watch the YouTube side.** Most playback and all search go through
+- [x] **Watch the YouTube side.** Most playback and all search go through
       YouTube's public pages (`app/Support/YoutubeExtractor.php`,
       `SearchYoutubeController`), which break when YouTube changes its markup.
       Add a small scheduled GitHub Action (weekly) that runs one real search
@@ -66,19 +66,14 @@ Last reviewed: 2026-12-21.
       (20k lines).** Keep the no-build-step rule: pull out the self-contained
       pieces first, such as the GIF maker, the Song Scanner, the Spotify
       player, the queue and the desktop and phone layouts. Do one piece per
-      pull request, with the browser suites green each time.
+      pull request, with the browser suites green each time. Each piece goes
+      in `AppBuild::SCRIPT`: the browser gets them joined into one script,
+      `/js/app.js`, so it never runs pieces of two builds together.
       - [x] The GIF maker → `public/js/gif-maker.js`.
       - [x] The Song Scanner → `public/js/song-scanner.js`.
       - [x] Spotify playback (the Web Playback SDK and the Settings →
         Spotify connection) → `public/js/spotify-playback.js`. The
         playlist import beside it in script.js is a piece of its own.
-      - Each piece is a plain `<script>` file, not an ES module, for now.
-        Modules always run after every plain script, but script.js reaches
-        into the pieces as it runs (it wraps their open/close functions for
-        the phone's back button, for one). So the pieces load before
-        script.js and share the page's globals, as before. Switching to
-        `type="module"` can come once script.js is small enough to be a
-        module itself.
 - [ ] **Slim `resources/views/music/player.blade.php` (2.5k lines)** into
       Blade components or partials that match the JS modules above.
 - [ ] **Split `MusicController` (1.3k lines)** by job: playlists, songs, and
@@ -119,6 +114,18 @@ Last reviewed: 2026-12-21.
 
 ## Done
 
+- 2026-12-22: The page loads the app's script as one file, `/js/app.js`
+  (`AppScriptController`: the files `AppBuild::SCRIPT` lists, joined), so
+  that `script.js` can be split: split files could run parts of two builds
+  together while a deploy rolls over (Cloudflare keeps each `/js/` address
+  for 4 hours) or offline. A server asked for another build's script
+  answers `no-store`, which Cloudflare and now the service worker never
+  keep. `app-script-check` covers it, an offline start included.
+- 2026-12-21: `tests/Live` checks search, Spotify→YouTube matching and
+  playlist import (past its first page) against the real YouTube; the
+  `youtube` workflow runs it every Wednesday and on pull requests that
+  touch the YouTube code, and opens, updates and closes a `youtube-check`
+  issue.
 - 2026-12-21: Dependabot opens weekly update PRs (Composer, the browser
   suites' npm packages, GitHub Actions; minor and patch grouped) and
   security-fix PRs as soon as an advisory lands. The tests workflow runs

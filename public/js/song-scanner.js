@@ -4,13 +4,13 @@
 // (jsmediatags) from local audio, then matches each to a YouTube video
 // (/search-youtube) so it can be added like any other song.
 //
-// Its own file, out of script.js. Loaded BEFORE script.js as a plain
-// (non-module) script on purpose: script.js wraps showScanModal and
-// hideScanModal for the phone's back button (wrapModalPair) as it runs,
-// so they must already exist by then. Nothing here runs on load; it only
-// declares, and the script.js helpers it uses (postJsonRetrying,
-// escapeHtml, the playlist state…) are reached only once you act, after
-// script.js has run. readTagsFromFile and cleanFilename are also used by
+// Its own file, out of script.js, and joined into the app's script
+// (/js/app.js, App\Support\AppBuild::SCRIPT) BEFORE script.js on purpose:
+// script.js wraps showScanModal and hideScanModal for the phone's back
+// button (wrapModalPair) as it runs, so they must already exist by then.
+// Nothing here runs on load; it only declares, and the script.js helpers
+// it uses (postJsonRetrying, escapeHtml, the playlist state…) are reached
+// only once you act. readTagsFromFile and cleanFilename are also used by
 // the audio upload in script.js.
 // ============================================================
 
