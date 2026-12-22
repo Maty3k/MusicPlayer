@@ -4,12 +4,13 @@
 // (vendor/gif.js, loaded with defer; GIF is only needed once you press
 // Generate).
 //
-// Its own file, out of script.js. Loaded BEFORE script.js as a plain
-// (non-module) script on purpose: script.js wraps openVinylGifModal and
-// closeVinylGifModal for the phone's back button (wrapModalPair) as it
-// runs, so they must already exist by then. Everything it offers is on
-// window (the page's onclick="vgm…()" handlers); from script.js it only
-// uses safeUrl(), and only once you act, after script.js has run.
+// Its own file, out of script.js, and joined into the app's script
+// (/js/app.js, App\Support\AppBuild::SCRIPT) just BEFORE script.js on
+// purpose: script.js wraps openVinylGifModal and closeVinylGifModal for
+// the phone's back button (wrapModalPair) as it runs, so they must already
+// exist by then. Everything it offers is on window (the page's
+// onclick="vgm…()" handlers); from script.js it only uses safeUrl(), and
+// only once you act.
 // ============================================================
 (function() {
     'use strict';

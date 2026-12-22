@@ -113,6 +113,7 @@ const SUITES = [
     { name: 'cleanup-check' },
     { name: 'queue-check' },
     { name: 'update-check' },
+    { name: 'app-script-check' },
     { name: 'brave-check' },
     { name: 'back-check', verify: verifyBack },
     { name: 'keys-check', verify: verifyKeys },

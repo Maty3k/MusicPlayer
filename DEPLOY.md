@@ -108,6 +108,17 @@ earlier deployment brings back an older build, which open pages ignore:
 those already on the bad deploy keep it until someone reloads them by hand,
 and the app on a Home Screen has no reload button.
 
+## What browsers and Cloudflare keep
+
+Cloudflare and browsers keep each `/css/`, `/js/` and `/vendor/` address
+for 4 hours. Every address carries its build (`?v=`), so a deploy is new
+addresses and nothing waits for a copy to run out. The app's script,
+`/js/app.js?v=<build>`, is kept for a year, but only when the server that
+answers runs that build: while a deploy rolls over, old and new servers
+answer in turn, and a server asked for another build's script answers
+with its own marked `no-store`, which neither Cloudflare nor the service
+worker keeps.
+
 ## Notes / limitations
 
 - **Local dev**: `php artisan serve` + SQLite works out of the box

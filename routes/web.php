@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\AppScriptController;
 use App\Http\Controllers\AppVersionController;
 use App\Http\Controllers\Auth\AccountController;
 use App\Http\Controllers\Auth\AuthenticatedSessionController;
@@ -43,6 +44,10 @@ Route::get('/setup-check', SetupCheckController::class)
 // "New versions"). Outside the web group: no session or cookies, so no
 // database, and a signed-out page still gets the answer.
 Route::get('/version', AppVersionController::class)->withoutMiddleware('web');
+
+// The app's script: the files it is kept in, joined (App\Support\AppBuild).
+// Outside the web group like /version: a file, with no session or cookies.
+Route::get('/js/app.js', AppScriptController::class)->withoutMiddleware('web')->name('app-script');
 
 // Public read-only view of a shared playlist (no auth). Sessions stay on so
 // the page knows whether the viewer is logged in (for the "add" button).
