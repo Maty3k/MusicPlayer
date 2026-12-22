@@ -12,11 +12,13 @@
 // window.onSpotifyWebPlaybackSDKReady once it loads. As it loads, this
 // file only sets its state and that hook; the script.js things it uses
 // (ytPlayer, onPlayerStateChange, currentVolume, escapeHtml, safeUrl) are
-// reached once the SDK is ready or you act. script.js reads its state
-// (spotifyPlayerProxy, spotifyDeviceId, spotifyConnected, spotifyPremium)
-// only in functions that run later, and calls checkSpotifyStatus() once
-// the page is parsed (DOMContentLoaded, after every file has run) and when
-// Settings opens; the page's buttons call connectSpotify() and
+// reached only later: once the SDK is ready, when the connection is
+// checked, or when you act. script.js reads its state (spotifyPlayerProxy,
+// spotifyDeviceId, spotifyConnected, spotifyPremium) only in functions that
+// run later too. It calls checkSpotifyStatus() when Settings opens, and
+// from its DOMContentLoaded handler (after every file has run) when the
+// page comes back from Spotify's sign-in (?spotify=connected or
+// signed-in); the page's buttons call connectSpotify() and
 // disconnectSpotify(). All from the one script, so they always come from
 // the same build.
 // ============================================================
