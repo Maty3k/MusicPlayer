@@ -2564,20 +2564,15 @@
     <!-- gif.js encoder for the Vinyl GIF Maker (client-side GIF encoding + worker) -->
     <script src="{{ asset('vendor/gif.js/gif.js') }}?v={{ filemtime(public_path('vendor/gif.js/gif.js')) }}" defer></script>
     <script src="{{ asset('js/player-debug.js') }}?v={{ filemtime(public_path('js/player-debug.js')) }}"></script>
-    {{-- Before script.js: it wraps the GIF maker's open/close for the back button --}}
-    <script src="{{ asset('js/gif-maker.js') }}?v={{ filemtime(public_path('js/gif-maker.js')) }}"></script>
-    {{-- Before script.js too, for the same reason: the Song Scanner's open/close --}}
-    <script src="{{ asset('js/song-scanner.js') }}?v={{ filemtime(public_path('js/song-scanner.js')) }}"></script>
-    {{-- Spotify playback: before script.js, and before the SDK below, which calls its
-         window.onSpotifyWebPlaybackSDKReady --}}
-    <script src="{{ asset('js/spotify-playback.js') }}?v={{ filemtime(public_path('js/spotify-playback.js')) }}"></script>
-    {{-- The Up next queue: before script.js too, which wraps and calls it as it runs --}}
+    {{-- The Up next queue: before the app's script, which wraps and calls it as it runs --}}
     <script src="{{ asset('js/queue.js') }}?v={{ filemtime(public_path('js/queue.js')) }}"></script>
-    <script src="{{ asset('js/script.js') }}?v={{ filemtime(public_path('js/script.js')) }}"></script>
+    {{-- The app's script (script.js and the files split out of it), one
+         file from one build: App\Support\AppBuild::SCRIPT --}}
+    <script src="{{ route('app-script', ['v' => \App\Support\AppBuild::id()]) }}"></script>
     @if ($cloudOn)
     <script src="{{ asset('js/cloud-music.js') }}?v={{ filemtime(public_path('js/cloud-music.js')) }}"></script>
     @endif
-    <!-- Spotify Web Playback SDK (Premium streaming). After spotify-playback.js, so
+    <!-- Spotify Web Playback SDK (Premium streaming). After the app's script, so
          window.onSpotifyWebPlaybackSDKReady is defined before the SDK fires it;
          async, so waiting for it doesn't hold up the page (and YouTube's
          player, which starts loading once the page is parsed). -->

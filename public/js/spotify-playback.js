@@ -5,15 +5,16 @@
 // (ytPlayer) while a Spotify-only song plays, like mp3PlayerProxy does
 // for MP3s.
 //
-// Its own file, out of script.js. Loaded BEFORE script.js as a plain
-// (non-module) script, like gif-maker.js and song-scanner.js, and before
-// the SDK's own <script> (sdk.scdn.co/spotify-player.js, async), which
-// calls window.onSpotifyWebPlaybackSDKReady once it loads. On load it
-// only declares; the script.js things it uses (ytPlayer,
-// onPlayerStateChange, currentVolume, escapeHtml, safeUrl) are reached
-// once the SDK is ready or you act, after script.js has run. script.js
-// reads its state (spotifyPlayerProxy, spotifyDeviceId, spotifyConnected,
-// spotifyPremium) the same way.
+// Its own file, out of script.js, and joined into the app's script
+// (/js/app.js, App\Support\AppBuild::SCRIPT) before script.js, like
+// gif-maker.js and song-scanner.js. The app's script comes before the
+// SDK's own <script> (sdk.scdn.co/spotify-player.js, async), which calls
+// window.onSpotifyWebPlaybackSDKReady once it loads. On load it only
+// declares; the script.js things it uses (ytPlayer, onPlayerStateChange,
+// currentVolume, escapeHtml, safeUrl) are reached once the SDK is ready
+// or you act. script.js reads its state (spotifyPlayerProxy,
+// spotifyDeviceId, spotifyConnected, spotifyPremium) the same way: from
+// the one script, so they always come from the same build.
 // ============================================================
 
 let spotifyPlayerProxy = null;
