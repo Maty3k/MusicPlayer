@@ -203,9 +203,10 @@ const APP_FUNCTIONS = ['switchSong', 'toggleMusic', 'isPlayerReady', 'checkSpoti
                 build: (document.querySelector('meta[name="app-build"]') || {}).content,
                 songs: typeof songsData !== 'undefined' && Array.isArray(songsData) ? songsData.length : -1,
             })).catch((e) => ({ error: e.message }));
+            const runs = await ran(p).catch(() => false);
             check('B6 offline, the app starts from the kept copies: this build\'s page, its script run, no errors',
-                offline.online === false && offline.build === build && offline.songs > 0 && await ran(p).catch(() => false) && p.__errs.length === 0,
-                { offline, errs: p.__errs });
+                offline.online === false && offline.build === build && offline.songs > 0 && runs && p.__errs.length === 0,
+                { offline, build, runs, errs: [...p.__errs] });
         }
         await ctx.setOffline(false);
         await ctx.close();
