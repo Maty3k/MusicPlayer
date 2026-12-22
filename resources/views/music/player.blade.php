@@ -30,6 +30,59 @@
          /version to notice a deploy that came out after the page opened --}}
     <meta name="app-build" content="{{ \App\Support\AppBuild::id() }}">
     <title>Music Player</title>
+    {{-- Errors this page hits in the browser go to /client-error (logged, and
+         emailed through App\Support\ErrorAlerts). First in the page so the
+         scripts below are covered. Only this site's own scripts: another
+         site's (YouTube, Spotify) reach the page as a bare "Script error."
+         with nothing to act on. At most 5 distinct errors per page load. --}}
+    <script>
+        (function () {
+            var sent = {}, count = 0;
+            var NOISE = /ResizeObserver loop|^Script error\.?$/;
+            function report(message, source, line, column, stack) {
+                message = String(message || '').slice(0, 500);
+                if (!message || NOISE.test(message) || count >= 5) return;
+                var key = message + '|' + source + '|' + line;
+                if (sent[key]) return;
+                sent[key] = true;
+                count++;
+                try {
+                    var token = document.querySelector('meta[name="csrf-token"]');
+                    fetch('/client-error', {
+                        method: 'POST',
+                        keepalive: true,
+                        credentials: 'same-origin',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'Accept': 'application/json',
+                            'X-Requested-With': 'XMLHttpRequest',
+                            'X-CSRF-TOKEN': token ? token.content : ''
+                        },
+                        body: JSON.stringify({
+                            message: message, source: source || '', line: line || 0, column: column || 0,
+                            stack: String(stack || '').slice(0, 3000), page: location.pathname
+                        })
+                    }).catch(function () {});
+                } catch (e) { /* reporting must never break the page */ }
+            }
+            function ownScript(file) {
+                return !file || file.indexOf(location.origin + '/') === 0;
+            }
+            window.addEventListener('error', function (e) {
+                // Script errors only: a failed image or audio has no message
+                if (!e || !e.message || !ownScript(e.filename)) return;
+                report(e.message, e.filename, e.lineno, e.colno, e.error && e.error.stack);
+            });
+            window.addEventListener('unhandledrejection', function (e) {
+                var r = e && e.reason;
+                // Aborted requests (a song change cancels its fetches) aren't errors
+                if (!r || r.name === 'AbortError') return;
+                var stack = r.stack || '';
+                if (stack && stack.indexOf(location.origin + '/') === -1 && /https?:\/\//.test(stack)) return;
+                report('Unhandled promise rejection: ' + (r.message || String(r)), '', 0, 0, stack);
+            });
+        })();
+    </script>
     <link rel="manifest" href="/manifest.webmanifest">
     <meta name="theme-color" content="#14262b">
     {{-- Brave's Night Mode (Dark Reader) would recolour a page that is dark already --}}
