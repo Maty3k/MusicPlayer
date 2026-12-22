@@ -64,7 +64,7 @@ Last reviewed: 2026-12-21.
 
 ## Later: make it easier to change
 
-- [ ] **Split `resources/js/script.js` (16k lines) and `public/css/styles.css`
+- [ ] **Split `resources/js/script.js` (15k lines) and `public/css/styles.css`
       (20k lines).** Keep the no-build-step rule: pull out the self-contained
       pieces first, such as the GIF maker, the Song Scanner, the Spotify
       player, the queue and the desktop and phone layouts. Do one piece per

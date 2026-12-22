@@ -2044,9 +2044,9 @@ function setSettingsTab(tab) {
 
 
 // ============================================================
-// UP-NEXT QUEUE — the queue is in queue.js. This part stays here: it wraps
-// updateAmpDisplay (declared in this file) as the page loads, which only
-// works once that declaration exists.
+// UP-NEXT QUEUE — the queue is in queue.js. followSongChanges stays here,
+// beside updateAmpDisplay, which it wraps as the page loads (the wrappers
+// further down in this file go around it).
 // ============================================================
 
 // The open Up next window and Now Playing's "Playing from" follow the song:
