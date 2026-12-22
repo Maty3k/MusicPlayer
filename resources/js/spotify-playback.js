@@ -9,12 +9,16 @@
 // (/js/script.js, App\Support\AppBuild::SCRIPT) before script.js, like
 // gif-maker.js and song-scanner.js. The app's script comes before the
 // SDK's own <script> (sdk.scdn.co/spotify-player.js, async), which calls
-// window.onSpotifyWebPlaybackSDKReady once it loads. On load it only
-// declares; the script.js things it uses (ytPlayer, onPlayerStateChange,
-// currentVolume, escapeHtml, safeUrl) are reached once the SDK is ready
-// or you act. script.js reads its state (spotifyPlayerProxy,
-// spotifyDeviceId, spotifyConnected, spotifyPremium) the same way: from
-// the one script, so they always come from the same build.
+// window.onSpotifyWebPlaybackSDKReady once it loads. As it loads, this
+// file only sets its state and that hook; the script.js things it uses
+// (ytPlayer, onPlayerStateChange, currentVolume, escapeHtml, safeUrl) are
+// reached once the SDK is ready or you act. script.js reads its state
+// (spotifyPlayerProxy, spotifyDeviceId, spotifyConnected, spotifyPremium)
+// only in functions that run later, and calls checkSpotifyStatus() once
+// the page is parsed (DOMContentLoaded, after every file has run) and when
+// Settings opens; the page's buttons call connectSpotify() and
+// disconnectSpotify(). All from the one script, so they always come from
+// the same build.
 // ============================================================
 
 let spotifyPlayerProxy = null;
