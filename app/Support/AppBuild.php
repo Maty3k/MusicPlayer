@@ -20,14 +20,15 @@ use RuntimeException;
  *
  * The app's script is one file for the browser, /js/script.js (an
  * AppScriptController answer), however many files it is kept in: the
- * SCRIPT files, joined in order. Its parts reach into one another as the
- * page loads, so they have to come from one build. As separate files they
- * could not promise that: while a deploy rolls over, old and new servers
- * can answer in turn, browsers keep what they get under each address, and
- * the service worker falls back file by file to older copies. The files
- * live outside public/, so that nothing serves one on its own, and the
- * address is the one script.js always had, so that a server from before
- * the split still answers it, with the whole app.
+ * SCRIPT files, joined in order. Its parts share one global scope and call
+ * into one another, some as the page loads, so they have to come from one
+ * build. As separate files they could not promise that: while a deploy
+ * rolls over, old and new servers can answer in turn, browsers keep what
+ * they get under each address, and the service worker falls back file by
+ * file to older copies. The files live outside public/, so that nothing
+ * serves one on its own, and the address is the one script.js always had,
+ * so that a server from before the split still answers it, with the whole
+ * app.
  */
 class AppBuild
 {

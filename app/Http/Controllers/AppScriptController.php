@@ -13,7 +13,7 @@ use Illuminate\Http\Response;
  * cookie or database.
  *
  * Asked for by this build's own ?v=, the answer never changes, so browsers
- * and Cloudflare keep it for a year. Asked for by another build's (a page
+ * and Cloudflare may keep it for a year. Asked for by another build's (a page
  * from before or after a deploy that reached this server while the deploy
  * rolled over), this build's script still answers, so the page loads, but
  * nothing may keep it: kept under that address it would stand in for the

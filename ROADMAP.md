@@ -78,7 +78,7 @@ Last reviewed: 2026-12-21.
         Spotify connection) → `resources/js/spotify-playback.js`. The
         playlist import beside it in script.js is a piece of its own.
 - [ ] **Slim `resources/views/music/player.blade.php` (2.5k lines)** into
-      Blade components or partials that match the JS modules above.
+      Blade components or partials that match the JS pieces above.
 - [ ] **Split `MusicController` (1.3k lines)** by job: playlists, songs, and
       player state. Most of its routes already have feature tests to lean on.
 - [ ] **Tidy the browser suites.** `tests/browser/suites` has names that
