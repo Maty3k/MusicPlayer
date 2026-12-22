@@ -39,6 +39,7 @@ with one exception:
    | `SPOTIFY_CLIENT_ID` / `SPOTIFY_CLIENT_SECRET` | from the [Spotify dashboard](https://developer.spotify.com/dashboard). Without them every Spotify feature is off: playlist and profile imports, Connect Spotify, and Continue with Spotify all report that Spotify is not set up |
    | `SPOTIFY_REDIRECT_URI` | `https://<your-app-domain>/spotify?action=callback` — must ALSO be registered on the Spotify app |
    | `GEMINI_API_KEY` | optional — enables Song Scanner cover identification |
+   | `ERROR_ALERTS_TO` | optional — your address: server errors and the player's browser errors are emailed there through Resend, each distinct one at most once an hour (all of them are in the log either way) |
 
    `APP_KEY`, `APP_URL`, and the `DB_*` vars are managed by Cloud.
 

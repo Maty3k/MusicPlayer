@@ -55,10 +55,12 @@ Last reviewed: 2026-12-21.
       Add a small scheduled GitHub Action (weekly) that runs one real search
       and one extraction and opens an issue if they fail, so breakage is
       found before users find it.
-- [ ] **Error reporting in production.** Make sure Laravel Cloud's logs, or
+- [x] **Error reporting in production.** Make sure Laravel Cloud's logs, or
       a service like Sentry or Flare, catch 500s. The gif.js mistake that
       took the player page down in a working copy is the kind of thing that
-      should page you.
+      should page you. Done by email through Resend (no new service): set
+      `ERROR_ALERTS_TO` in Laravel Cloud to turn it on. If the emails ever
+      get too many or too few, Sentry is the next step.
 
 ## Later: make it easier to change
 
@@ -108,6 +110,9 @@ Last reviewed: 2026-12-21.
 
 ## Done
 
+- 2026-12-22: server errors and the player page's browser errors are
+  logged and emailed to `ERROR_ALERTS_TO` (`App\Support\ErrorAlerts`,
+  `/client-error`), each distinct error at most once an hour.
 - 2026-12-21: `tests/Live` checks search, Spotify→YouTube matching and
   playlist import (past its first page) against the real YouTube; the
   `youtube` workflow runs it every Wednesday and on pull requests that

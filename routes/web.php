@@ -8,6 +8,7 @@ use App\Http\Controllers\Auth\MemberAccessController;
 use App\Http\Controllers\Auth\NewPasswordController;
 use App\Http\Controllers\Auth\PasswordResetLinkController;
 use App\Http\Controllers\Auth\RegisteredUserController;
+use App\Http\Controllers\ClientErrorController;
 use App\Http\Controllers\CloudMusicController;
 use App\Http\Controllers\MediaController;
 use App\Http\Controllers\MusicController;
@@ -129,6 +130,10 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('/settings/name', [AccountController::class, 'updateName'])->middleware('throttle:10,1,settings');
     Route::post('/settings/password', [AccountController::class, 'updatePassword'])->middleware('throttle:10,1,settings');
     Route::post('/settings/email', [AccountController::class, 'attachEmail'])->middleware('throttle:attach-email');
+
+    // Errors the player page hits in the browser (the catcher in its <head>).
+    // A page sends at most a few; the throttle caps a broken or hostile one.
+    Route::post('/client-error', ClientErrorController::class)->middleware('throttle:20,1,client-error');
 
     Route::post('/spotify-resolve', SpotifyResolveController::class)->middleware('throttle:20,1,spotify-resolve');
     // Its own bucket: searching as you type mustn't use up the budget that
