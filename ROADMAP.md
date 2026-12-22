@@ -42,14 +42,14 @@ Last reviewed: 2026-12-21.
 
 ## Next: keep it from slipping again
 
-- [ ] **Automate dependency updates.** Add `.github/dependabot.yml` for
+- [x] **Automate dependency updates.** Add `.github/dependabot.yml` for
       `composer`, `npm` in `tests/browser`, and `github-actions`, weekly.
       Add a `composer audit` step to `.github/workflows/tests.yml` so a new
       advisory fails CI rather than going unnoticed for months.
 - [ ] **Upgrade the dev tools.** PHPUnit 12 → 13 (a major release, so check
       the deprecations first), plus Pint, Pail and Collision. Run
       `vendor/bin/pint` once and add a `pint --test` step to CI.
-- [ ] **Watch the YouTube side.** Most playback and all search go through
+- [x] **Watch the YouTube side.** Most playback and all search go through
       YouTube's public pages (`app/Support/YoutubeExtractor.php`,
       `SearchYoutubeController`), which break when YouTube changes its markup.
       Add a small scheduled GitHub Action (weekly) that runs one real search
@@ -113,6 +113,16 @@ Last reviewed: 2026-12-21.
 - 2026-12-22: server errors and the player page's browser errors are
   logged and emailed to `ERROR_ALERTS_TO` (`App\Support\ErrorAlerts`,
   `/client-error`), each distinct error at most once an hour.
+- 2026-12-21: `tests/Live` checks search, Spotify→YouTube matching and
+  playlist import (past its first page) against the real YouTube; the
+  `youtube` workflow runs it every Wednesday and on pull requests that
+  touch the YouTube code, and opens, updates and closes a `youtube-check`
+  issue.
+- 2026-12-21: Dependabot opens weekly update PRs (Composer, the browser
+  suites' npm packages, GitHub Actions; minor and patch grouped) and
+  security-fix PRs as soon as an advisory lands. The tests workflow runs
+  `composer audit` on every push and pull request and every Monday, so a
+  new advisory fails a run within a week.
 - 2026-12-21: Desktop Now Playing keeps the lyrics beside the turntable
   whenever that leaves the turntable at least 360px (so 1024x768 and
   800x600 too); below it, only their top had shown and the sung line sat

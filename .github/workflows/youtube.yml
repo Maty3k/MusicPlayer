@@ -1,0 +1,97 @@
+name: youtube
+
+# Search, Spotify→YouTube matching and playlist import all read YouTube's
+# public pages, which change without notice. Once a week this runs
+# tests/Live against the real YouTube and keeps one issue up to date:
+# opened (or commented on) when the check fails, closed when it passes
+# again. It also runs on pull requests that touch the YouTube code, so a
+# change is checked against the real pages before it lands.
+on:
+  schedule:
+    - cron: '41 7 * * 3'   # Wednesdays; Monday is Dependabot's
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - app/Support/YoutubeExtractor.php
+      - app/Http/Controllers/SearchYoutubeController.php
+      - app/Http/Controllers/SpotifyResolveController.php
+      - app/Http/Controllers/YoutubePlaylistController.php
+      - tests/Live/**
+      - .github/workflows/youtube.yml
+
+permissions:
+  contents: read
+
+jobs:
+  live:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: pdo_sqlite, sqlite3, mbstring, intl
+          coverage: none
+
+      - name: Install dependencies
+        run: composer install --no-interaction --prefer-dist --no-progress
+
+      - name: Prepare environment
+        run: |
+          cp .env.example .env
+          php artisan key:generate
+
+      - name: Check search, matching and playlist import against YouTube
+        id: live
+        run: php artisan test tests/Live --log-junit live.xml
+
+      - name: Name the failed checks
+        if: failure() && steps.live.outcome == 'failure'
+        run: python3 .github/scripts/annotate_junit.py live.xml
+
+  # Only for the scheduled and by-hand runs: a pull request's failure shows
+  # on the pull request itself.
+  report:
+    needs: live
+    if: ${{ always() && github.event_name != 'pull_request' && needs.live.result != 'cancelled' }}
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      LABEL: youtube-check
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+      RESULT: ${{ needs.live.result }}
+    steps:
+      - name: Open, update or close the issue
+        run: |
+          gh label create "$LABEL" --color D93F0B --description "The weekly check against the real YouTube" --force >/dev/null
+          open=$(gh issue list --label "$LABEL" --state open --json number --jq '.[0].number // empty')
+          if [ "$RESULT" = "success" ]; then
+            if [ -n "$open" ]; then
+              gh issue comment "$open" --body "Works again: $RUN_URL"
+              gh issue close "$open"
+            fi
+            exit 0
+          fi
+          if [ -n "$open" ]; then
+            gh issue comment "$open" --body "Still failing: $RUN_URL"
+          else
+            cat > issue.md <<EOF
+          The weekly check against the real YouTube failed: $RUN_URL
+
+          The run's annotations name the failed check. YouTube has probably changed its pages:
+          - **search**: \`SearchYoutubeController\` (the results page's \`ytInitialData\`)
+          - **matching Spotify songs**: \`SpotifyResolveController\` / \`YoutubeExtractor::firstVideoId\`
+          - **playlist import**: \`YoutubePlaylistController\`, including the continuation requests and \`FALLBACK_CLIENT_VERSION\`
+
+          If only the playlist import fails with "No videos found", the test playlist may be gone: see the note in \`tests/Live/YoutubeLiveTest.php\`.
+
+          Run it locally with \`php artisan test tests/Live\`. This issue closes itself once the check passes again.
+          EOF
+            gh issue create --label "$LABEL" --title "YouTube check failing: search, matching or playlist import may be broken" --body-file issue.md
+          fi

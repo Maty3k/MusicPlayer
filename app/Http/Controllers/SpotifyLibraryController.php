@@ -56,7 +56,7 @@ class SpotifyLibraryController extends Controller
             }
             $token = $this->spotify->anyToken($user);
             if ($token === null) {
-                return ['success' => false, 'error' => 'Spotify is not configured on this server'];
+                return ['success' => false, 'error' => $this->appTokenProblem()];
             }
             $plan = $this->importer->planPublicProfile($spotifyUserId, $token);
             if ($plan === null) {
@@ -98,7 +98,7 @@ class SpotifyLibraryController extends Controller
         if ($token === null) {
             return [
                 'success' => false,
-                'error' => $kind === 'liked' ? 'Connect Spotify first' : 'Spotify is not configured on this server',
+                'error' => $kind === 'liked' ? 'Connect Spotify first' : $this->appTokenProblem(),
             ];
         }
 
@@ -121,5 +121,16 @@ class SpotifyLibraryController extends Controller
         }
 
         return ['success' => true] + $result;
+    }
+
+    /**
+     * Why the server could not get an app token: missing keys, or Spotify
+     * turned the keys down (the log has Spotify's reason).
+     */
+    private function appTokenProblem(): string
+    {
+        return $this->spotify->configured()
+            ? 'Spotify rejected this server\'s credentials (see the log). Check SPOTIFY_CLIENT_ID and SPOTIFY_CLIENT_SECRET.'
+            : 'Spotify is not set up on this server yet: add SPOTIFY_CLIENT_ID and SPOTIFY_CLIENT_SECRET to its environment.';
     }
 }
