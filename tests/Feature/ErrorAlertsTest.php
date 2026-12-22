@@ -162,6 +162,7 @@ class ErrorAlertsTest extends TestCase
         ])->assertNoContent();
 
         $report($ours, $n, 9, "TypeError: song is undefined\n    at switchSong ({$ours}:{$n}:9)\n    at {$theirs}:{$n}:9\n    at {$elsewhere}:{$n}:9");
+        $this->assertCount(1, $this->sent);
         $body = $this->sent[0]['body'];
         $this->assertStringContainsString("Where: {$file}:{$k}:9", $body);
         $this->assertStringContainsString("at switchSong ({$file}:{$k}:9)", $body);
@@ -171,10 +172,11 @@ class ErrorAlertsTest extends TestCase
 
         // Only the app's script, and only on this site, is mapped
         $report(url('/js/cloud-music.js?v='.$build), 50, 3);
+        $this->assertCount(2, $this->sent);
         $this->assertStringContainsString('Where: /js/cloud-music.js:50:3', $this->sent[1]['body']);
         $report($elsewhere, $n, 9);
-        $this->assertStringContainsString("Where: cdn.other.example:{$n}:9", $this->sent[2]['body']);
         $this->assertCount(3, $this->sent);
+        $this->assertStringContainsString("Where: cdn.other.example:{$n}:9", $this->sent[2]['body']);
     }
 
     public function test_another_sites_address_is_kept_as_its_host_only(): void
