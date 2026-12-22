@@ -1,9 +1,10 @@
 # Deploying to Laravel Cloud
 
 This app is a standard Laravel 13 application: database-backed, no Node build
-step (plain CSS/JS in `public/`), sessions/cache/queue on the `database`
-drivers. That makes it a clean fit for Laravel Cloud's ephemeral containers —
-with one exception:
+step (plain CSS and JS in `public/`, and the app's script in `resources/js/`,
+which a route joins), sessions/cache/queue on the `database` drivers. That
+makes it a clean fit for Laravel Cloud's ephemeral containers — with one
+exception:
 
 > **⚠ Song uploads need a bucket in production.** The upload feature
 > (`POST /upload-song`, served back via `GET /media/{file}`) follows the
