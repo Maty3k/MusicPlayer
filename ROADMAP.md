@@ -40,6 +40,16 @@ Last reviewed: 2026-12-21.
   - `local-wip` (2026-08-07) holds the only copy of the fuller Expo app and
     the deepsec workspace. Keep it until the mobile decision below is made.
 
+- [ ] **Spotify import on Spotify's Personal tier.** Spotify's February
+      2026 Web API changes (developer.spotify.com, the Web API changelog)
+      removed `GET /playlists/{id}/tracks` (now `/playlists/{id}/items`),
+      `GET /users/{id}/playlists` and the playlist's `tracks.total` for apps
+      like this one. `SpotifyLibraryImporter` (lines 79, 130, 152) and
+      `SpotifyController` (273, 300-307, 391) still use them, so imports
+      from Spotify may fail on the live site. Check against the live app
+      (its tier is under the app's settings in Spotify's dashboard), then
+      move to `/items`.
+
 ## Next: keep it from slipping again
 
 - [x] **Automate dependency updates.** Add `.github/dependabot.yml` for
@@ -120,6 +130,18 @@ Last reviewed: 2026-12-21.
 
 ## Done
 
+- 2026-12-22: Spotify Premium plays through Spotify again. Spotify stopped
+  telling apps on its Personal tier who has Premium (`/v1/me` has had no
+  `product` since February 2026), and the page only asked when Settings
+  opened, so every Spotify track played from YouTube and had the match
+  stored on it. Now the page says when Spotify is linked
+  (`spotifyLinked`, `User::hasLinkedSpotify`) and starts Spotify's player
+  as it loads: its `ready` or `account_error` decides Premium. No YouTube
+  match is stored on a linked account's Spotify track any more
+  (`SpotifyResolveController`), and a Premium page streams every Spotify
+  track, those that had a match stored before included, so no data
+  changes and no song's key changes. `spotify-playback-check` (C, S) and
+  `LinkedSpotifyKeepsItsTracksTest` cover it.
 - 2026-12-22: The app's script is one file for the browser,
   `/js/script.js`, made by the server from the files `AppBuild::SCRIPT`
   lists (`AppScriptController`; they live in `resources/js/`), so that

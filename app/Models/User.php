@@ -98,6 +98,27 @@ class User extends Authenticatable implements MustVerifyEmail
     }
 
     /**
+     * Spotify is linked to this account on this server: a stored token,
+     * whether or not Spotify still takes it. Only the player page's Web
+     * Playback SDK can tell whether the account is Premium (Spotify's /v1/me
+     * no longer says, for an app on its Personal tier), so the page starts
+     * the SDK for a linked account as it loads (player.blade.php), and a
+     * YouTube match found when one of its Spotify tracks plays isn't stored
+     * on the track (SpotifyResolveController). No query without Spotify on
+     * the server, nor once the token has been loaded.
+     */
+    public function hasLinkedSpotify(): bool
+    {
+        if (empty(config('services.spotify.client_id'))) {
+            return false;
+        }
+
+        return $this->relationLoaded('spotifyToken')
+            ? $this->spotifyToken !== null
+            : $this->spotifyToken()->exists();
+    }
+
+    /**
      * The playlist the player should show, falling back to the user's first
      * playlist (mirrors the legacy music.json activePlaylist fallback).
      */

@@ -221,6 +221,9 @@ class SpotifyLibraryImportTest extends TestCase
         $songs = $playlist->songs()->orderBy('position')->get();
         $this->assertSame(['Keep Me', 'Also Me'], $songs->pluck('title')->all());
         $this->assertSame('Band', $songs[1]->artist);
+        // A linked account's import reuses the match too: a re-sync must give
+        // its songs back the keys they had (hearts and plays go by them), and
+        // a Premium page streams them from Spotify all the same.
         $this->assertSame('yyyyyyyyyyy', $songs[1]->youtube_id);
         $this->assertNull($songs[0]->youtube_id);
     }

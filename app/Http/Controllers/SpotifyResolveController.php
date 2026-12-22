@@ -12,11 +12,17 @@ use Illuminate\Support\Facades\Http;
 /**
  * Resolve a Spotify track to a playable YouTube video id.
  *
- * Spotify imports store only spotify_id + metadata. Non-Premium users can't
- * stream via the Web Playback SDK, so on first play we scrape a YouTube search
- * for "<artist> <title>", cache the match by spotify_id (youtube_matches
- * table), and write youtube_id back onto the song. Subsequent plays are
- * instant.
+ * Spotify imports store only spotify_id + metadata. Without Premium they
+ * can't stream through the Web Playback SDK, so on first play we scrape a
+ * YouTube search for "<artist> <title>", cache the match (youtube_matches
+ * table), and write youtube_id back onto the song: later plays are instant.
+ *
+ * Not onto a Spotify track of an account with Spotify linked
+ * (User::hasLinkedSpotify). The server can't tell whether it is Premium
+ * (only the page's SDK can), and a stored video changes the song's key
+ * (Song::keyFor prefers it to the Spotify id), which hearts and plays go by.
+ * That account's page gets the match for the play it asked for; its stored
+ * matches (from before) stay, and a Premium page streams the track anyway.
  */
 class SpotifyResolveController extends Controller
 {
@@ -84,6 +90,13 @@ class SpotifyResolveController extends Controller
     private function rememberOnSong(Request $request, string $playlistKey, int $songIndex, string $spotifyId, string $title, string $artist, string $ytId): bool
     {
         if ($playlistKey === '' || $songIndex < 0 || ! preg_match('/^[A-Za-z0-9_-]{1,64}$/', $playlistKey)) {
+            return false;
+        }
+        // A linked account's Spotify track keeps its key (see the class
+        // comment), whatever the page asked: a page from before this rule, or
+        // one whose Spotify player hasn't said yet. Title-only songs still
+        // keep their match.
+        if ($spotifyId !== '' && $request->user()->hasLinkedSpotify()) {
             return false;
         }
         $playlist = $request->user()->playlists()->where('slug', $playlistKey)->first();
