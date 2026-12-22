@@ -63,11 +63,12 @@ Last reviewed: 2026-12-21.
 ## Later: make it easier to change
 
 - [ ] **Split `public/js/script.js` (16k lines) and `public/css/styles.css`
-      (20k lines).** Keep the no-build-step rule and use native ES modules
-      (`<script type="module">`): pull out the self-contained pieces first,
-      such as the GIF maker, the Song Scanner, the Spotify player, the queue
-      and the desktop and phone layouts. Do one module per pull request, with
-      the browser suites green each time.
+      (20k lines).** Keep the no-build-step rule: pull out the self-contained
+      pieces first, such as the GIF maker, the Song Scanner, the Spotify
+      player, the queue and the desktop and phone layouts. Do one piece per
+      pull request, with the browser suites green each time. Each piece goes
+      in `AppBuild::SCRIPT`: the browser gets them joined into one script,
+      `/js/app.js`, so it never runs pieces of two builds together.
 - [ ] **Slim `resources/views/music/player.blade.php` (2.5k lines)** into
       Blade components or partials that match the JS modules above.
 - [ ] **Split `MusicController` (1.3k lines)** by job: playlists, songs, and
@@ -108,6 +109,13 @@ Last reviewed: 2026-12-21.
 
 ## Done
 
+- 2026-12-22: The page loads the app's script as one file, `/js/app.js`
+  (`AppScriptController`: the files `AppBuild::SCRIPT` lists, joined), so
+  that `script.js` can be split: split files could run parts of two builds
+  together while a deploy rolls over (Cloudflare keeps each `/js/` address
+  for 4 hours) or offline. A server asked for another build's script
+  answers `no-store`, which Cloudflare and now the service worker never
+  keep. `app-script-check` covers it, an offline start included.
 - 2026-12-21: `tests/Live` checks search, Spotify→YouTube matching and
   playlist import (past its first page) against the real YouTube; the
   `youtube` workflow runs it every Wednesday and on pull requests that

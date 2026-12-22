@@ -54,7 +54,7 @@ while it fails.
 | Part | Where |
 |---|---|
 | The page | `resources/views/music/player.blade.php` |
-| All client code | `public/js/script.js` (one file; desktop code is prefixed `dv`, phone code `m`) |
+| All client code | `public/js/script.js` (desktop code is prefixed `dv`, phone code `m`); the page loads it as `/js/app.js` (below). Also `public/js/cloud-music.js` (the Cloudflare source) and `public/js/player-debug.js` (the `?debug=1` panel) |
 | Styles | `public/css/styles.css` |
 | Playlists and songs API | `app/Http/Controllers/MusicController.php` (`POST /save-music`, one `action` per call) |
 | Other endpoints | `routes/web.php`, the rest of `app/Http/Controllers` |
@@ -63,6 +63,13 @@ while it fails.
 
 Three layouts share that code: the phone (up to 600px wide), the desktop
 (`html.dv2`), and an older layout kept for phones held sideways.
+
+The page doesn't load `script.js` itself: it loads `/js/app.js?v=<build>`,
+which is the files `App\Support\AppBuild::SCRIPT` lists joined in order
+(`AppScriptController`). Edit those files and reload; nothing to build.
+A file split out of `script.js` goes in that list, not in a `<script>` tag
+of its own: as one file, the browser can never run parts of two builds
+together (see `AppBuild`).
 
 ## Adding a music source
 
