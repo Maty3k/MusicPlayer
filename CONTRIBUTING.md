@@ -54,7 +54,7 @@ while it fails.
 | Part | Where |
 |---|---|
 | The page | `resources/views/music/player.blade.php` |
-| All client code | `public/js/script.js` (desktop code is prefixed `dv`, phone code `m`) and the pieces split out of it: `gif-maker.js` (the vinyl GIF maker). The page loads them joined, as `/js/app.js` (below). The Song Scanner, split out too, is `public/js/song-scanner.js`, loaded just before it. Also `public/js/cloud-music.js` (the Cloudflare source) and `public/js/player-debug.js` (the `?debug=1` panel) |
+| All client code | `public/js/script.js` (desktop code is prefixed `dv`, phone code `m`) and the pieces split out of it: `gif-maker.js` (the vinyl GIF maker) and `song-scanner.js` (the Song Scanner). The page loads them joined, as `/js/app.js` (below). Also `public/js/cloud-music.js` (the Cloudflare source) and `public/js/player-debug.js` (the `?debug=1` panel) |
 | Styles | `public/css/styles.css` |
 | Playlists and songs API | `app/Http/Controllers/MusicController.php` (`POST /save-music`, one `action` per call) |
 | Other endpoints | `routes/web.php`, the rest of `app/Http/Controllers` |
