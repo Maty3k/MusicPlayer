@@ -39,6 +39,7 @@ with one exception:
    | `SPOTIFY_CLIENT_ID` / `SPOTIFY_CLIENT_SECRET` | from the [Spotify dashboard](https://developer.spotify.com/dashboard). Without them every Spotify feature is off: playlist and profile imports, Connect Spotify, and Continue with Spotify all report that Spotify is not set up |
    | `SPOTIFY_REDIRECT_URI` | `https://<your-app-domain>/spotify?action=callback` — must ALSO be registered on the Spotify app |
    | `GEMINI_API_KEY` | optional — enables Song Scanner cover identification |
+   | `ERROR_ALERTS_TO` | optional — your address: server errors and the player's browser errors are emailed there through Resend, each distinct one at most once an hour (all of them are in the log either way) |
 
    `APP_KEY`, `APP_URL`, and the `DB_*` vars are managed by Cloud.
 
@@ -110,14 +111,29 @@ and the app on a Home Screen has no reload button.
 
 ## What browsers and Cloudflare keep
 
-Cloudflare and browsers keep each `/css/`, `/js/` and `/vendor/` address
-for 4 hours. Every address carries its build (`?v=`), so a deploy is new
-addresses and nothing waits for a copy to run out. The app's script,
-`/js/app.js?v=<build>`, is kept for a year, but only when the server that
-answers runs that build: while a deploy rolls over, old and new servers
-answer in turn, and a server asked for another build's script answers
-with its own marked `no-store`, which neither Cloudflare nor the service
-worker keeps.
+Laravel Cloud serves the files in `public/` itself, and tells browsers to
+keep each one for a year without asking again (`max-age=31536000,
+immutable` on a GET; a HEAD request, as `curl -I` sends, says 4 hours
+instead, which is not what browsers get). The page asks for each with its
+build (`?v=`), so a deploy means new addresses and no copy has to run out.
+
+While a deploy rolls over, old and new servers answer in turn, so a page
+of the new build can get one of these files from an old server, under its
+new address, and keep it until the next deploy. For the app's script that
+would mean parts of two builds running together, so Laravel answers it
+(`/js/script.js`, `AppScriptController`): the files of `AppBuild::SCRIPT`
+from the answering server's build, kept for a year only when that is the
+build asked for, and otherwise marked `no-store`, which browsers,
+Cloudflare and the service worker never keep. The other files in `public/`
+(`styles.css`, `player-debug.js`, `cloud-music.js`, `gif.js`) can still
+come from an old server that way.
+
+Their validators are odd too: every file's `Last-Modified` is 1 January
+1980 and its `ETag` only encodes its size, so asked whether a file changed,
+the server says no whenever its size didn't. That matters for `/sw.js`,
+which browsers check for updates that way: **an edit to `sw.js` that keeps
+its size may never reach them**. Change its size as well (a comment will
+do).
 
 ## Notes / limitations
 

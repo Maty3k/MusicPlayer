@@ -1,6 +1,6 @@
-// The vinyl GIF maker (public/js/gif-maker.js, its own file since it came
+// The vinyl GIF maker (resources/js/gif-maker.js, its own file since it came
 // out of script.js) still works end to end:
-//  A it is in the app's script (/js/app.js) before script.js, not loaded on
+//  A it is in the app's script (/js/script.js) before script.js, not loaded on
 //    its own, and its functions are on window
 //  B desktop: the sidebar's Make GIF opens it; a cover found by Search
 //    (iTunes, faked here) shows and can be picked, which is where it uses
@@ -42,16 +42,16 @@ const ART_BIG = ART.replace('100x100bb', '600x600bb');
     const p = await open({ width: 1440, height: 900 }, false);
     // The files the app's script joins, in order, from the lines naming them
     const app = await p.evaluate(async () => {
-        const tag = Array.from(document.scripts).find(s => /\/js\/app\.js\?/.test(s.src));
+        const tag = Array.from(document.scripts).find(s => /\/js\/script\.js\?/.test(s.src));
         const text = tag ? await (await fetch(tag.src)).text() : '';
         return {
-            parts: [...text.matchAll(/^\/\* ==== (js\/[\w.-]+) ==== \*\/$/gm)].map(m => m[1]),
+            parts: [...text.matchAll(/^\/\* ==== ([\w\/.-]+) ==== \*\/$/gm)].map(m => m[1]),
             alone: Array.from(document.scripts).some(s => /\/js\/gif-maker\.js/.test(s.src)),
         };
     });
     const at = f => app.parts.indexOf(f);
     check('A1 gif-maker.js is in the app\'s script, before script.js, and not loaded on its own',
-        at('js/gif-maker.js') > -1 && at('js/gif-maker.js') < at('js/script.js') && !app.alone, JSON.stringify(app));
+        at('resources/js/gif-maker.js') > -1 && at('resources/js/gif-maker.js') < at('resources/js/script.js') && !app.alone, JSON.stringify(app));
     check('A2 its functions are on window', await p.evaluate(() => ['openVinylGifModal', 'closeVinylGifModal', 'vgmHandleUpload', 'vgmApplyCrop', 'vgmGenerateGif', 'vgmSelectQuality']
         .every(n => typeof window[n] === 'function')));
 

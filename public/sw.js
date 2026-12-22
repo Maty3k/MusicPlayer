@@ -232,8 +232,14 @@ async function keepApp(urls) {
                 await shell.put('/', res);
             }
         }
+        // An offline start runs the stored page, with the files it names. It
+        // can be another build than the page asking (stored just now, above,
+        // or by a later visit), so its files are kept too, and last: of each
+        // file one copy is kept, theirs.
+        const stored = await shell.match('/');
+        const named = stored ? filesOf(await stored.text()) : [];
         const runtime = await caches.open(RUNTIME_CACHE);
-        for (const u of urls.slice(0, 40)) {
+        for (const u of [...urls.slice(0, 40), ...named]) {
             const url = new URL(u, self.location.origin);
             if (!isAppFile(url)) continue;
             if (await runtime.match(url.href, { ignoreVary: true })) continue;
@@ -246,6 +252,16 @@ async function keepApp(urls) {
     } catch (e) {
         // best effort: the next visit stores them anyway
     }
+}
+
+/* The app's files a page names: its scripts, styles, manifest and icons */
+function filesOf(html) {
+    const urls = [];
+    for (const m of html.matchAll(/<(?:script|link)\b[^>]*?\s(?:src|href)="([^"]+)"/g)) {
+        const url = new URL(m[1].replace(/&amp;/g, '&'), self.location.origin);
+        if (isAppFile(url)) urls.push(url.href);
+    }
+    return urls.slice(0, 40);
 }
 
 /* <audio> asks for byte ranges, which cache.match can't answer: slice them
