@@ -2564,9 +2564,6 @@
     <!-- gif.js encoder for the Vinyl GIF Maker (client-side GIF encoding + worker) -->
     <script src="{{ asset('vendor/gif.js/gif.js') }}?v={{ filemtime(public_path('vendor/gif.js/gif.js')) }}" defer></script>
     <script src="{{ asset('js/player-debug.js') }}?v={{ filemtime(public_path('js/player-debug.js')) }}"></script>
-    {{-- Spotify playback: before the app's script, and before the SDK below, which calls its
-         window.onSpotifyWebPlaybackSDKReady --}}
-    <script src="{{ asset('js/spotify-playback.js') }}?v={{ filemtime(public_path('js/spotify-playback.js')) }}"></script>
     {{-- The app's script (script.js and the files split out of it), one
          file from one build: App\Support\AppBuild::SCRIPT --}}
     <script src="{{ route('app-script', ['v' => \App\Support\AppBuild::id()]) }}"></script>
