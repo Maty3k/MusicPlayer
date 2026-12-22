@@ -2617,9 +2617,9 @@
     <!-- gif.js encoder for the Vinyl GIF Maker (client-side GIF encoding + worker) -->
     <script src="{{ asset('vendor/gif.js/gif.js') }}?v={{ filemtime(public_path('vendor/gif.js/gif.js')) }}" defer></script>
     <script src="{{ asset('js/player-debug.js') }}?v={{ filemtime(public_path('js/player-debug.js')) }}"></script>
-    {{-- The app's script (script.js and the files split out of it), one
-         file from one build: App\Support\AppBuild::SCRIPT --}}
-    <script src="{{ route('app-script', ['v' => \App\Support\AppBuild::id()]) }}"></script>
+    {{-- The app's script (script.js and the files split out of it): one
+         file, of one build, made of App\Support\AppBuild::SCRIPT --}}
+    <script src="{{ asset('js/script.js') }}?v={{ \App\Support\AppBuild::id() }}"></script>
     @if ($cloudOn)
     <script src="{{ asset('js/cloud-music.js') }}?v={{ filemtime(public_path('js/cloud-music.js')) }}"></script>
     @endif

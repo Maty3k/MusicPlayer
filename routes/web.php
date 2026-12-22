@@ -46,9 +46,10 @@ Route::get('/setup-check', SetupCheckController::class)
 // database, and a signed-out page still gets the answer.
 Route::get('/version', AppVersionController::class)->withoutMiddleware('web');
 
-// The app's script: the files it is kept in, joined (App\Support\AppBuild).
+// The app's script: the files it is kept in, joined (App\Support\AppBuild),
+// at the address script.js always had (no file in public/ answers it).
 // Outside the web group like /version: a file, with no session or cookies.
-Route::get('/js/app.js', AppScriptController::class)->withoutMiddleware('web')->name('app-script');
+Route::get('/js/script.js', AppScriptController::class)->withoutMiddleware('web')->name('app-script');
 
 // Public read-only view of a shared playlist (no auth). Sessions stay on so
 // the page knows whether the viewer is logged in (for the "add" button).

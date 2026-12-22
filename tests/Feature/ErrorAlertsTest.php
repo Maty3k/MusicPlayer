@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\User;
+use App\Support\AppBuild;
 use App\Support\ErrorAlerts;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Request;
@@ -135,6 +136,32 @@ class ErrorAlertsTest extends TestCase
             'source' => url('/js/script.js?v=124'), 'line' => 4153, 'column' => 12,
         ])->assertNoContent();
         $this->assertCount(1, $this->sent);
+    }
+
+    // The app's script is several files joined (AppBuild::SCRIPT): a place
+    // in this build's script is named by its file and line
+    public function test_a_place_in_the_apps_script_is_named_by_its_file(): void
+    {
+        $file = AppBuild::SCRIPT[array_key_last(AppBuild::SCRIPT)];
+        $code = explode("\n", (string) file_get_contents(base_path($file)));
+        $k = 1 + (int) array_key_first(array_filter($code, fn (string $l): bool => str_contains($l, 'function switchSong(')));
+        $n = 1 + (int) array_search($code[$k - 1], explode("\n", AppBuild::script()), true);
+        $this->assertSame([$file, $k], AppBuild::source($n));
+
+        $ours = url('/js/script.js?v='.AppBuild::id());
+        $theirs = url('/js/script.js?v=1');
+        $this->actingAs($this->user())->postJson('/client-error', [
+            'message' => 'TypeError: song is undefined',
+            'source' => $ours, 'line' => $n, 'column' => 9,
+            'stack' => "TypeError: song is undefined\n    at switchSong ({$ours}:{$n}:9)\n    at {$theirs}:{$n}:9",
+            'page' => url('/'),
+        ])->assertNoContent();
+
+        $body = $this->sent[0]['body'];
+        $this->assertStringContainsString("Where: {$file}:{$k}:9", $body);
+        $this->assertStringContainsString("at switchSong ({$file}:{$k}:9)", $body);
+        // Another build's place can't be told: it stays as it came
+        $this->assertStringContainsString("at {$theirs}:{$n}:9", $body);
     }
 
     public function test_another_sites_address_is_kept_as_its_host_only(): void
