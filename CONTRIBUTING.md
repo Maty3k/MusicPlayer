@@ -28,6 +28,7 @@ Their password is written in the seeder, so it refuses to run in production.
 
 ```bash
 php artisan test                 # PHP feature tests
+php artisan test tests/Live      # search, matching and playlist import against the real YouTube
 ```
 
 The browser suites live in `tests/browser` (Playwright against a local server;
@@ -35,6 +36,11 @@ see its README). Both run on GitHub for every pull request: `tests` is quick,
 `browser` takes 30 to 45 minutes. The browser suites block YouTube, Spotify and
 every other outside service, so anything that talks to another server needs PHP
 tests with `Http::fake` (see `tests/Feature/SpotifyLibraryImportTest.php`).
+
+`tests/Live` is the exception: it talks to the real YouTube, so it is left out
+of the normal run. The `youtube` workflow runs it every Wednesday (and on pull
+requests that touch the YouTube code) and keeps one `youtube-check` issue open
+while it fails.
 
 ## Sending a change
 
@@ -48,7 +54,7 @@ tests with `Http::fake` (see `tests/Feature/SpotifyLibraryImportTest.php`).
 | Part | Where |
 |---|---|
 | The page | `resources/views/music/player.blade.php` |
-| All client code | `public/js/script.js` (desktop code is prefixed `dv`, phone code `m`), plus pieces split out of it: `gif-maker.js` (the vinyl GIF maker) and `cloud-music.js` (the Cloudflare source). The pieces are plain scripts loaded before or after `script.js` as the comment at the top of each says |
+| All client code | `public/js/script.js` (desktop code is prefixed `dv`, phone code `m`); the page loads it as `/js/app.js` (below). The vinyl GIF maker, split out of it, is `public/js/gif-maker.js`, loaded just before it. Also `public/js/cloud-music.js` (the Cloudflare source) and `public/js/player-debug.js` (the `?debug=1` panel) |
 | Styles | `public/css/styles.css` |
 | Playlists and songs API | `app/Http/Controllers/MusicController.php` (`POST /save-music`, one `action` per call) |
 | Other endpoints | `routes/web.php`, the rest of `app/Http/Controllers` |
@@ -57,6 +63,13 @@ tests with `Http::fake` (see `tests/Feature/SpotifyLibraryImportTest.php`).
 
 Three layouts share that code: the phone (up to 600px wide), the desktop
 (`html.dv2`), and an older layout kept for phones held sideways.
+
+The page doesn't load `script.js` itself: it loads `/js/app.js?v=<build>`,
+which is the files `App\Support\AppBuild::SCRIPT` lists joined in order
+(`AppScriptController`). Edit those files and reload; nothing to build.
+A file split out of `script.js` goes in that list, not in a `<script>` tag
+of its own: as one file, the browser can never run parts of two builds
+together (see `AppBuild`).
 
 ## Adding a music source
 

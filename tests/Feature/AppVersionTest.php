@@ -70,14 +70,17 @@ class AppVersionTest extends TestCase
         $this->assertSame(gmdate('Y-m-d H:i', AppBuild::id()).' UTC', AppBuild::label());
     }
 
-    // Every file the page loads with ?v= counts, so a deploy changing any of them is noticed
+    // Every file the page loads with ?v= counts, so a deploy changing any of
+    // them is noticed; the app's script is the files AppBuild::SCRIPT lists
+    // (AppScriptTest)
     public function test_every_versioned_file_counts_toward_the_build(): void
     {
         config(['services.cloud_music.url' => 'https://worker.example', 'services.cloud_music.token' => 'test-token']);
         $html = $this->actingAs($this->listener())->get('/')->assertOk()->getContent();
 
         preg_match_all('#/((?:css|js|vendor)/[^"?]+)\?v=\d+#', $html, $found);
-        $this->assertEqualsCanonicalizing(AppBuild::ASSETS, array_values(array_unique($found[1])));
+        $this->assertEqualsCanonicalizing([...AppBuild::ASSETS, 'js/app.js'], array_values(array_unique($found[1])));
+        $this->assertSame([], array_intersect(AppBuild::ASSETS, AppBuild::SCRIPT));
     }
 
     public function test_a_newer_file_makes_a_newer_build(): void

@@ -31,6 +31,11 @@ const RUNTIME_MAX_ENTRIES = 300;
 const isAppFile = (url) => url.origin === self.location.origin
     && (/^\/(css|js|vendor|icons)\//.test(url.pathname) || url.pathname === '/manifest.webmanifest');
 
+/* An answer its server says nobody may keep: the app's script of another
+   build than the one asked for, while a deploy rolls over (AppScriptController),
+   or the page that shows a new member their PIN. */
+const mayKeep = (res) => !/no-store/i.test(res.headers.get('Cache-Control') || '');
+
 self.addEventListener('install', (event) => {
     self.skipWaiting();
 });
@@ -223,7 +228,7 @@ async function keepApp(urls) {
         if (!(await shell.match('/'))) {
             const res = await fetch('/', { credentials: 'same-origin' });
             const finalPath = new URL(res.url || '/', self.location.origin).pathname;
-            if (res.ok && finalPath === '/' && !/no-store/i.test(res.headers.get('Cache-Control') || '')) {
+            if (res.ok && finalPath === '/' && mayKeep(res)) {
                 await shell.put('/', res);
             }
         }
@@ -233,7 +238,7 @@ async function keepApp(urls) {
             if (!isAppFile(url)) continue;
             if (await runtime.match(url.href, { ignoreVary: true })) continue;
             const res = await fetch(url.href);
-            if (res.ok) {
+            if (res.ok && mayKeep(res)) {
                 await runtime.put(url.href, res);
                 await dropOldVersions(runtime, url);
             }
@@ -283,8 +288,7 @@ async function serveNavigation(req) {
         // different final URL and must never overwrite the offline shell.
         const finalPath = new URL(res.url || req.url).pathname;
         // Nor the page marked no-store: it shows a new member their PIN.
-        const keep = !/no-store/i.test(res.headers.get('Cache-Control') || '');
-        if (res.ok && finalPath === '/' && keep) {
+        if (res.ok && finalPath === '/' && mayKeep(res)) {
             cache.put('/', res.clone());
         }
         return res;
@@ -308,7 +312,7 @@ async function staleWhileRevalidate(req) {
     const cache = await caches.open(RUNTIME_CACHE);
     const cached = await cache.match(req, { ignoreVary: true });
     const network = fetch(req).then((res) => {
-        if (res && (res.ok || res.type === 'opaque')) {
+        if (res && (res.ok || res.type === 'opaque') && mayKeep(res)) {
             cache.put(req, res.clone())
                 .then(() => dropOldVersions(cache, new URL(req.url)))
                 .then(() => trimCache(cache))
