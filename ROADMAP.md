@@ -72,6 +72,9 @@ Last reviewed: 2026-12-21.
       - [x] Spotify playback (the Web Playback SDK and the Settings →
         Spotify connection) → `public/js/spotify-playback.js`. The
         playlist import beside it in script.js is a piece of its own.
+      - [x] The Up next queue → `public/js/queue.js` (all but
+        `followSongChanges`, which wraps script.js's `updateAmpDisplay` as the
+        page loads and so stays in script.js).
       - Each piece is a plain `<script>` file, not an ES module, for now.
         Modules always run after every plain script, but script.js reaches
         into the pieces as it runs (it wraps their open/close functions for

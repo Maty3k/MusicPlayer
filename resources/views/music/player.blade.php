@@ -2571,6 +2571,8 @@
     {{-- Spotify playback: before script.js, and before the SDK below, which calls its
          window.onSpotifyWebPlaybackSDKReady --}}
     <script src="{{ asset('js/spotify-playback.js') }}?v={{ filemtime(public_path('js/spotify-playback.js')) }}"></script>
+    {{-- The Up next queue: before script.js too, which wraps and calls it as it runs --}}
+    <script src="{{ asset('js/queue.js') }}?v={{ filemtime(public_path('js/queue.js')) }}"></script>
     <script src="{{ asset('js/script.js') }}?v={{ filemtime(public_path('js/script.js')) }}"></script>
     @if ($cloudOn)
     <script src="{{ asset('js/cloud-music.js') }}?v={{ filemtime(public_path('js/cloud-music.js')) }}"></script>
