@@ -5,7 +5,7 @@
 // Generate).
 //
 // Its own file, out of script.js, and joined into the app's script
-// (/js/script.js, App\Support\AppBuild::SCRIPT) just BEFORE script.js on
+// (/js/script.js, App\Support\AppBuild::SCRIPT) BEFORE script.js on
 // purpose: script.js wraps openVinylGifModal and closeVinylGifModal for
 // the phone's back button (wrapModalPair) as it runs, so they must already
 // exist by then. Everything it offers is on window (the page's
