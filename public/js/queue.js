@@ -3,9 +3,10 @@
 // Up next window and its "Next from" list, the badges, queueing from a
 // song's menu, drag to reorder, saving it on this device).
 //
-// Its own file, out of script.js. Loaded BEFORE script.js as a plain
-// (non-module) script, like gif-maker.js, song-scanner.js and
-// spotify-playback.js: script.js reaches into it as it runs. It wraps
+// Its own file, out of script.js, and joined into the app's script
+// (/js/app.js, App\Support\AppBuild::SCRIPT) before script.js, like
+// gif-maker.js, song-scanner.js and spotify-playback.js: script.js
+// reaches into it as it runs. It wraps
 // openQueueModal and hideQueueModal for the phone's back button, the
 // desktop's side panel wraps openQueueModal and renderQueue, and it calls
 // updateQueueBadge, guarded by typeof, so the wrong order would fail
@@ -256,8 +257,9 @@ function saveQueue() {
 }
 
 // Restore the queue from a previous session (device-local). Normalizes each
-// entry to the queue-item shape and caps the length defensively. A list
-// drawn already (the desktop's side panel, while this file loaded) shows it.
+// entry to the queue-item shape and caps the length defensively. script.js
+// calls it once the page is parsed (DOMContentLoaded), so a list drawn
+// before then (the desktop's side panel, as script.js ran) shows it too.
 function restoreQueue() {
     try {
         const parsed = JSON.parse(localStorage.getItem(QUEUE_STORAGE_KEY) || '[]');
