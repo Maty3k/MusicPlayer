@@ -117,10 +117,11 @@ keep each one for a year without asking again (`max-age=31536000,
 immutable` on a GET; a HEAD request, as `curl -I` sends, says 4 hours
 instead, which is not what browsers get). The page asks for each with its
 build (`?v=`), so a deploy means new addresses and no copy has to run out.
-A few are named without one: `/sw.js` (below), the GIF maker's worker
+A few are named without one: the GIF maker's worker
 (`vendor/gif.js/gif.worker.js`), `manifest.webmanifest` and the icons. A
 browser that has one of those keeps it, so a change to one needs a new
-file name, or a `?v=` where it is named.
+file name, or a `?v=` where it is named. `/sw.js` has none either, but
+browsers ask about it again (below).
 
 While a deploy rolls over, old and new servers can answer in turn (how
 long that lasts on Laravel Cloud hasn't been measured), so a page of the
