@@ -70,8 +70,9 @@ lists joined in order (`AppScriptController`). Edit those files and reload;
 nothing to build. A file split out of `script.js` goes in `resources/js/`
 and in that list, not in a `<script>` tag of its own: as one file, the
 browser can never run parts of two builds together (see `AppBuild`). None
-may start with `'use strict'` (`AppScriptTest` says why). An error the page
-reports in it names the file and line it came from.
+may start with `'use strict'` (`AppScriptTest` says why), and none may throw
+as the page loads, which would stop every file after it too. An error the
+page reports in it names the file and line it came from.
 
 ## Adding a music source
 
