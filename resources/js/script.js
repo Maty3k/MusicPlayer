@@ -6929,7 +6929,9 @@ async function playSongSource(song, cueOnly, opts = {}) {
         const remember = !song.spotify_id || !spotifyConnected;
         const onceKey = spotifyOnceKey(song);
         if (!cueOnly) songRequestWaiting = request;
-        source = (!remember && spotifyYoutubeOnce.get(onceKey)) || await resolveYoutubeIdForSong(song, remember);
+        // Looked up once a page: also a match the server wouldn't store
+        // (a stored one is on the song by now)
+        source = spotifyYoutubeOnce.get(onceKey) || await resolveYoutubeIdForSong(song, remember);
         if (songRequestWaiting === request) songRequestWaiting = 0;
         // Kept for the page even when it was stored (or the server wouldn't
         // store it): Play after Pause asks whether YouTube's player still
@@ -6942,6 +6944,13 @@ async function playSongSource(song, cueOnly, opts = {}) {
     if (!source) {
         if (!cueOnly && song && song.title) handleUnplayableSong(song, 'no matching video was found on YouTube');
         return;
+    }
+    // A pause held on Spotify's player while this song's match was looked
+    // up (Spotify gave up on it): it waits there, cued
+    if (opts.youtube && !cueOnly && spotifyPlayerProxy && ytPlayer === spotifyPlayerProxy
+        && spotifyPlayerProxy._hold && spotifyPlayerProxy._track === song.spotify_id) {
+        cueOnly = true;
+        playRequested = false;
     }
     // Spotify's player may have got its device while the match was looked
     // up: the source and the player are picked together
@@ -6998,6 +7007,8 @@ function spotifyEngineLost(proxy, state, track) {
     // Another song was asked for since (it waits for a match, or for the
     // device): that one picks its own player
     if (track && song.spotify_id !== track) return;
+    // Only a cue there: so is a song asked for since it (its own request picks its player)
+    if (!track && proxy._seq !== songRequestSeq) return;
     const play = state === 1 || state === 3;
     if (!ytPlayerReal || !ytPlayerReady) {
         // YouTube's player isn't ready yet: it plays the song once it is
@@ -7108,9 +7119,12 @@ function showSpotifyImportModal(opts) {
         fetch('/spotify?action=playlists')
             .then(r => r.json())
             .then(data => {
-                // The link no longer works (no token Spotify will take)
+                // Spotify turned the link down (no token it will take), or
+                // couldn't list them just then (failed, or busy)
                 if (!data.success) {
-                    list.innerHTML = '<p class="settings-hint">Could not read your Spotify playlists. If this keeps happening, connect Spotify again in Settings → Account.</p>';
+                    list.innerHTML = data.refused || data.error === 'Not connected'
+                        ? '<p class="settings-hint">Could not read your Spotify playlists. If this keeps happening, connect Spotify again in Settings → Account.</p>'
+                        : '<p class="settings-hint">Spotify couldn’t list your playlists just now. Try again in a moment.</p>';
                     return;
                 }
                 if (!data.playlists?.length) {

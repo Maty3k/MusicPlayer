@@ -154,10 +154,12 @@ class SpotifyLoginTest extends TestCase
         $this->actingAs($second)->hitCallback('connect')->assertRedirect('/?spotify=connected');
 
         $this->assertNull($second->fresh()->spotify_user_id);
-        // The token is still stored, so imports work for this account too.
-        // Playing through Spotify is for the account it is linked to.
+        // The token is still stored, so imports work for this account too,
+        // and it plays through Spotify; "Continue with Spotify" still signs
+        // in to the first
         $this->assertNotNull($second->spotifyToken()->first());
-        $this->assertFalse($second->fresh()->hasLinkedSpotify());
+        $this->assertTrue($second->fresh()->hasLinkedSpotify());
+        $this->assertFalse($second->fresh()->spotifyLinkUnknown());
     }
 
     public function test_connecting_an_account_spotify_turns_away_says_so_and_unlinks_it(): void

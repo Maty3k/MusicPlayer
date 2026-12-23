@@ -267,14 +267,26 @@ async function startSpotifyPlayer() {
     // track's fault.
     player.addListener('playback_error', () => {
         const proxy = spotifyPlayerProxy;
-        if (current() && proxy._starting && !proxy._loading && proxy._track) spotifyCouldNotPlay(proxy._track, proxy);
+        if (current() && proxy._starting && !proxy._heldBack && !proxy._loading && proxy._track) spotifyCouldNotPlay(proxy._track, proxy);
     });
     // The browser held the sound back: say so, as for YouTube. The track
     // itself is fine.
     player.addListener('autoplay_failed', () => {
         if (!current()) return;
-        spotifyPlayerProxy._starting = false;
-        if (ytPlayer === spotifyPlayerProxy) showPlayBlockedHint();
+        const proxy = spotifyPlayerProxy;
+        // The track is fine: the start wait and a playback_error no longer
+        // count against it. A seek asked for while it started still goes
+        // there as it loads (v1.10 says autoplay_failed before that).
+        proxy._heldBack = true;
+        // Held back before any news of this load (a copy Spotify swapped in
+        // without saying so counts only once it plays): it shows paused, so
+        // Play resumes it
+        if (proxy._state === 3 && proxy._track && !proxy._uri && !proxy._loading) {
+            proxy._hold = false;
+            proxy._state = 2;
+            if (ytPlayer === proxy) onPlayerStateChange({ data: 2 });
+        }
+        if (ytPlayer === proxy) showPlayBlockedHint();
     });
 
     player.addListener('player_state_changed', state => {
@@ -301,6 +313,7 @@ async function startSpotifyPlayer() {
         // for it again rather than resume
         _loading: false,
         _starting: false,
+        _heldBack: false,
         _hold: false,
         _holdSeek: null,
         _lost: false,
@@ -316,6 +329,16 @@ async function startSpotifyPlayer() {
         _repeatOff: false,
         _poll: 0,
         loadVideoById: async function(spotifyId, startSeconds) {
+            // The track Spotify plays here, asked for again (Jump back in, a
+            // search hit, its row): it starts over on the play Spotify holds.
+            // A new request would leave that play's news to pass for the new one's.
+            if (spotifyId === this._track && this._uri && !this._lost && !this._loading
+                && (this._state === 1 || this._state === 2) && ytPlayer === this) {
+                this._seq = songRequestSeq;
+                this.seekTo(startSeconds > 0 ? startSeconds : 0);
+                if (this._state === 2) this.playVideo();
+                return;
+            }
             const loads = ++this._loads;
             this._seq = songRequestSeq;
             this._track = spotifyId;
@@ -332,6 +355,7 @@ async function startSpotifyPlayer() {
             this._state = 3;
             this._loading = true;
             this._starting = true;
+            this._heldBack = false;
             this._hold = false;
             this._holdSeek = null;
             this._lost = false;
@@ -343,6 +367,11 @@ async function startSpotifyPlayer() {
             this._asked.add(uri);
             // The page shows it starting, as it does a YouTube video buffering
             if (ytPlayer === this) onPlayerStateChange({ data: 3 });
+            // No answer at all for a while (a stalled connection: neither the
+            // token nor Spotify answers): from YouTube this time, as no answer
+            setTimeout(() => {
+                if (this._loading && wanted() && current()) spotifyCouldNotPlay(spotifyId, this, false);
+            }, spotifyStartWaitMs);
             const t = await getSpotifyToken();
             let started = false;
             let status = 0;
@@ -390,9 +419,10 @@ async function startSpotifyPlayer() {
                     if (s && wanted() && current() && !spotifyStateIsEnd(s)) spotifyStateChanged(this, s);
                 }));
                 // A track that never loads (Spotify skipped it, or it is stuck)
-                // is one Spotify won't play, as one it said it couldn't
+                // is one Spotify won't play, as one it said it couldn't (not
+                // one the browser held back)
                 setTimeout(() => {
-                    if (this._loads === loads && this._starting && wanted() && current()) spotifyCouldNotPlay(spotifyId, this);
+                    if (this._loads === loads && this._starting && !this._heldBack && wanted() && current()) spotifyCouldNotPlay(spotifyId, this);
                 }, spotifyStartWaitMs);
                 return;
             }
@@ -423,9 +453,10 @@ async function startSpotifyPlayer() {
                 spotifyRefused = true;
                 dropSpotifyPlayer(player);
                 spotifySayRefused();
-            } else if (!status) {
-                // No answer (no token, or offline): from YouTube this time,
-                // and Spotify is asked again next time
+            } else if (!status || status >= 500 || status === 404) {
+                // No answer (no token, or offline), Spotify failing, or the
+                // device still unknown to it after the retry: from YouTube
+                // this time, and Spotify is asked again next time
                 spotifyCouldNotPlay(spotifyId, this, false);
             } else {
                 // This track only
@@ -447,6 +478,7 @@ async function startSpotifyPlayer() {
             this._uri = '';
             this._loading = false;
             this._starting = false;
+            this._heldBack = false;
             this._hold = false;
             this._holdSeek = null;
             this._lost = false;

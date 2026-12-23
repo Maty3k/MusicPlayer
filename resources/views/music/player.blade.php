@@ -266,7 +266,8 @@
             $spotifyLinked = $spotifyOn && auth()->user()?->hasLinkedSpotify() === true;
             // Or connected, with the server not yet knowing whose Spotify
             // account it is: the page asks Spotify's status as it loads
-            $spotifyLinkUnknown = $spotifyOn && ! $spotifyLinked && auth()->user()?->spotifyLinkUnknown() === true;
+            // (not while Spotify couldn't say lately)
+            $spotifyLinkUnknown = $spotifyOn && ! $spotifyLinked && auth()->user()?->shouldAskSpotifyStatus() === true;
             // Record-cover recognition (the Song Scanner) needs a Gemini key.
             $geminiOn = (bool) config('services.gemini.key');
             // MP3/M4A files from the Cloudflare Worker (Settings → Source). Only

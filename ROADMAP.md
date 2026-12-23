@@ -52,8 +52,8 @@ Last reviewed: 2026-12-21.
       Chrome and Safari, on a real iPhone (lock screen, a song ending while
       locked) and on Android (the notification's controls), and with
       repeat on in the Spotify app (the page turns the account's repeat
-      off). The Developer Policy decision (the import pull request, #18)
-      covers what this does too: playing Spotify songs from YouTube.
+      off). The Developer Policy decision (below) covers what this does
+      too: playing Spotify songs from YouTube, with lyrics.
 
 ## Next: keep it from slipping again
 
@@ -82,8 +82,9 @@ Last reviewed: 2026-12-21.
       - A 429 whose error reason is `QUOTA_EXCEEDED` (the Personal tier's
         quota, shared by everyone using the app) should stop every Spotify
         read until its Retry-After has passed, `SpotifyApi::get()` included
-        (it turns a 429 into "not connected" or an empty list today), with
-        a message instead of a silent failure.
+        (it turns a 429 into "not connected" in Settings, a failed "Your
+        playlists" read, or a list cut short today), with a message
+        instead of a silent failure.
       - Spend less of that quota: keep each mirror's `snapshot_id` (the
         playlist's version, in `/me/playlists`) and skip re-reading
         playlists that haven't changed.
@@ -94,16 +95,18 @@ Last reviewed: 2026-12-21.
         drop the stored token and say so where an import fails: today
         `userToken()` gives null (Settings then offers Connect) and playlist
         reads quietly fall back to the app's own token, which Spotify may
-        not let read a playlist's songs (above).
+        not let read a playlist's songs (below).
       - Link accounts by `account_id` from `/v1/me` rather than `id`:
         Spotify says the user id is not for account linking and the
         account id never changes. Accounts made by "Continue with Spotify"
         are found only by `spotify_user_id`.
-      - `/v1/me` no longer has `email` or `product` on the Personal tier,
-        so `user-read-email` and `user-read-private` give nothing, and
-        `status()`'s `premium` (from `product`) is false for everyone: on
-        `main` the Web Playback SDK never starts (the Spotify playback PR
-        stops relying on it). Drop the two scopes once it's clear the SDK
+      - `/v1/me` no longer has `email` or `product` on the Personal tier
+        (unless Spotify's postponement for apps made before 11 February
+        2026 covers them), so `user-read-email` and `user-read-private`
+        give nothing, and `status()`'s `premium` (from `product`) is false
+        for everyone. The player page doesn't rely on it: Spotify's player
+        starts for a linked account, and its `ready` or `account_error`
+        decides Premium. Drop the two scopes once it's clear the SDK
         doesn't need them.
 
 ## Later: make it easier to change
@@ -179,11 +182,21 @@ Last reviewed: 2026-12-21.
         mirrored Liked Songs and playlists stay. Whether copies of
         playlists count as personal data isn't said.
       - III.5: no product "integrated with streams or any other content
-        from another service". Spotify songs play from YouTube matches.
+        from another service, including but not limited to song lyrics".
+        Spotify songs play from YouTube matches (on a Premium page, from
+        YouTube whenever Spotify can't play them), and LRCLIB's lyrics
+        show with every song, Spotify's included.
       - III.9: no transfer of Spotify data to another service, except a
         user's own personal data or "the metadata of the user's own
         playlists". Looking up YouTube matches for someone else's playlist
-        (a pasted link, a profile import) is outside that.
+        is outside that: a pasted link, a profile import, and the
+        playlists someone follows, which "Import everything" mirrors and
+        "Your playlists" lists.
+      - III.14: no use of Spotify Content "to train a machine learning or
+        AI model or otherwise ingest Spotify Content into a machine
+        learning or AI model". Recommendations send up to 120 "Artist –
+        Title" lines from every playlist, Spotify's mirrors included, to
+        Gemini (`RecommendationsController`, when `GEMINI_API_KEY` is set).
       - III.7: no segueing, mixing or overlapping Spotify audio with other
         audio. Crossfade fades one song out and the next in on one player,
         never both at once; whether that is a "segue" when one of the two
@@ -224,13 +237,23 @@ Last reviewed: 2026-12-21.
   track that ends moves on once, and repeat one starts it again; a track
   that never starts, or that Spotify can't load, plays from YouTube; too
   many requests, or the app's quota used up, play from YouTube without
-  barring the track; the account's repeat is turned off so ends are seen;
-  a copy of the track Spotify swaps in counts as it. The sign-in refuses
-  an account Spotify turns away (an app on the Personal tier works only
-  for the accounts its owner adds) and unlinks it, and a link from before
-  the server kept the Spotify account is learned as the page loads.
-  `spotify-playback-check` (C, S), `LinkedSpotifyKeepsItsTracksTest`, and
-  tests in `SpotifyLoginTest` and `SpotifyLibraryImportTest` cover it,
+  barring the track, and so do a play request that gets no answer,
+  Spotify failing (5xx) and a device Spotify still doesn't know after a
+  second try; the account's repeat is turned off so ends are seen; a copy
+  of the track Spotify swaps in counts as it; the song playing asked for
+  again starts over on the play Spotify holds; the browser holding the
+  sound back shows the song paused, and Play resumes it. The sign-in
+  refuses an account Spotify turns away (an app on the Personal tier works
+  only for the accounts its owner adds) and unlinks it. A connection whose
+  Spotify account isn't known here (made before the server kept it, or
+  one whose Spotify account another account here signs in with) learns it
+  as the page loads: a link for playing through Spotify, kept for 30 days
+  in the cache, never for signing in ("Continue with Spotify" still signs
+  in only to the account a sign-in or a connection set it for,
+  `users.spotify_user_id`). "Your playlists" says to connect again only
+  when Spotify turned the link down. `spotify-playback-check` (C, S),
+  `LinkedSpotifyKeepsItsTracksTest`, and tests in `SpotifyLoginTest`,
+  `SpotifyLibraryImportTest` and `SpotifyPlaylistReadsTest` cover it,
   against a stand-in for Spotify's SDK: not yet tried with Spotify itself.
 - 2026-12-23: Spotify imports read playlists the way Spotify's Web API has
   them since its February 2026 changes (developer.spotify.com, the Web API
@@ -243,10 +266,12 @@ Last reviewed: 2026-12-21.
   instead of emptying it, when Spotify's first page has no entries of a
   playlist it says has some, or entries in a shape this code doesn't read.
   A pasted link or a row of "Your playlists" that gives no songs says why
-  (refused, busy, nothing that can come here). Spotify's failures are logged with its answer, and the
-  profile import (which Spotify removed for such apps) fails with a
-  sentence that says so. `SpotifyLibraryImportTest`, `ImportLimitsTest`,
-  `SpotifyPlaylistReadsTest` and `SpotifyApiEntriesTest` cover it.
+  (refused, busy, nothing that can come here). A failed read of a
+  playlist's songs or of "Import everything" (not a rate limit) is logged
+  with Spotify's answer, and the profile import (which Spotify removed for
+  such apps) fails with a sentence that says so. `SpotifyLibraryImportTest`,
+  `ImportLimitsTest`, `SpotifyPlaylistReadsTest` and
+  `SpotifyApiEntriesTest` cover it.
 - 2026-12-22: The app's script is one file for the browser,
   `/js/script.js`, made by the server from the files `AppBuild::SCRIPT`
   lists (`AppScriptController`; they live in `resources/js/`), so that

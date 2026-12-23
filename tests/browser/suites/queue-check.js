@@ -495,9 +495,13 @@ async function run(b) {
             return !!spotifyPlayerProxy && spotifyDeviceId === 'test-device';
         });
         const sp = (n) => ({ title: 'Spotify ' + n, artist: 'Tester', album: '', cover: '', youtube_id: '', mp3_url: '', spotify_id: String(n).repeat(22) });
-        // A Spotify song 1:30 in (as the SDK says), and one queued after it
+        // A Spotify song 1:30 in (as the SDK says: its own track, as v1.10
+        // names it), and one queued after it
         await p.evaluate((s) => playRadioSong(s), sp(1)); await settle(p);
-        await p.evaluate(() => window.__sdk.player_state_changed({ paused: false, position: 90000, duration: 200000, track_window: { current_track: {} } }));
+        await p.waitForFunction(() => !!spotifyPlayerProxy && !spotifyPlayerProxy._loading);
+        await p.evaluate((id) => window.__sdk.player_state_changed({ paused: false, loading: false, position: 90000, duration: 200000, repeat_mode: 0,
+            track_window: { current_track: { id, uri: 'spotify:track:' + id, name: 'Spotify 1', linked_from: { id: null, uri: null } }, previous_tracks: [], next_tracks: [] } }), '1'.repeat(22));
+        const at1 = await p.evaluate(() => ytPlayer.getCurrentTime());
         await p.evaluate((s) => queueSong(s, false), sp(2));
         await p.evaluate(() => nextSong()); await settle(p);
         const d1 = await p.evaluate(() => ({ title: currentRadioSong && currentRadioSong.title, queued: !!(currentRadioSong && currentRadioSong._queued),
@@ -512,7 +516,7 @@ async function run(b) {
         const d2 = await now(p);
         const restarts = await p.evaluate(() => window.__restarts);
         check('D Spotify: just after Next to a queued Spotify song, its time is 0 s (not the 1:30 of the song before)',
-            ready && d1.title === 'Spotify 2' && d1.queued && d1.spotify && d1.at === 0, { ready, d1 });
+            ready && at1 === 90 && d1.title === 'Spotify 2' && d1.queued && d1.spotify && d1.at === 0, { ready, at1, d1 });
         check('D Spotify: ...so Back then plays the song before (it doesn\'t restart the old track)', restarts === 0 && d2.title === 'Spotify 1' && !d2.queued, { restarts, d2 });
     });
 

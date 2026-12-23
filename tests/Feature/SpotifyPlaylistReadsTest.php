@@ -187,7 +187,45 @@ class SpotifyPlaylistReadsTest extends TestCase
         $this->actingAs($this->connectedUser())
             ->getJson('/spotify?action=playlists')
             ->assertOk()
-            ->assertExactJson(['success' => false, 'error' => 'Could not read your Spotify playlists.']);
+            ->assertExactJson(['success' => false, 'error' => 'Could not read your Spotify playlists.', 'refused' => true]);
+    }
+
+    public function test_your_playlists_says_whether_spotify_refused_the_token_or_only_failed(): void
+    {
+        // A token Spotify turns down (401) is a refusal, as its 403 is:
+        // connecting again may help. A failure or a busy Spotify isn't.
+        $status = 0;
+        Http::fake([
+            'api.spotify.com/v1/me/playlists*' => function () use (&$status) {
+                return Http::response(['error' => ['status' => $status, 'message' => 'stand-in']], $status);
+            },
+        ]);
+        foreach ([401 => true, 403 => true, 429 => false, 500 => false, 502 => false] as $status => $refused) {
+            $this->actingAs($this->connectedUser())
+                ->getJson('/spotify?action=playlists')
+                ->assertOk()
+                ->assertExactJson(['success' => false, 'error' => 'Could not read your Spotify playlists.', 'refused' => $refused]);
+        }
+    }
+
+    public function test_your_playlists_keeps_the_first_page_when_a_later_one_fails(): void
+    {
+        $fifty = [];
+        for ($i = 0; $i < 50; $i++) {
+            $fifty[] = ['id' => 'p'.$i, 'name' => 'P'.$i, 'items' => ['total' => 1], 'owner' => ['id' => 'me', 'display_name' => 'Me']];
+        }
+        Http::fake([
+            'api.spotify.com/v1/me/playlists*' => fn (Request $request) => (int) ($request['offset'] ?? 0) === 0
+                ? Http::response(['items' => $fifty, 'next' => 'https://api.spotify.com/v1/me/playlists?offset=50&limit=50', 'total' => 60])
+                : Http::response('', 502),
+        ]);
+
+        $playlists = $this->actingAs($this->connectedUser())
+            ->getJson('/spotify?action=playlists')
+            ->assertOk()
+            ->assertJson(['success' => true])
+            ->json('playlists');
+        $this->assertCount(50, $playlists);
     }
 
     public function test_your_playlists_with_none_is_an_empty_list(): void

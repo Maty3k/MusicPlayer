@@ -212,33 +212,133 @@ class LinkedSpotifyKeepsItsTracksTest extends TestCase
         $this->actingAs($user)->getJson('/spotify?action=status')->assertOk()
             ->assertJson(['configured' => true, 'connected' => true, 'linked' => true]);
 
-        $this->assertSame('legacy-listener', $user->fresh()->spotify_user_id);
         $this->assertTrue($user->fresh()->hasLinkedSpotify());
         $this->actingAs($user->fresh())->get('/')->assertOk()
             ->assertSee('const spotifyLinked = true;', false)
             ->assertSee('const spotifyLinkUnknown = false;', false);
+        // ...for playing only: "Continue with Spotify" signs in by
+        // spotify_user_id, which only connecting or signing in sets
+        $this->assertNull($user->fresh()->spotify_user_id);
+        // ...for a month, then its page asks again
+        $this->travel(31)->days();
+        $this->assertTrue($user->fresh()->spotifyLinkUnknown());
+        $this->assertTrue($user->fresh()->shouldAskSpotifyStatus());
     }
 
-    public function test_status_doesnt_link_a_spotify_account_another_account_holds(): void
+    public function test_a_learned_link_never_signs_anyone_in(): void
+    {
+        // Connected before "Continue with Spotify" existed, perhaps on a
+        // browser signed in to someone else's Spotify: learning the account
+        // mustn't let that Spotify account sign in here
+        $user = $this->user(linked: false, tokenOnly: true);
+        Http::fake([
+            'accounts.spotify.com/*' => Http::response(['access_token' => 'new-token', 'refresh_token' => 'new-refresh', 'expires_in' => 3600]),
+            'api.spotify.com/v1/me' => Http::response(['id' => 'legacy-listener', 'display_name' => 'Listener']),
+        ]);
+        $this->actingAs($user)->getJson('/spotify?action=status')->assertJson(['linked' => true]);
+        $this->post('/logout');
+        $this->assertGuest();
+
+        $this->withSession(['spotify_state' => 'state-123', 'spotify_flow' => 'login'])
+            ->get('/spotify?action=callback&code=auth-code&state=state-123')
+            ->assertRedirect('/?spotify=signed-in');
+
+        // A new account for that Spotify account, not the one that connected it
+        $this->assertAuthenticated();
+        $this->assertNotSame($user->id, auth()->id());
+        $this->assertSame(2, User::count());
+        $this->assertNull($user->fresh()->spotify_user_id);
+    }
+
+    public function test_disconnect_forgets_a_learned_link(): void
+    {
+        $user = $this->user(linked: false, tokenOnly: true);
+        $song = $this->mix($user);
+        $this->cached();
+        Http::fake(['api.spotify.com/v1/me' => Http::response(['id' => 'legacy-listener', 'display_name' => 'Listener'])]);
+        $this->actingAs($user)->getJson('/spotify?action=status')->assertJson(['linked' => true]);
+
+        $this->actingAs($user)->postJson('/spotify', ['action' => 'logout'])->assertOk();
+
+        $this->assertFalse(Cache::has('spotify-link:'.$user->id));
+        $this->assertFalse($user->fresh()->hasLinkedSpotify());
+        $this->assertFalse($user->fresh()->spotifyLinkUnknown());
+        $this->resolve($user->fresh())->assertJson(['saved' => true]);
+        $this->assertSame('abcdefghijk', $song->fresh()->youtube_id);
+    }
+
+    public function test_two_accounts_connected_to_one_spotify_account_both_play_through_it(): void
+    {
+        // Two connections from before the server kept the Spotify account
+        // (the owner's own Spotify on a second account): neither page takes
+        // it from the other, whichever loads first
+        $first = $this->user(linked: false, tokenOnly: true);
+        $second = $this->user(linked: false, tokenOnly: true);
+        Http::fake(['api.spotify.com/v1/me' => Http::response(['id' => 'shared-spotify', 'display_name' => 'Shared'])]);
+
+        $this->actingAs($first)->getJson('/spotify?action=status')->assertJson(['linked' => true]);
+        $this->actingAs($second)->getJson('/spotify?action=status')->assertJson(['linked' => true]);
+
+        $this->assertTrue($first->fresh()->hasLinkedSpotify());
+        $this->assertTrue($second->fresh()->hasLinkedSpotify());
+        $this->assertNull($first->fresh()->spotify_user_id);
+        $this->assertNull($second->fresh()->spotify_user_id);
+    }
+
+    public function test_a_connection_whose_spotify_account_another_account_signs_in_with_plays_through_it(): void
     {
         $holder = $this->user(linked: true);
         $user = $this->user(linked: false, tokenOnly: true);
         Http::fake(['api.spotify.com/v1/me' => Http::response(['id' => $holder->spotify_user_id, 'display_name' => 'Shared'])]);
 
-        // Connected (it still imports), but not a link: it doesn't stream
         $this->actingAs($user)->getJson('/spotify?action=status')->assertOk()
-            ->assertJson(['configured' => true, 'connected' => true, 'linked' => false]);
+            ->assertJson(['configured' => true, 'connected' => true, 'linked' => true]);
 
+        $this->assertTrue($user->fresh()->hasLinkedSpotify());
+        // The holder keeps the sign-in
         $this->assertNull($user->fresh()->spotify_user_id);
-        $this->assertNotNull($user->spotifyToken()->first());
-        // ...and its pages stop asking for a while
-        $this->assertTrue(Cache::has('spotify-not-linked:'.$user->id));
-        $this->actingAs($user)->get('/')->assertOk()->assertSee('const spotifyLinkUnknown = false;', false);
-        // ...for a month
-        $this->travel(29)->days();
-        $this->assertFalse($user->fresh()->spotifyLinkUnknown());
-        $this->travel(2)->days();
+        $this->assertSame($holder->spotify_user_id, $holder->fresh()->spotify_user_id);
+    }
+
+    public function test_status_a_token_spotify_wont_refresh_stops_the_page_asking_for_a_day(): void
+    {
+        // Access taken back under the Spotify account's Apps: the refresh is
+        // refused, every time
+        $user = $this->user(linked: false, tokenOnly: true);
+        $user->spotifyToken()->update(['expires_at' => now()->subDay()]);
+        $song = $this->mix($user);
+        $this->cached();
+        Http::fake(['accounts.spotify.com/*' => Http::response(['error' => 'invalid_grant', 'error_description' => 'Refresh token revoked'], 400)]);
+
+        $this->actingAs($user)->getJson('/spotify?action=status')->assertOk()
+            ->assertExactJson(['configured' => true, 'connected' => false]);
+
+        // Its page stops asking...
+        $this->actingAs($user->fresh())->get('/')->assertOk()->assertSee('const spotifyLinkUnknown = false;', false);
+        $this->assertFalse($user->fresh()->shouldAskSpotifyStatus());
+        // ...but the link is still unknown, so its tracks keep their keys
         $this->assertTrue($user->fresh()->spotifyLinkUnknown());
+        $this->resolve($user->fresh())->assertJson(['saved' => false]);
+        $this->assertSame('sp:'.self::TRACK, $song->fresh()->frontendKey());
+        // ...and it asks again the next day
+        $this->travel(25)->hours();
+        $this->assertTrue($user->fresh()->shouldAskSpotifyStatus());
+    }
+
+    public function test_status_spotify_refusing_the_token_or_asking_for_fewer_requests_stops_the_page_asking_for_an_hour(): void
+    {
+        foreach ([401, 429] as $status) {
+            $user = $this->user(linked: false, tokenOnly: true);
+            Http::fake(['api.spotify.com/v1/me' => Http::response(['error' => ['status' => $status, 'message' => 'No']], $status)]);
+
+            $this->actingAs($user)->getJson('/spotify?action=status')->assertOk()
+                ->assertExactJson(['configured' => true, 'connected' => false]);
+
+            $this->assertTrue($user->fresh()->spotifyLinkUnknown(), "status $status");
+            $this->assertFalse($user->fresh()->shouldAskSpotifyStatus(), "status $status");
+            $this->travel(61)->minutes();
+            $this->assertTrue($user->fresh()->shouldAskSpotifyStatus(), "status $status");
+        }
     }
 
     public function test_status_keeps_the_token_when_spotify_refuses_it(): void
@@ -266,6 +366,7 @@ class LinkedSpotifyKeepsItsTracksTest extends TestCase
             ->assertExactJson(['configured' => true, 'connected' => false]);
 
         $this->assertTrue($user->fresh()->spotifyLinkUnknown());
+        $this->assertTrue($user->fresh()->shouldAskSpotifyStatus());
         $this->actingAs($user)->get('/')->assertOk()->assertSee('const spotifyLinkUnknown = true;', false);
     }
 
