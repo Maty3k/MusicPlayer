@@ -6,6 +6,7 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use Tests\TestCase;
 
 /**
@@ -111,7 +112,8 @@ class SpotifyPlaylistReadsTest extends TestCase
         ], $res->json('songs'));
         // Only fields whose names Spotify left alone; the songs without a filter
         Http::assertSent(fn (Request $request) => str_contains($request->url(), '/v1/playlists/PL1?') && $request['fields'] === 'name,images,owner.id');
-        Http::assertSent(fn (Request $request) => str_contains($request->url(), '/v1/playlists/PL1/items') && ! isset($request['fields']));
+        Http::assertSent(fn (Request $request) => str_contains($request->url(), '/v1/playlists/PL1/items')
+            && ! isset($request['fields']) && ($request['additional_types'] ?? null) === 'track,episode');
         Http::assertNotSent(fn (Request $request) => preg_match('#/v1/playlists/[^/?]+/tracks#', $request->url()) === 1);
     }
 
@@ -130,11 +132,12 @@ class SpotifyPlaylistReadsTest extends TestCase
         $this->assertStringNotContainsString('didn’t share', $error);
     }
 
-    public function test_a_link_whose_songs_spotify_wont_give_the_apps_own_token_says_so(): void
+    public function test_a_link_whose_songs_spotify_refuses_the_apps_own_token_says_so(): void
     {
         // An account without Spotify linked reads with the app's own token.
-        // Spotify's Personal tier lists a playlist's songs among the reads
-        // that need a signed-in account's permission, which that token lacks.
+        // Spotify's docs list a signed-in account's permission for a
+        // playlist's songs (playlist-read-private), which that token can't
+        // have, so Spotify may refuse it.
         Http::fake([
             'accounts.spotify.com/*' => Http::response(['access_token' => 'app-token', 'expires_in' => 3600]),
             'api.spotify.com/v1/playlists/PL1?*' => Http::response(['name' => 'Mix', 'images' => [], 'owner' => ['id' => 'someone']]),
@@ -234,6 +237,47 @@ class SpotifyPlaylistReadsTest extends TestCase
         // Nothing that can come here, and a playlist that is empty
         $this->assertStringContainsString('only local files', $row('PLX')->assertJson(['success' => false])->json('error'));
         $row('PLE')->assertJson(['success' => true, 'songs' => []]);
+    }
+
+    public function test_a_row_reads_songs_without_a_count_and_skips_ones_without_a_name(): void
+    {
+        Http::fake([
+            'api.spotify.com/v1/playlists/PL1/items*' => Http::response(['items' => [
+                ['is_local' => false, 'item' => $this->song('t1', 'Named')],
+                ['is_local' => false, 'item' => ['name' => '  '] + $this->song('t2', 'x')],
+            ], 'next' => null]),
+            'api.spotify.com/v1/playlists/PL0/items*' => Http::response(['items' => [], 'next' => null]),
+        ]);
+        $user = $this->connectedUser();
+        $row = fn (string $id) => $this->actingAs($user)->postJson('/spotify', ['action' => 'playlist_tracks', 'playlist_id' => $id])->assertOk();
+
+        $this->assertSame(['Named'], array_column($row('PL1')->assertJson(['success' => true])->json('songs'), 'title'));
+        $row('PL0')->assertJson(['success' => true, 'songs' => []]);
+    }
+
+    public function test_a_failed_read_is_logged_with_spotifys_answer_and_without_the_token(): void
+    {
+        Log::spy();
+        Http::fake([
+            'api.spotify.com/v1/playlists/PL1/items*' => Http::response(['error' => [
+                'status' => 403, 'message' => 'Check settings on https://developer.spotify.com/dashboard, the user may not be registered.',
+            ]], 403),
+        ]);
+
+        $this->actingAs($this->connectedUser())
+            ->postJson('/spotify', ['action' => 'playlist_tracks', 'playlist_id' => 'PL1'])
+            ->assertOk()
+            ->assertJson(['success' => false]);
+
+        Log::shouldHaveReceived('warning')->withArgs(function (string $message, array $context) {
+            $flat = (string) json_encode($context);
+
+            return $message === 'Spotify request failed'
+                && $context['path'] === '/v1/playlists/PL1/items'
+                && $context['status'] === 403
+                && str_contains($context['body'], 'may not be registered')
+                && ! str_contains($flat, 'user-token') && ! str_contains($flat, 'offset');
+        })->once();
     }
 
     public function test_a_row_id_that_isnt_a_playlist_id_is_refused_before_spotify(): void

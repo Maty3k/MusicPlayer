@@ -20,12 +20,21 @@ class SpotifyApi
     public const API_URL = 'https://api.spotify.com/v1';
 
     /**
+     * What a read of a playlist's songs asks for besides paging: episodes
+     * named as a type this app knows, so Spotify sends them as episodes
+     * (entryTrack skips them) rather than mapped to tracks for apps that
+     * never said (developer.spotify.com, Get Playlist Items:
+     * additional_types).
+     */
+    public const PLAYLIST_ITEMS_QUERY = ['additional_types' => 'track,episode'];
+
+    /**
      * A playlist's songs. Spotify's February 2026 Web API changes removed
      * GET /playlists/{id}/tracks for apps like this one (its Personal tier):
      * /items replaced it, and each entry's song moved from "track" to "item"
-     * (entryTrack). No fields filter: how it treats the renamed keys isn't
-     * documented, and a filter that drops "item" would read every song as
-     * missing.
+     * (entryTrack). Read with PLAYLIST_ITEMS_QUERY and no fields filter: how
+     * that treats the renamed keys isn't documented, and a filter that drops
+     * "item" would read every song as missing.
      */
     public static function playlistItemsUrl(string $playlistId): string
     {

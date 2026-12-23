@@ -462,9 +462,11 @@ class SpotifyLibraryImportTest extends TestCase
             ->assertOk()
             ->assertJson(['success' => true, 'imported' => 1]);
 
-        // GET /playlists/{id}/tracks is gone for apps on Spotify's Personal tier
+        // GET /playlists/{id}/tracks is gone for apps on Spotify's Personal
+        // tier. Episodes are named as a type this app knows, so they come as
+        // episodes (and stay behind), not mapped to tracks.
         Http::assertSent(fn (Request $request) => str_contains($request->url(), '/v1/playlists/pl1/items')
-            && $request['limit'] === 100 && ! isset($request['fields']));
+            && $request['limit'] === 100 && ! isset($request['fields']) && ($request['additional_types'] ?? null) === 'track,episode');
         Http::assertNotSent(fn (Request $request) => preg_match('#/v1/playlists/[^/?]+/tracks#', $request->url()) === 1);
     }
 
@@ -515,6 +517,70 @@ class SpotifyLibraryImportTest extends TestCase
             ->assertJson(['success' => true, 'done' => true, 'imported' => 1]);
 
         $this->assertSame(['Still Here'], $user->playlists()->where('slug', 'spotify-pl1')->firstOrFail()->songs()->pluck('title')->all());
+    }
+
+    public function test_a_playlist_emptied_on_spotify_empties_its_mirror_on_the_next_sync(): void
+    {
+        $page = ['items' => [$this->item('t1', 'One'), $this->item('t2', 'Two')], 'total' => 2, 'next' => null];
+        Http::fake([
+            'api.spotify.com/v1/playlists/pl1/items*' => function () use (&$page) {
+                return Http::response($page);
+            },
+            'api.spotify.com/v1/playlists/pl1?*' => Http::response(['name' => 'Road Trip']),
+        ]);
+        $user = $this->connectedUser();
+        $import = fn () => $this->actingAs($user)
+            ->postJson('/spotify-library', ['action' => 'import', 'kind' => 'playlist', 'id' => 'pl1', 'offset' => 0])
+            ->assertOk();
+
+        $import()->assertJson(['success' => true, 'imported' => 2]);
+        $mirror = $user->playlists()->where('slug', 'spotify-pl1')->firstOrFail();
+
+        // Every song taken off on Spotify: no entries, and Spotify says none
+        $page = ['items' => [], 'total' => 0, 'next' => null];
+        $import()->assertJson(['success' => true, 'done' => true, 'imported' => 0]);
+        $this->assertSame(0, $mirror->songs()->count());
+    }
+
+    public function test_an_empty_playlist_imports_as_an_empty_mirror(): void
+    {
+        $this->fakeLibrary([], [['id' => 'pl1', 'name' => 'Someday', 'items' => ['total' => 0]]], ['pl1' => []]);
+        $user = $this->connectedUser();
+
+        $this->actingAs($user)
+            ->postJson('/spotify-library', ['action' => 'import', 'kind' => 'playlist', 'id' => 'pl1', 'offset' => 0])
+            ->assertOk()
+            ->assertJson(['success' => true, 'done' => true, 'imported' => 0]);
+
+        $this->assertSame(0, $user->playlists()->where('slug', 'spotify-pl1')->firstOrFail()->songs()->count());
+    }
+
+    public function test_a_playlist_that_shrank_between_chunks_ends_where_spotify_says(): void
+    {
+        $songs = fn (int $from) => array_map(fn (int $i) => $this->item('t'.$i, 'Song '.$i), range($from, $from + 99));
+        $pages = [
+            0 => ['items' => $songs(0), 'total' => 250, 'next' => 'https://api.spotify.com/v1/next'],
+            100 => ['items' => $songs(100), 'total' => 250, 'next' => 'https://api.spotify.com/v1/next'],
+            // Songs taken off on Spotify meanwhile: offset 200 is past the end
+            200 => ['items' => [], 'total' => 150, 'next' => null],
+        ];
+        Http::fake([
+            'api.spotify.com/v1/playlists/pl1/items*' => function (Request $request) use ($pages) {
+                parse_str((string) parse_url($request->url(), PHP_URL_QUERY), $query);
+
+                return Http::response($pages[(int) ($query['offset'] ?? 0)]);
+            },
+            'api.spotify.com/v1/playlists/pl1?*' => Http::response(['name' => 'Road Trip']),
+        ]);
+        $user = $this->connectedUser();
+        $import = fn (int $offset) => $this->actingAs($user)
+            ->postJson('/spotify-library', ['action' => 'import', 'kind' => 'playlist', 'id' => 'pl1', 'offset' => $offset])
+            ->assertOk();
+
+        $import(0)->assertJson(['success' => true, 'done' => false, 'imported' => 200, 'next_offset' => 200]);
+        $import(200)->assertJson(['success' => true, 'done' => true, 'imported' => 0]);
+
+        $this->assertSame(200, $user->playlists()->where('slug', 'spotify-pl1')->firstOrFail()->songs()->count());
     }
 
     public function test_a_resync_whose_first_page_has_no_songs_in_it_leaves_the_mirror_alone(): void

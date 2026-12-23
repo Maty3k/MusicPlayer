@@ -13,6 +13,14 @@ class ImportLimitsTest extends TestCase
 {
     use RefreshDatabase;
 
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        // A fake that stops matching fails the test instead of calling Spotify
+        Http::preventStrayRequests();
+    }
+
     private function user(bool $spotify = false): User
     {
         $user = User::forceCreate([

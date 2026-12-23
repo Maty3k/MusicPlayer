@@ -77,8 +77,8 @@ Last reviewed: 2026-12-21.
       - Refresh tokens expire 6 months after sign-in. On `invalid_grant`,
         drop the stored token so Settings offers Connect again, and say so
         where an import fails: today `userToken()` gives null and playlist
-        reads quietly fall back to the app's own token, which Spotify's
-        docs say can't read a playlist's songs.
+        reads quietly fall back to the app's own token, which Spotify may
+        not let read a playlist's songs (above).
       - Link accounts by `account_id` from `/v1/me` rather than `id`:
         Spotify says the user id is not for account linking and the
         account id never changes. Accounts made by "Continue with Spotify"
@@ -131,15 +131,17 @@ Last reviewed: 2026-12-21.
       added in the dashboard's User Management; for anyone else every
       request with their token answers 403. Either stay on it and say so
       where Spotify is offered, or apply for Spotify's Business tier.
-      Spotify's docs say the app's own token (used for accounts without
-      Spotify linked) can read a playlist's details but not its songs
-      (`/items` needs `playlist-read-private`), so link imports would work
-      only for the allowed accounts: they now say "Spotify didn't share
-      this playlist's songs" when refused. Check with the app's keys
-      (locally, never pasting the secret anywhere) whether that holds, and
-      whether `/users/{id}/playlists` (the profile import) still answers:
-      Spotify postponed removing endpoints for apps made before
-      11 February 2026, with no new date.
+      Spotify's docs leave open whether the app's own token (used for
+      accounts without Spotify linked) can read a playlist's songs:
+      `/items` lists the `playlist-read-private` permission, which that
+      token can't have, though the old `/tracks` listed it too and served
+      that token. If Spotify refuses it, link imports work only for the
+      allowed accounts (they say "Spotify didn't share this playlist's
+      songs" then). Check with the app's keys (locally, never pasting the
+      secret anywhere) whether it reads a public playlist's details and
+      `/items`, and whether `/users/{id}/playlists` (the profile import)
+      still answers: Spotify postponed removing endpoints for apps made
+      before 11 February 2026, with no new date.
 - [ ] **Spotify's Developer Policy from 7 January 2027**
       (developer.spotify.com/personal/documentation/policy). Read it
       before then; these rules touch how the app works today:
@@ -176,12 +178,15 @@ Last reviewed: 2026-12-21.
   apps on its Personal tier), each under `item` (`track` before, still
   read), counts from `items.total` (`tracks.total` before). Spotify's own
   playlists (Discover Weekly…) are left out or explained, since Spotify
-  keeps their songs from such apps. A re-sync whose first page holds no
-  songs leaves the mirror as it was instead of emptying it, Spotify's
-  failures are logged with its answer, and the profile import (which
-  Spotify removed for such apps) fails with a sentence that says so.
-  `SpotifyLibraryImportTest`, `ImportLimitsTest` and
-  `SpotifyPlaylistReadsTest` cover it.
+  keeps their songs from such apps. Local files, episodes and songs
+  Spotify no longer has are skipped. A re-sync leaves the mirror as it was,
+  instead of emptying it, when Spotify's first page has no entries of a
+  playlist it says has some, or entries in a shape this code doesn't read.
+  A playlist that gives no songs says why (refused, busy, nothing that can
+  come here). Spotify's failures are logged with its answer, and the
+  profile import (which Spotify removed for such apps) fails with a
+  sentence that says so. `SpotifyLibraryImportTest`, `ImportLimitsTest`,
+  `SpotifyPlaylistReadsTest` and `SpotifyApiEntriesTest` cover it.
 - 2026-12-22: server errors and the player page's browser errors are
   logged and emailed to `ERROR_ALERTS_TO` (`App\Support\ErrorAlerts`,
   `/client-error`), each distinct error at most once an hour.

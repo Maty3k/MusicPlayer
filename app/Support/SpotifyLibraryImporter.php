@@ -149,7 +149,7 @@ class SpotifyLibraryImporter
     {
         [$url, $pageSize, $query, $slug] = match ($kind) {
             'liked' => [SpotifyApi::API_URL.'/me/tracks', self::LIKED_PAGE_SIZE, [], self::LIKED_SLUG],
-            'playlist' => [SpotifyApi::playlistItemsUrl($id), self::PLAYLIST_PAGE_SIZE, [], 'spotify-'.$id],
+            'playlist' => [SpotifyApi::playlistItemsUrl($id), self::PLAYLIST_PAGE_SIZE, SpotifyApi::PLAYLIST_ITEMS_QUERY, 'spotify-'.$id],
         };
 
         $name = null;

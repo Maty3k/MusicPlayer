@@ -423,7 +423,7 @@ class SpotifyController extends Controller
                 $data = $this->spotify->getPage(SpotifyApi::playlistItemsUrl($playlistId), $token, [
                     'offset' => $offset,
                     'limit' => 100,
-                ], $status);
+                ] + SpotifyApi::PLAYLIST_ITEMS_QUERY, $status);
             } catch (SpotifyRateLimited $e) {
                 $data = null;
                 $retryAfter = $e->retryAfter;
@@ -500,9 +500,10 @@ class SpotifyController extends Controller
         if ($read['retryAfter'] > 0) {
             return "Spotify is busy right now. Try again in {$read['retryAfter']} seconds.";
         }
-        // Spotify said no (for an app token, its Personal tier says a
-        // playlist's songs need a signed-in account's permission), or sent
-        // none of a playlist that has some
+        // Spotify said no (it may refuse the app's own token, used for
+        // accounts without Spotify linked: its docs list a signed-in
+        // account's permission for a playlist's songs), or sent none of a
+        // playlist that has some
         if ($read['refused'] || ($read['complete'] && $read['entries'] === 0 && ($read['total'] ?? 0) > 0)) {
             return 'Spotify didn’t share this playlist’s songs with this app.'.$after;
         }
