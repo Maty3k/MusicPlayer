@@ -40,15 +40,15 @@ Last reviewed: 2026-12-21.
   - `local-wip` (2026-08-07) holds the only copy of the fuller Expo app and
     the deepsec workspace. Keep it until the mobile decision below is made.
 
-- [ ] **Spotify import on Spotify's Personal tier.** Spotify's February
-      2026 Web API changes (developer.spotify.com, the Web API changelog)
-      removed `GET /playlists/{id}/tracks` (now `/playlists/{id}/items`),
-      `GET /users/{id}/playlists` and the playlist's `tracks.total` for apps
-      like this one. `SpotifyLibraryImporter` (lines 79, 130, 152) and
-      `SpotifyController` (273, 300-307, 391) still use them, so imports
-      from Spotify may fail on the live site. Check against the live app
-      (its tier is under the app's settings in Spotify's dashboard), then
-      move to `/items`.
+- [ ] **After the Spotify playback fix deploys** (Done, 2026-12-23):
+      every account with Spotify linked connects it again once (Settings →
+      Account: Disconnect, then Connect), since only a new sign-in grants
+      the new `user-modify-playback-state` permission; until then its page
+      plays Spotify tracks from YouTube and says so. In Spotify's dashboard
+      the app's owner account needs Premium, and each listener has to be
+      added under User Management (the Personal tier allows the owner plus
+      5). Then try it on a real iPhone (lock screen, a song ending while
+      locked) and in Safari, which the tests can't.
 
 ## Next: keep it from slipping again
 
@@ -130,18 +130,30 @@ Last reviewed: 2026-12-21.
 
 ## Done
 
-- 2026-12-22: Spotify Premium plays through Spotify again. Spotify stopped
-  telling apps on its Personal tier who has Premium (`/v1/me` has had no
-  `product` since February 2026), and the page only asked when Settings
-  opened, so every Spotify track played from YouTube and had the match
-  stored on it. Now the page says when Spotify is linked
-  (`spotifyLinked`, `User::hasLinkedSpotify`) and starts Spotify's player
-  as it loads: its `ready` or `account_error` decides Premium. No YouTube
-  match is stored on a linked account's Spotify track any more
-  (`SpotifyResolveController`), and a Premium page streams every Spotify
-  track, those that had a match stored before included, so no data
-  changes and no song's key changes. `spotify-playback-check` (C, S) and
-  `LinkedSpotifyKeepsItsTracksTest` cover it.
+- 2026-12-23: Spotify Premium plays through Spotify again. It never
+  could on the live site: starting a track on the Web Playback SDK's device
+  (`PUT /v1/me/player/play`) needs the `user-modify-playback-state`
+  permission, which the app never asked for (`SpotifyController::SCOPES`
+  has it now; a link made before lacks it until it is made again). And
+  Spotify stopped telling apps on its Personal tier who has Premium
+  (`/v1/me` has had no `product` since February 2026), while the page only
+  asked when Settings opened, so every Spotify track played from YouTube
+  and had the match stored on it. Now the page says when Spotify is linked
+  (`spotifyLinked`, `User::hasLinkedSpotify`: a token and the Spotify
+  account it belongs to) and starts Spotify's player as it loads: its
+  `ready` or `account_error` decides Premium. No YouTube match is stored on
+  a linked account's Spotify track any more (`SpotifyResolveController`),
+  a Premium page streams every Spotify track, those that had a match
+  stored before included, and a re-sync gives each track the video it had
+  (`SpotifyLibraryImporter`), so no song's key changes. The page follows
+  what Spotify answers and says: a refusal of the whole page (401, or a 403
+  not about the track) plays Spotify tracks from YouTube and says to
+  connect again; a player that goes away hands its song to YouTube; another
+  device taking over shows paused; a track that ends moves on once. The
+  sign-in refuses an account Spotify turns away (an app on the Personal
+  tier works only for the accounts its owner adds) and unlinks it.
+  `spotify-playback-check` (C, S), `LinkedSpotifyKeepsItsTracksTest`, and
+  tests in `SpotifyLoginTest` and `SpotifyLibraryImportTest` cover it.
 - 2026-12-22: The app's script is one file for the browser,
   `/js/script.js`, made by the server from the files `AppBuild::SCRIPT`
   lists (`AppScriptController`; they live in `resources/js/`), so that

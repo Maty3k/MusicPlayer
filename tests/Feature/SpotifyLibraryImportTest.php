@@ -7,6 +7,7 @@ use App\Models\YoutubeMatch;
 use Closure;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
@@ -282,6 +283,116 @@ class SpotifyLibraryImportTest extends TestCase
         $this->assertSame([0, 1, 2], $songs->pluck('position')->all());
         // The colour picked here survives a sync; only the songs mirror Spotify.
         $this->assertSame('#123456', $playlist->fresh()->color);
+    }
+
+    public function test_a_resync_gives_each_track_back_the_video_it_had(): void
+    {
+        $tracks = [$this->track('t1', 'One'), $this->track('t2', 'Two'), $this->track('t2', 'Two'), $this->track('t3', 'Three')];
+        Http::fake([
+            'api.spotify.com/v1/playlists/pl1/tracks*' => $this->paged($tracks),
+            'api.spotify.com/v1/playlists/pl1?*' => Http::response(['name' => 'Road Trip']),
+        ]);
+        // t1's match was cached when the playlist was first imported
+        YoutubeMatch::create(['spotify_id' => YoutubeMatch::cacheKey('t1', 'One', 'Artist'), 'youtube_id' => 'firstMatch1']);
+        $user = $this->connectedUser();
+        $import = fn () => $this->actingAs($user)
+            ->postJson('/spotify-library', ['action' => 'import', 'kind' => 'playlist', 'id' => 'pl1', 'offset' => 0])
+            ->assertOk()
+            ->assertJson(['success' => true, 'done' => true]);
+
+        $import();
+        $playlist = $user->playlists()->where('slug', 'spotify-pl1')->firstOrFail();
+        $this->assertSame(['firstMatch1', null, null, null], $playlist->songs()->orderBy('position')->pluck('youtube_id')->all());
+
+        // Since then: t2's second copy had a match stored on it (a page of an
+        // account without Spotify linked); matches for t2 and t3 were cached
+        // for everyone (a linked account's pages used them for the page only),
+        // and t1's changed. Spotify added t4, whose match is cached too.
+        $playlist->songs()->where('position', 2)->update(['youtube_id' => 'storedOn2bb']);
+        YoutubeMatch::create(['spotify_id' => YoutubeMatch::cacheKey('t2', 'Two', 'Artist'), 'youtube_id' => 'cachedLater']);
+        YoutubeMatch::create(['spotify_id' => YoutubeMatch::cacheKey('t3', 'Three', 'Artist'), 'youtube_id' => 'cachedLate3']);
+        YoutubeMatch::query()->where('spotify_id', YoutubeMatch::cacheKey('t1', 'One', 'Artist'))->update(['youtube_id' => 'otherMatch1']);
+        YoutubeMatch::create(['spotify_id' => YoutubeMatch::cacheKey('t4', 'Four', 'Artist'), 'youtube_id' => 'cachedMatc4']);
+        $tracks[] = $this->track('t4', 'Four');
+
+        $import();
+
+        // Every track the mirror had keeps its video (or its lack of one), so
+        // its key and the hearts and plays that go by it stay; only t4, new
+        // to it, takes the cached match
+        $this->assertSame(['firstMatch1', null, 'storedOn2bb', null, 'cachedMatc4'], $playlist->songs()->orderBy('position')->pluck('youtube_id')->all());
+        $this->assertFalse(Cache::has('spotify-sync-videos:'.$user->id.':spotify-pl1'));
+    }
+
+    public function test_a_resync_keeps_the_key_of_a_track_a_linked_account_played_from_youtube(): void
+    {
+        $id = '4uLU6hMCjMI75M1A2tKUQC';
+        $tracks = [$this->track($id, 'Title')];
+        $search = ['v' => ['videoRenderer' => ['videoId' => 'newMatch123']]];
+        Http::fake([
+            'api.spotify.com/v1/playlists/pl1/tracks*' => $this->paged($tracks),
+            'api.spotify.com/v1/playlists/pl1?*' => Http::response(['name' => 'Road Trip']),
+            'www.youtube.com/*' => Http::response('<script>var ytInitialData = '.json_encode($search).';</script>'),
+        ]);
+        $user = $this->connectedUser();
+        $user->forceFill(['spotify_user_id' => 'spotify-listener'])->save();
+        $import = fn () => $this->actingAs($user)
+            ->postJson('/spotify-library', ['action' => 'import', 'kind' => 'playlist', 'id' => 'pl1', 'offset' => 0])
+            ->assertOk()
+            ->assertJson(['success' => true, 'done' => true]);
+        $key = fn () => $user->playlists()->where('slug', 'spotify-pl1')->firstOrFail()->songs()->firstOrFail()->frontendKey();
+
+        $import();
+        $this->assertSame('sp:'.$id, $key());
+
+        // Its page played it from YouTube, with a match used for that page only
+        // (and cached for everyone)
+        $this->actingAs($user)->postJson('/spotify-resolve', [
+            'spotify_id' => $id, 'title' => 'Title', 'artist' => 'Artist', 'playlist_key' => '', 'song_index' => -1,
+        ])->assertOk()->assertJson(['success' => true, 'youtube_id' => 'newMatch123', 'saved' => false]);
+        $this->assertSame('sp:'.$id, $key());
+
+        $import();
+
+        $this->assertSame('sp:'.$id, $key());
+    }
+
+    public function test_a_resync_over_several_chunks_keeps_every_tracks_video(): void
+    {
+        // More than one chunk: 2 pages of 100 each
+        $tracks = [];
+        for ($i = 0; $i < 230; $i++) {
+            $tracks[] = $this->track('t'.$i, 'Song '.$i);
+        }
+        Http::fake([
+            'api.spotify.com/v1/playlists/pl1/tracks*' => $this->paged($tracks),
+            'api.spotify.com/v1/playlists/pl1?*' => Http::response(['name' => 'Long One']),
+        ]);
+        $user = $this->connectedUser();
+        $sync = function () use ($user): void {
+            $first = $this->actingAs($user)
+                ->postJson('/spotify-library', ['action' => 'import', 'kind' => 'playlist', 'id' => 'pl1', 'offset' => 0])
+                ->assertOk()->assertJson(['success' => true, 'done' => false])->json();
+            $this->actingAs($user)
+                ->postJson('/spotify-library', ['action' => 'import', 'kind' => 'playlist', 'id' => 'pl1', 'offset' => $first['next_offset']])
+                ->assertOk()->assertJson(['success' => true, 'done' => true]);
+        };
+
+        $sync();
+        $playlist = $user->playlists()->where('slug', 'spotify-pl1')->firstOrFail();
+        // A match stored on a song in each chunk; matches cached since for all of them
+        $playlist->songs()->whereIn('position', [5, 210])->get()->each(fn ($song) => $song->update(['youtube_id' => 'stored'.str_pad((string) $song->position, 5, '0', STR_PAD_LEFT)]));
+        foreach ($tracks as $i => $track) {
+            YoutubeMatch::create(['spotify_id' => YoutubeMatch::cacheKey('t'.$i, 'Song '.$i, 'Artist'), 'youtube_id' => 'cached'.str_pad((string) $i, 5, '0', STR_PAD_LEFT)]);
+        }
+        $before = $playlist->songs()->orderBy('position')->get()->map->frontendKey()->all();
+
+        $sync();
+
+        $this->assertSame($before, $playlist->songs()->orderBy('position')->get()->map->frontendKey()->all());
+        $this->assertSame('yt:stored00005', $before[5]);
+        $this->assertSame('yt:stored00210', $before[210]);
+        $this->assertSame('sp:t220', $before[220]);
     }
 
     public function test_refreshes_an_expired_token_before_reading_the_library(): void

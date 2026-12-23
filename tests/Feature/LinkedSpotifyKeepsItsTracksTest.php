@@ -34,15 +34,17 @@ class LinkedSpotifyKeepsItsTracksTest extends TestCase
         ]);
     }
 
-    private function user(bool $linked): User
+    /** $linked: a token for a known Spotify account; $tokenOnly: a token Spotify never said the account of */
+    private function user(bool $linked, bool $tokenOnly = false): User
     {
         $user = User::forceCreate([
             'name' => 'Listener',
             'email' => uniqid().'@example.com',
             'password' => bcrypt('secret-password'),
             'email_verified_at' => now(),
+            'spotify_user_id' => $linked ? 'spotify-'.uniqid() : null,
         ]);
-        if ($linked) {
+        if ($linked || $tokenOnly) {
             $user->spotifyToken()->create([
                 'access_token' => 'secret-access-token-'.$user->id,
                 'refresh_token' => 'secret-refresh-token-'.$user->id,
@@ -183,5 +185,20 @@ class LinkedSpotifyKeepsItsTracksTest extends TestCase
             ->assertSee('const spotifyOn = false;', false)
             ->assertSee('const spotifyLinked = false;', false);
         $this->assertSame(0, $asked);
+    }
+
+    public function test_a_token_without_a_known_spotify_account_is_not_a_link(): void
+    {
+        // Linked before the callback turned such accounts away: Spotify gave a
+        // token, then wouldn't say whose (its Personal tier refuses accounts
+        // the app's owner hasn't added)
+        $user = $this->user(linked: false, tokenOnly: true);
+        $song = $this->mix($user);
+        $this->cached();
+
+        $this->assertFalse($user->hasLinkedSpotify());
+        $this->actingAs($user)->get('/')->assertOk()->assertSee('const spotifyLinked = false;', false);
+        $this->resolve($user)->assertJson(['success' => true, 'youtube_id' => 'abcdefghijk', 'saved' => true]);
+        $this->assertSame('abcdefghijk', $song->fresh()->youtube_id);
     }
 }

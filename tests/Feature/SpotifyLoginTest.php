@@ -71,6 +71,8 @@ class SpotifyLoginTest extends TestCase
         $location = (string) $response->headers->get('Location');
         $this->assertStringStartsWith('https://accounts.spotify.com/authorize?', $location);
         $this->assertStringContainsString('user-library-read', $location);
+        // Starting a track on the Web Playback SDK's device (PUT /v1/me/player/play) needs it
+        $this->assertStringContainsString('user-modify-playback-state', $location);
         $this->assertStringContainsString('state='.$this->app['session.store']->get('spotify_state'), $location);
     }
 
@@ -152,8 +154,46 @@ class SpotifyLoginTest extends TestCase
         $this->actingAs($second)->hitCallback('connect')->assertRedirect('/?spotify=connected');
 
         $this->assertNull($second->fresh()->spotify_user_id);
-        // The token is still stored, so imports and playback work for this account too.
+        // The token is still stored, so imports work for this account too.
+        // Playing through Spotify is for the account it is linked to.
         $this->assertNotNull($second->spotifyToken()->first());
+        $this->assertFalse($second->fresh()->hasLinkedSpotify());
+    }
+
+    public function test_connecting_an_account_spotify_turns_away_says_so_and_unlinks_it(): void
+    {
+        // On Spotify's Personal tier anyone can sign in, but an account the
+        // app's owner hasn't added gets 403 for every request
+        Http::fake([
+            'accounts.spotify.com/*' => Http::response(['access_token' => 'user-token', 'refresh_token' => 'refresh-token', 'expires_in' => 3600]),
+            'api.spotify.com/v1/me' => Http::response(['error' => ['status' => 403, 'message' => 'Check settings on developer.spotify.com/dashboard, the user may not be registered.']], 403),
+        ]);
+        // Linked before, and taken off the owner's list since
+        $user = $this->emailUser();
+        $user->forceFill(['spotify_user_id' => 'spotify-matei'])->save();
+        $user->spotifyToken()->create(['access_token' => 'old-token', 'refresh_token' => 'old-refresh', 'expires_at' => now()->addHour()]);
+
+        $this->actingAs($user)->hitCallback('connect')->assertRedirect('/?spotify=not-allowed');
+
+        $this->assertNull($user->spotifyToken()->first());
+        $this->assertFalse($user->fresh()->hasLinkedSpotify());
+        $this->assertAuthenticatedAs($user);
+    }
+
+    public function test_connecting_keeps_the_old_link_when_spotify_cant_say_whose_account_it_is(): void
+    {
+        Http::fake([
+            'accounts.spotify.com/*' => Http::response(['access_token' => 'user-token', 'refresh_token' => 'refresh-token', 'expires_in' => 3600]),
+            'api.spotify.com/v1/me' => Http::response('Spotify is having a moment', 503),
+        ]);
+        $user = $this->emailUser();
+        $user->forceFill(['spotify_user_id' => 'spotify-matei'])->save();
+        $user->spotifyToken()->create(['access_token' => 'old-token', 'refresh_token' => 'old-refresh', 'expires_at' => now()->addHour()]);
+
+        $this->actingAs($user)->hitCallback('connect')->assertRedirect('/?spotify=error');
+
+        $this->assertSame('old-token', $user->spotifyToken()->firstOrFail()->access_token);
+        $this->assertTrue($user->fresh()->hasLinkedSpotify());
     }
 
     public function test_spotify_accounts_can_use_the_player_without_an_email(): void

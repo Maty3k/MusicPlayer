@@ -2147,10 +2147,12 @@ function onYouTubeIframeAPIReady() {
                     } else if (song && (source || song.title)) {
                         playSongSource(song, false);
                     }
-                } else {
-                    // Cue initial song (no autoplay). A Spotify track whose
-                    // player is ready by now is cued there: YouTube never
-                    // gets a Spotify id.
+                } else if (!lastRequestedSong || ytPlayer === event.target) {
+                    // Cue initial song (no autoplay), unless a song already
+                    // went to another player (Spotify's, an MP3: they needn't
+                    // wait for YouTube's): cueing it would stop it. A Spotify
+                    // track whose player is ready by now is cued there:
+                    // YouTube never gets a Spotify id.
                     const currentSong = songsData[currentSongIndex];
                     const source = getPlaybackSource(currentSong);
                     if (currentSong && source) {
@@ -2174,7 +2176,9 @@ function onYouTubeIframeAPIReady() {
             }
         }
     });
-    ytPlayer = player;
+    // The page's player unless a song already went to another (Spotify's
+    // player streaming, an MP3): that one stays until the next song
+    if (!ytPlayer) ytPlayer = player;
     ytPlayerReal = player;
 }
 
@@ -2964,6 +2968,8 @@ document.addEventListener('DOMContentLoaded', () => {
         checkSpotifyStatus().then(() => { showSpotifyImportModal(); setImportTab('spotify'); });
     } else if (spotifyReturn === 'error') {
         showBulkToast('Spotify didn’t connect. Please try again.');
+    } else if (spotifyReturn === 'not-allowed') {
+        showBulkToast('Spotify turned this account away: this server’s Spotify app works only for the accounts its owner has added.');
     }
     // Handled once: drop the flag so a reload doesn't reopen the import.
     if (spotifyReturn) {
@@ -3013,11 +3019,14 @@ function toggleMusic() {
         // The player holds a track from before (see currentRowUnloaded):
         // start this playlist's song properly (screen, row, lock screen).
         switchSong(currentSongIndex);
-    } else if (state === YT.PlayerState.PAUSED) {
+    } else if (state === YT.PlayerState.PAUSED && playerHoldsSong(ytPlayer, song)) {
         // Resume from pause
         ytPlayer.playVideo();
     } else {
-        // Unstarted (-1), cued (5), ended (0), or buffering (3)
+        // Unstarted (-1), cued (5), ended (0), buffering (3), or paused on
+        // another song: this one moved here from another player (Spotify's
+        // went away), where it was counted already
+        const counted = state === YT.PlayerState.PAUSED || (!!song && song === spotifyLostPaused);
         const source = getPlaybackSource(song);
         // A Spotify track while Spotify's player is still starting goes the
         // usual way, which gives it a moment
@@ -3030,12 +3039,12 @@ function toggleMusic() {
             // Cold-start of a cued song bypasses playSongSource, so log the
             // play here too — otherwise the first play of a session (pressing
             // play without tapping a row) never reaches the shelf.
-            recordPlay(song);
+            if (!counted) recordPlay(song);
         } else if (song && song.title) {
             // Nothing stored to play yet (a title-only import), or a Spotify
             // track waiting for Spotify's player: resolve a match, or say why
             // it can't play.
-            playSongSource(song, false);
+            playSongSource(song, false, { again: counted });
         }
         // Load lyrics on first play if not yet loaded
         if (!currentLyrics && activeLyricIndex === -1) {
@@ -6700,6 +6709,15 @@ function songUsesMp3(song) {
 }
 
 function activatePlayerForSong(song) {
+    const before = ytPlayer;
+    pickPlayerForSong(song);
+    // A player that takes over plays at the page's volume (each keeps its own)
+    if (ytPlayer && ytPlayer !== before && typeof ytPlayer.setVolume === 'function') {
+        try { ytPlayer.setVolume(currentVolume); } catch (e) {}
+    }
+}
+
+function pickPlayerForSong(song) {
     if (songPlaysOnSpotify(song)) {
         // Spotify source (Premium playback)
         if (ytPlayer !== spotifyPlayerProxy) {
@@ -6712,13 +6730,14 @@ function activatePlayerForSong(song) {
         if (!mp3PlayerProxy) createMp3Player();
         if (ytPlayer !== mp3PlayerProxy) {
             if (ytPlayer === ytPlayerReal && ytPlayerReal) { try { ytPlayerReal.pauseVideo(); } catch(e) {} }
-            if (spotifyPlayerProxy) { try { spotifyPlayerProxy.pauseVideo(); } catch(e) {} }
         }
+        // Spotify stops: its song isn't wanted there any more
+        if (spotifyPlayerProxy) { try { spotifyPlayerProxy.stopVideo(); } catch(e) {} }
         ytPlayer = mp3PlayerProxy;
     } else {
         // YouTube source (default)
         if (mp3PlayerProxy && mp3PlayerProxy._audio) { try { mp3PlayerProxy._audio.pause(); } catch(e) {} }
-        if (spotifyPlayerProxy) { try { spotifyPlayerProxy.pauseVideo(); } catch(e) {} }
+        if (spotifyPlayerProxy) { try { spotifyPlayerProxy.stopVideo(); } catch(e) {} }
         if (ytPlayerReal) ytPlayer = ytPlayerReal;
     }
 }
@@ -6739,6 +6758,10 @@ function getPlaybackSource(song) {
 // turns out to be broken is only flagged; a started one moves on.
 let lastRequestedSong = null;
 let playRequested = false;
+// A song counted on Spotify's player, which went away while the song was
+// paused (spotifyEngineLost): cued on YouTube's now, and Play there goes on
+// with that play rather than counting another. The next ask clears it.
+let spotifyLostPaused = null;
 let unplayableStreak = 0;
 // Bumped on every load/cue request, so a slow lookup can tell it's stale.
 let songRequestSeq = 0;
@@ -6751,8 +6774,12 @@ let currentRowUnloaded = false;
 
 function noteSongRequest(song, isPlay) {
     currentRowUnloaded = false;
+    // Play pressed before YouTube's player was ready is answered by this
+    // ask: YouTube's onReady mustn't play the song again
+    pendingPlay = false;
     // Each ask picks its player afresh (see spotifyTrackOnYoutube)
     spotifyTrackOnYoutube = null;
+    spotifyLostPaused = null;
     // An empty playlist's placeholder ({}) loads nothing: the player still
     // holds (and may still be playing) the song from before.
     const placeholder = !!song && !song.title && !song.youtube_id && !song.mp3_url && !song.spotify_id;
@@ -6855,9 +6882,12 @@ async function playSongSource(song, cueOnly, opts = {}) {
         // plays for this page only, looked up once (keyed as the server's
         // cache is), and the song keeps its key.
         const remember = !song.spotify_id || !spotifyConnected;
-        const onceKey = [song.spotify_id, song.title, song.artist || ''].join('\n');
+        const onceKey = spotifyOnceKey(song);
         source = (!remember && spotifyYoutubeOnce.get(onceKey)) || await resolveYoutubeIdForSong(song, remember);
-        if (source && !remember) spotifyYoutubeOnce.set(onceKey, source);
+        // Kept for the page even when it was stored (or the server wouldn't
+        // store it): Play after Pause asks whether YouTube's player still
+        // holds this song's video (playerHoldsSong)
+        if (source) spotifyYoutubeOnce.set(onceKey, source);
         // Another song was tapped, skipped to or started meanwhile; a
         // stored match stays on this song for next time.
         if (request !== songRequestSeq) return;
@@ -6890,12 +6920,60 @@ async function playSongSource(song, cueOnly, opts = {}) {
 // player said playback_error): not asked for that one again on this page,
 // and if it is still the song asked for, it plays from YouTube instead (its
 // stored match, or one for this page).
-function spotifyCouldNotPlay(spotifyId) {
+function spotifyCouldNotPlay(spotifyId, proxy) {
     if (!spotifyId) return;
     spotifyTracksFailed.add(spotifyId);
     const song = lastRequestedSong;
-    if (!song || song.spotify_id !== spotifyId || ytPlayer !== spotifyPlayerProxy) return;
+    // Still that song's ask, on the player that refused it
+    if (!song || song.spotify_id !== spotifyId || !proxy || ytPlayer !== proxy
+        || proxy._track !== spotifyId || proxy._seq !== songRequestSeq) return;
     playSongSource(song, !playRequested, { again: true });
+}
+
+// Spotify's player went away (Disconnect, an error, no Premium after all,
+// Spotify turning this page down) while its song was on it: the song goes on
+// from YouTube (counted once already), or waits there if it was paused or
+// cued. state: the player's (playing 1, loading 3, paused 2, cued 5, ended 0).
+function spotifyEngineLost(proxy, state) {
+    // YouTube's player, or none yet: undefined, as before it is made (null
+    // would pass for the MP3 player's, which is null too until it is made)
+    ytPlayer = ytPlayerReal || undefined;
+    if (ytPlayer && ytPlayerReady && typeof ytPlayer.setVolume === 'function') {
+        try { ytPlayer.setVolume(currentVolume); } catch (e) {}
+    }
+    const song = lastRequestedSong;
+    if (!song || !song.spotify_id || ![1, 2, 3, 5].includes(state)) return;
+    const play = state === 1 || state === 3;
+    if (!ytPlayerReal || !ytPlayerReady) {
+        // YouTube's player isn't ready yet: it plays the song once it is
+        if (play) pendingPlay = true;
+        return;
+    }
+    playSongSource(song, !play, { again: true });
+    // Paused partway: its play was counted (playSongSource noted the ask
+    // before this, so this outlasts it)
+    if (state === 2) spotifyLostPaused = song;
+}
+
+// The player holds this song, so Play resumes it: not a song another one
+// left there (a song moved from Spotify's player to YouTube's finds the song
+// before it on YouTube's). A player that can't say is taken at its word.
+function playerHoldsSong(player, song) {
+    if (!player || !song) return false;
+    if (player === spotifyPlayerProxy) return !!player._track && player._track === song.spotify_id;
+    if (player === ytPlayerReal && typeof player.getVideoUrl === 'function') {
+        const id = song.youtube_id || spotifyYoutubeOnce.get(spotifyOnceKey(song)) || '';
+        let url = '';
+        try { url = String(player.getVideoUrl() || ''); } catch (e) { return true; }
+        return !!id && url.includes('v=' + id);
+    }
+    return true;
+}
+
+// How this page keeps a Spotify track's match for itself (the server's cache
+// keys it the same way)
+function spotifyOnceKey(song) {
+    return [song.spotify_id, song.title, song.artist || ''].join('\n');
 }
 
 // Resolve a Spotify-only track to a YouTube video id. The server scrapes YT

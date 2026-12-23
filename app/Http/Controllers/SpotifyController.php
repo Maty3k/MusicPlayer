@@ -25,7 +25,13 @@ use Illuminate\Support\Str;
  */
 class SpotifyController extends Controller
 {
-    public const SCOPES = 'streaming user-read-email user-read-private playlist-read-private playlist-read-collaborative user-library-read';
+    // streaming, user-read-email and user-read-private for the Web Playback
+    // SDK; user-modify-playback-state for starting a track on its device
+    // (PUT /v1/me/player/play, spotify-playback.js). A link made before the
+    // app asked for that last one lacks it until it is made again: Spotify
+    // turns that page's play requests down, and the page says to connect
+    // again.
+    public const SCOPES = 'streaming user-read-email user-read-private user-modify-playback-state playlist-read-private playlist-read-collaborative user-library-read';
 
     public function __construct(private SpotifyApi $spotify) {}
 
@@ -140,7 +146,7 @@ class SpotifyController extends Controller
             return $failed;
         }
 
-        $profile = $this->spotify->get(SpotifyApi::API_URL.'/me', $data['access_token']);
+        $profile = $this->spotify->get(SpotifyApi::API_URL.'/me', $data['access_token'], [], $profileStatus);
         $spotifyUserId = is_array($profile) ? trim((string) ($profile['id'] ?? '')) : '';
 
         $user = $request->user();
@@ -153,6 +159,19 @@ class SpotifyController extends Controller
             Auth::login($user, remember: true);
             $request->session()->regenerate();
         } elseif ($user === null) {
+            return $failed;
+        } elseif ($spotifyUserId === '') {
+            // A token, but not the account behind it. A 403 is Spotify turning
+            // the account away: on its Personal tier, an app works only for the
+            // accounts its owner adds, and every request for another is
+            // refused. Not linked, then: a link from before goes too (an
+            // account taken off the list), so pages stop trying Spotify for it.
+            if ($profileStatus === 403) {
+                $user->spotifyToken()->delete();
+
+                return redirect('/?spotify=not-allowed');
+            }
+
             return $failed;
         }
 

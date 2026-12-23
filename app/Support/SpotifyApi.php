@@ -100,15 +100,18 @@ class SpotifyApi
     }
 
     /**
-     * GET; null on any failure (connection error or non-2xx).
+     * GET; null on any failure (connection error or non-2xx). $status gets
+     * the HTTP status (0 when Spotify couldn't be reached).
      */
-    public function get(string $url, string $token, array $query = []): ?array
+    public function get(string $url, string $token, array $query = [], ?int &$status = null): ?array
     {
+        $status = 0;
         try {
             $response = Http::withToken($token)->timeout(15)->get($url, $query);
         } catch (ConnectionException) {
             return null;
         }
+        $status = $response->status();
 
         return $response->successful() ? $response->json() : null;
     }

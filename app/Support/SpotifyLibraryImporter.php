@@ -6,6 +6,7 @@ use App\Models\Playlist;
 use App\Models\Song;
 use App\Models\User;
 use App\Models\YoutubeMatch;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -21,6 +22,9 @@ use Illuminate\Support\Facades\DB;
  */
 class SpotifyLibraryImporter
 {
+    /** How long a sync's later chunks can come after its first (see appendSongs). */
+    private const KEEP_HOURS = 6;
+
     /** Spotify pages fetched per importChunk() call; keeps each request short. */
     public const PAGES_PER_CHUNK = 2;
 
@@ -204,10 +208,23 @@ class SpotifyLibraryImporter
             $error = LibraryLimits::songsFullMessage();
         }
 
-        DB::transaction(function () use ($user, $slug, $name, $rows): void {
+        // The videos the mirror's songs had before this sync (see appendSongs),
+        // read before offset 0 clears them and kept for the later chunks
+        $keepKey = 'spotify-sync-videos:'.$user->id.':'.$slug;
+        $kept = DB::transaction(function () use ($user, $slug, $name, $rows, $offset, $mirror, $keepKey): array {
+            $kept = $offset === 0
+                ? $this->videosIn($mirror) + Cache::get($keepKey, [])
+                : Cache::get($keepKey, []);
             $playlist = $this->preparePlaylist($user, $slug, $name);
-            $this->appendSongs($playlist, $rows);
+            $this->appendSongs($playlist, $rows, $kept);
+
+            return $kept;
         });
+        if ($done) {
+            Cache::forget($keepKey);
+        } else {
+            Cache::put($keepKey, $kept, now()->addHours(self::KEEP_HOURS));
+        }
 
         return ['done' => $done, 'next_offset' => $cursor, 'imported' => count($rows), 'slug' => $slug]
             + ($error === null ? [] : ['error' => $error]);
@@ -246,19 +263,57 @@ class SpotifyLibraryImporter
     }
 
     /**
-     * @param  list<array{title: string, artist: string, album: string, cover: string, spotify_id: string}>  $rows
+     * The YouTube video each of a mirror's Spotify tracks has (null for
+     * none), in its order: a track twice in it can have two.
+     *
+     * @return array<string, list<string|null>>
      */
-    private function appendSongs(Playlist $playlist, array $rows): void
+    private function videosIn(?Playlist $mirror): array
+    {
+        $videos = [];
+        if ($mirror === null) {
+            return $videos;
+        }
+        foreach ($mirror->songs()->orderBy('position')->get(['spotify_id', 'youtube_id']) as $song) {
+            $id = (string) $song->spotify_id;
+            if ($id !== '') {
+                $videos[$id][] = $song->youtube_id ?: null;
+            }
+        }
+
+        return $videos;
+    }
+
+    /**
+     * @param  list<array{title: string, artist: string, album: string, cover: string, spotify_id: string}>  $rows
+     * @param  array<string, list<string|null>>  $kept  the videos the mirror's tracks had before this sync; used up as they come back
+     */
+    private function appendSongs(Playlist $playlist, array $rows, array &$kept = []): void
     {
         if ($rows === []) {
             return;
         }
 
-        // Tracks someone already played here resolved to a YouTube video; reuse
-        // that so those songs play instantly instead of resolving again.
+        // A track the mirror had before this sync comes back with the video
+        // it had, or with none: a song's key (Song::keyFor) follows its
+        // video, and its hearts and plays go by that key, so a sync must not
+        // change it. That holds for a track whose match was only ever used
+        // for a page (a Spotify-linked account's, SpotifyResolveController)
+        // and has since been cached for everyone.
+        $videos = [];
+        foreach ($rows as $i => $row) {
+            $id = $row['spotify_id'];
+            if ($id !== '' && isset($kept[$id])) {
+                $videos[$i] = count($kept[$id]) > 1 ? array_shift($kept[$id]) : $kept[$id][0];
+            }
+        }
+
+        // Tracks new to it that someone already played here resolved to a
+        // YouTube video; reuse that so those songs play instantly instead of
+        // resolving again.
         $keys = [];
         foreach ($rows as $i => $row) {
-            if ($row['spotify_id'] !== '') {
+            if ($row['spotify_id'] !== '' && ! array_key_exists($i, $videos)) {
                 $keys[$i] = YoutubeMatch::cacheKey($row['spotify_id'], $row['title'], $row['artist']);
             }
         }
@@ -273,7 +328,9 @@ class SpotifyLibraryImporter
             $inserts[] = $row + [
                 'playlist_id' => $playlist->id,
                 'position' => $position++,
-                'youtube_id' => isset($keys[$i]) ? ($youtubeIds[$keys[$i]] ?? null) : null,
+                'youtube_id' => array_key_exists($i, $videos)
+                    ? $videos[$i]
+                    : (isset($keys[$i]) ? ($youtubeIds[$keys[$i]] ?? null) : null),
                 'mp3_url' => null,
                 'created_at' => $now,
                 'updated_at' => $now,
