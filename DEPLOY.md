@@ -1,9 +1,10 @@
 # Deploying to Laravel Cloud
 
 This app is a standard Laravel 13 application: database-backed, no Node build
-step (plain CSS/JS in `public/`), sessions/cache/queue on the `database`
-drivers. That makes it a clean fit for Laravel Cloud's ephemeral containers —
-with one exception:
+step (plain CSS and JS in `public/`, and the app's script in `resources/js/`,
+which a route joins), sessions/cache/queue on the `database` drivers. That
+makes it a clean fit for Laravel Cloud's ephemeral containers — with one
+exception:
 
 > **⚠ Song uploads need a bucket in production.** The upload feature
 > (`POST /upload-song`, served back via `GET /media/{file}`) follows the
@@ -108,6 +109,46 @@ deploys as a newer build and open pages pick it up. A rollback to an
 earlier deployment brings back an older build, which open pages ignore:
 those already on the bad deploy keep it until someone reloads them by hand,
 and the app on a Home Screen has no reload button.
+
+## What browsers and Cloudflare keep
+
+Laravel Cloud serves the files in `public/` itself, and tells browsers to
+keep each one for a year without asking again (`max-age=31536000,
+immutable` on a GET; a HEAD request, as `curl -I` sends, says 4 hours
+instead, which is not what browsers get). The page asks for each with its
+build (`?v=`), so a deploy means new addresses and no copy has to run out.
+A few are named without one: the GIF maker's worker
+(`vendor/gif.js/gif.worker.js`), `manifest.webmanifest` and the icons. A
+browser that has one of those keeps it, so a change to one needs a new
+file name, or a `?v=` where it is named. `/sw.js` has none either, but
+browsers ask about it again (below).
+
+While a deploy rolls over, old and new servers can answer in turn (how
+long that lasts on Laravel Cloud hasn't been measured), so a page of the
+new build can get one of these files from an old server, under its new
+address, and keep it until the next deploy. For the app's script that
+would mean parts of two builds running together, so Laravel answers it
+(`/js/script.js`, `AppScriptController`): the files of `AppBuild::SCRIPT`
+from the answering server's build, kept for a year only when that is the
+build asked for, and otherwise marked `no-store`, which browsers,
+Cloudflare and the service worker never keep. The other files in `public/`
+(`styles.css`, `player-debug.js`, `cloud-music.js`, `gif.js`) can still
+come from an old server that way. Cloudflare can keep such a copy too, for
+every visitor, if it fetches one after the deploy has cleared its cache
+(when that clearing runs within the rollover hasn't been measured either).
+It doesn't keep its copies for a year, though: after one deploy that was
+measured, it was asking the server about them again within three hours.
+The server answers that by size alone (below), so a wrong copy there lasts
+until then, or until the next deploy if it is the same size as the right
+one. For `/sw.js`, which has no `?v=`, such a copy keeps browsers on the
+old service worker while it lasts.
+
+Their validators are odd too: every file's `Last-Modified` is 1 January
+1980 and its `ETag` only encodes its size, so asked whether a file changed,
+the server says no whenever its size didn't. That matters for `/sw.js`,
+which browsers check for updates that way: **an edit to `sw.js` that keeps
+its size may never reach them**. Change its size as well (a comment will
+do).
 
 ## Notes / limitations
 
