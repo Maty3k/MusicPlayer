@@ -20,6 +20,91 @@ class SpotifyApi
     public const API_URL = 'https://api.spotify.com/v1';
 
     /**
+     * What a read of a playlist's songs asks for besides paging: episodes
+     * named as a type this app knows, so Spotify sends them as episodes
+     * (entryTrack skips them) rather than mapped to tracks for apps that
+     * never said (developer.spotify.com, Get Playlist Items:
+     * additional_types).
+     */
+    public const PLAYLIST_ITEMS_QUERY = ['additional_types' => 'track,episode'];
+
+    /**
+     * A playlist's songs. Spotify's February 2026 Web API changes removed
+     * GET /playlists/{id}/tracks for apps like this one (its Personal tier):
+     * /items replaced it, and each entry's song moved from "track" to "item"
+     * (entryTrack). Read with PLAYLIST_ITEMS_QUERY and no fields filter: how
+     * that treats the renamed keys isn't documented, and a filter that drops
+     * "item" would read every song as missing.
+     */
+    public static function playlistItemsUrl(string $playlistId): string
+    {
+        return self::API_URL.'/playlists/'.rawurlencode($playlistId).'/items';
+    }
+
+    /**
+     * How many entries a playlist has: "items.total" since February 2026
+     * ("tracks.total" before, still sent for now); null when it says neither.
+     */
+    public static function itemCount(array $playlist): ?int
+    {
+        foreach (['items', 'tracks'] as $key) {
+            $total = $playlist[$key]['total'] ?? null;
+            if (is_numeric($total)) {
+                return (int) $total;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * The song in a playlist entry ("item" since February 2026, "track"
+     * before) or a saved-track entry ("track"); null for anything that isn't
+     * a song Spotify can play: an entry Spotify left empty (the song is no
+     * longer available), a local file, a podcast episode.
+     */
+    public static function entryTrack(mixed $entry): ?array
+    {
+        if (! is_array($entry)) {
+            return null;
+        }
+        $track = is_array($entry['item'] ?? null) ? $entry['item'] : ($entry['track'] ?? null);
+        if (! is_array($track) || ! empty($entry['is_local']) || ! empty($track['is_local'])
+            || ($track['type'] ?? 'track') !== 'track') {
+            return null;
+        }
+
+        return $track;
+    }
+
+    /**
+     * Whether a page of playlist or saved-track entries has a shape this code
+     * doesn't read: entries, none of them with an "item" or "track" key
+     * holding an object or null. A song Spotify no longer has still comes as
+     * one of those keys, null (Spotify: "An item can also be null … Skip
+     * those items"), and an entry that is null itself says nothing either
+     * way; anything else (a string, an object without those keys) is a shape
+     * this code doesn't know.
+     */
+    public static function entriesUnreadable(array $entries): bool
+    {
+        $seen = false;
+        foreach ($entries as $entry) {
+            if ($entry === null) {
+                continue;
+            }
+            foreach (['item', 'track'] as $key) {
+                if (is_array($entry) && array_key_exists($key, $entry) && ($entry[$key] === null || is_array($entry[$key]))) {
+                    return false;
+                }
+            }
+            $seen = true;
+        }
+
+        return $seen;
+    }
+
+    /**
      * Whether this server has Spotify app credentials at all.
      */
     public function configured(): bool
@@ -120,20 +205,35 @@ class SpotifyApi
      * GET for paged library reads. Unlike get(), a 429 surfaces as a
      * SpotifyRateLimited exception (with Spotify's Retry-After) so a long
      * import can pause and resume instead of silently dropping a page.
+     * $status gets the HTTP status (0 when Spotify couldn't be reached).
      */
-    public function getPage(string $url, string $token, array $query = []): ?array
+    public function getPage(string $url, string $token, array $query = [], ?int &$status = null): ?array
     {
+        $status = 0;
         try {
             $response = Http::withToken($token)->timeout(15)->get($url, $query);
         } catch (ConnectionException) {
             return null;
         }
+        $status = $response->status();
 
         if ($response->status() === 429) {
             throw new SpotifyRateLimited(max(1, (int) $response->header('Retry-After')));
         }
 
-        return $response->successful() ? $response->json() : null;
+        if (! $response->successful()) {
+            // Spotify's status and body say why (a removed endpoint, an
+            // account its Personal tier turns away, a playlist it withholds)
+            Log::warning('Spotify request failed', [
+                'path' => (string) parse_url($url, PHP_URL_PATH),
+                'status' => $response->status(),
+                'body' => mb_substr($response->body(), 0, 300),
+            ]);
+
+            return null;
+        }
+
+        return $response->json();
     }
 
     /**

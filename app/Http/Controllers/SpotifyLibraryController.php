@@ -60,7 +60,10 @@ class SpotifyLibraryController extends Controller
             }
             $plan = $this->importer->planPublicProfile($spotifyUserId, $token);
             if ($plan === null) {
-                return ['success' => false, 'error' => 'Could not read that profile. Is it public?'];
+                // Spotify's February 2026 changes removed listing another
+                // user's playlists for apps on its Personal tier, so this may
+                // fail for any profile, public or not
+                return ['success' => false, 'error' => 'Couldn’t list that profile’s playlists: Spotify may no longer let this app see someone else’s playlists. Paste each playlist’s link instead.'];
             }
 
             return ['success' => true] + $plan;

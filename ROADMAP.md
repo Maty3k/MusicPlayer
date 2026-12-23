@@ -77,6 +77,35 @@ Last reviewed: 2026-12-21.
       `ERROR_ALERTS_TO` in Laravel Cloud to turn it on. If the emails ever
       get too many or too few, Sentry is the next step.
 
+- [ ] **Spotify's 2026 limits** (developer.spotify.com, the Personal
+      tier's rate-limit, access-token and refresh-token pages):
+      - A 429 whose error reason is `QUOTA_EXCEEDED` (the Personal tier's
+        quota, shared by everyone using the app) should stop every Spotify
+        read until its Retry-After has passed, `SpotifyApi::get()` included
+        (it turns a 429 into "not connected" or an empty list today), with
+        a message instead of a silent failure.
+      - Spend less of that quota: keep each mirror's `snapshot_id` (the
+        playlist's version, in `/me/playlists`) and skip re-reading
+        playlists that haven't changed.
+      - A 401: refresh the token (or fetch a new app token) and try once
+        more, as Spotify asks; today a revoked token reads as not connected
+        in Settings and as a refusal in imports.
+      - Refresh tokens expire 6 months after sign-in. On `invalid_grant`,
+        drop the stored token and say so where an import fails: today
+        `userToken()` gives null (Settings then offers Connect) and playlist
+        reads quietly fall back to the app's own token, which Spotify may
+        not let read a playlist's songs (above).
+      - Link accounts by `account_id` from `/v1/me` rather than `id`:
+        Spotify says the user id is not for account linking and the
+        account id never changes. Accounts made by "Continue with Spotify"
+        are found only by `spotify_user_id`.
+      - `/v1/me` no longer has `email` or `product` on the Personal tier,
+        so `user-read-email` and `user-read-private` give nothing, and
+        `status()`'s `premium` (from `product`) is false for everyone: on
+        `main` the Web Playback SDK never starts (the Spotify playback PR
+        stops relying on it). Drop the two scopes once it's clear the SDK
+        doesn't need them.
+
 ## Later: make it easier to change
 
 - [ ] **Split `resources/js/script.js` (15k lines) and `public/css/styles.css`
@@ -126,6 +155,43 @@ Last reviewed: 2026-12-21.
       already credited in the README), or replace it with a maintained
       encoder later if it ever causes trouble.
 
+- [ ] **Spotify on its Personal tier.** Spotify's apps for individuals
+      work only for the app owner (who needs Premium) and up to 5 accounts
+      added in the dashboard's User Management; for anyone else every
+      request with their token answers 403. Either stay on it and say so
+      where Spotify is offered, or apply for Spotify's Business tier.
+      Spotify's docs leave open whether the app's own token (used for
+      accounts without Spotify linked) can read a playlist's songs:
+      `/items` lists the `playlist-read-private` permission, which that
+      token can't have, though the old `/tracks` listed it too and served
+      that token. If Spotify refuses it, link imports work only for the
+      allowed accounts (they say "Spotify didn't share this playlist's
+      songs" then). Check with the app's keys (locally, never pasting the
+      secret anywhere) whether it reads a public playlist's details and
+      `/items`, and whether `/users/{id}/playlists` (the profile import)
+      still answers: Spotify postponed removing endpoints for apps made
+      before 11 February 2026, with no new date.
+- [ ] **Spotify's Developer Policy from 7 January 2027**
+      (developer.spotify.com/personal/documentation/policy). Read it
+      before then; these rules touch how the app works today:
+      - I.1.2: when someone disconnects Spotify, delete their personal
+        data within five days. Disconnect deletes only the token; the
+        mirrored Liked Songs and playlists stay. Whether copies of
+        playlists count as personal data isn't said.
+      - III.5: no product "integrated with streams or any other content
+        from another service". Spotify songs play from YouTube matches.
+      - III.9: no transfer of Spotify data to another service, except a
+        user's own personal data or "the metadata of the user's own
+        playlists". Looking up YouTube matches for someone else's playlist
+        (a pasted link, a profile import) is outside that.
+      - III.7: no segueing, mixing or overlapping Spotify audio with other
+        audio. Crossfade fades one song out and the next in on one player,
+        never both at once; whether that is a "segue" when one of the two
+        streams from Spotify is worth a look (or turn it off for those).
+      - II.4 and II.5: attribute Spotify, link back to the album or
+        playlist, and show cover art and metadata while a Spotify song
+        plays.
+
 ## Ideas (not committed to)
 
 - A Navidrome or Jellyfin source, following "Adding a music source" in
@@ -166,6 +232,21 @@ Last reviewed: 2026-12-21.
   `spotify-playback-check` (C, S), `LinkedSpotifyKeepsItsTracksTest`, and
   tests in `SpotifyLoginTest` and `SpotifyLibraryImportTest` cover it,
   against a stand-in for Spotify's SDK: not yet tried with Spotify itself.
+- 2026-12-23: Spotify imports read playlists the way Spotify's Web API has
+  them since its February 2026 changes (developer.spotify.com, the Web API
+  changelog): songs from `/playlists/{id}/items` (`/tracks` is gone for
+  apps on its Personal tier), each under `item` (`track` before, still
+  read), counts from `items.total` (`tracks.total` before). Spotify's own
+  playlists (Discover Weekly…) are left out or explained, since Spotify
+  keeps their songs from such apps. Local files, episodes and songs
+  Spotify no longer has are skipped. A re-sync leaves the mirror as it was,
+  instead of emptying it, when Spotify's first page has no entries of a
+  playlist it says has some, or entries in a shape this code doesn't read.
+  A pasted link or a row of "Your playlists" that gives no songs says why
+  (refused, busy, nothing that can come here). Spotify's failures are logged with its answer, and the
+  profile import (which Spotify removed for such apps) fails with a
+  sentence that says so. `SpotifyLibraryImportTest`, `ImportLimitsTest`,
+  `SpotifyPlaylistReadsTest` and `SpotifyApiEntriesTest` cover it.
 - 2026-12-22: The app's script is one file for the browser,
   `/js/script.js`, made by the server from the files `AppBuild::SCRIPT`
   lists (`AppScriptController`; they live in `resources/js/`), so that
