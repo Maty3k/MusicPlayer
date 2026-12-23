@@ -20,6 +20,71 @@ class SpotifyApi
     public const API_URL = 'https://api.spotify.com/v1';
 
     /**
+     * A playlist's songs. Spotify's February 2026 Web API changes removed
+     * GET /playlists/{id}/tracks for apps like this one (its Personal tier):
+     * /items replaced it, and each entry's song moved from "track" to "item"
+     * (entryTrack). No fields filter: how it treats the renamed keys isn't
+     * documented, and a filter that drops "item" would read every song as
+     * missing.
+     */
+    public static function playlistItemsUrl(string $playlistId): string
+    {
+        return self::API_URL.'/playlists/'.rawurlencode($playlistId).'/items';
+    }
+
+    /**
+     * How many entries a playlist has: "items.total" since February 2026
+     * ("tracks.total" before, still sent for now); null when it says neither.
+     */
+    public static function itemCount(array $playlist): ?int
+    {
+        foreach (['items', 'tracks'] as $key) {
+            $total = $playlist[$key]['total'] ?? null;
+            if (is_numeric($total)) {
+                return (int) $total;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * The song in a playlist entry ("item" since February 2026, "track"
+     * before) or a saved-track entry ("track"); null for anything that isn't
+     * a song Spotify can play: an entry Spotify left empty (the song is no
+     * longer available), a local file, a podcast episode.
+     */
+    public static function entryTrack(mixed $entry): ?array
+    {
+        if (! is_array($entry)) {
+            return null;
+        }
+        $track = is_array($entry['item'] ?? null) ? $entry['item'] : ($entry['track'] ?? null);
+        if (! is_array($track) || ! empty($entry['is_local']) || ! empty($track['is_local'])
+            || ($track['type'] ?? 'track') !== 'track') {
+            return null;
+        }
+
+        return $track;
+    }
+
+    /**
+     * Whether a page of entries carries any song at all (playable or not):
+     * one that carries none has a shape this code doesn't read, or Spotify
+     * left every entry empty. Either way it is no list of songs to mirror.
+     */
+    public static function entriesCarrySongs(array $entries): bool
+    {
+        foreach ($entries as $entry) {
+            if (is_array($entry) && (is_array($entry['item'] ?? null) || is_array($entry['track'] ?? null))) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
      * Whether this server has Spotify app credentials at all.
      */
     public function configured(): bool
@@ -130,7 +195,19 @@ class SpotifyApi
             throw new SpotifyRateLimited(max(1, (int) $response->header('Retry-After')));
         }
 
-        return $response->successful() ? $response->json() : null;
+        if (! $response->successful()) {
+            // Spotify's status and body say why (a removed endpoint, an
+            // account its Personal tier turns away, a playlist it withholds)
+            Log::warning('Spotify request failed', [
+                'path' => (string) parse_url($url, PHP_URL_PATH),
+                'status' => $response->status(),
+                'body' => mb_substr($response->body(), 0, 300),
+            ]);
+
+            return null;
+        }
+
+        return $response->json();
     }
 
     /**

@@ -22,6 +22,8 @@ class SpotifyLibraryImportTest extends TestCase
             'services.spotify.client_id' => 'client-id',
             'services.spotify.client_secret' => 'client-secret',
         ]);
+        // A request no fake answers fails the test instead of reaching Spotify
+        Http::preventStrayRequests();
     }
 
     private function connectedUser(bool $expired = false): User
@@ -63,6 +65,12 @@ class SpotifyLibraryImportTest extends TestCase
         ];
     }
 
+    /** The same track as a playlist entry since Spotify's February 2026 changes: under "item". */
+    private function item(string $id, string $title, string $artist = 'Artist'): array
+    {
+        return ['is_local' => false, 'item' => $this->track($id, $title, $artist)['track']];
+    }
+
     /**
      * Fake a paged Spotify endpoint over a full item list, honouring the
      * offset/limit query like the real API. Takes the list by reference so a
@@ -93,7 +101,7 @@ class SpotifyLibraryImportTest extends TestCase
             'api.spotify.com/v1/me/playlists*' => $this->paged($playlists),
         ];
         foreach ($tracksByPlaylist as $id => $tracks) {
-            $stubs["api.spotify.com/v1/playlists/{$id}/tracks*"] = $this->paged($tracks);
+            $stubs["api.spotify.com/v1/playlists/{$id}/items*"] = $this->paged($tracks);
             $name = collect($playlists)->firstWhere('id', $id)['name'] ?? 'Untitled';
             $stubs["api.spotify.com/v1/playlists/{$id}?*"] = Http::response(['name' => $name]);
         }
@@ -125,7 +133,8 @@ class SpotifyLibraryImportTest extends TestCase
         $this->fakeLibrary(
             liked: [$this->track('t1', 'One'), $this->track('t2', 'Two')],
             playlists: [
-                ['id' => 'pl1', 'name' => 'Road Trip', 'tracks' => ['total' => 3]],
+                ['id' => 'pl1', 'name' => 'Road Trip', 'items' => ['total' => 3]],
+                // As playlists came before Spotify's February 2026 changes
                 ['id' => 'pl2', 'name' => 'Focus', 'tracks' => ['total' => 12]],
             ],
             tracksByPlaylist: [],
@@ -199,10 +208,10 @@ class SpotifyLibraryImportTest extends TestCase
     public function test_imports_a_playlist_under_its_spotify_name_skipping_local_tracks_and_episodes(): void
     {
         $tracks = [
-            $this->track('t1', 'Keep Me'),
-            ['is_local' => true, 'track' => ['id' => null, 'type' => 'track', 'name' => 'Local File', 'artists' => [], 'album' => []]],
-            ['is_local' => false, 'track' => ['id' => 'ep1', 'type' => 'episode', 'name' => 'Podcast', 'artists' => [], 'album' => []]],
-            $this->track('t2', 'Also Me', 'Band'),
+            $this->item('t1', 'Keep Me'),
+            ['is_local' => true, 'item' => ['id' => null, 'type' => 'track', 'name' => 'Local File', 'artists' => [], 'album' => [], 'is_local' => true]],
+            ['is_local' => false, 'item' => ['id' => 'ep1', 'type' => 'episode', 'name' => 'Podcast', 'artists' => [], 'album' => []]],
+            $this->item('t2', 'Also Me', 'Band'),
         ];
         $this->fakeLibrary([], [['id' => 'pl1', 'name' => 'Road Trip', 'tracks' => ['total' => 4]]], ['pl1' => $tracks]);
         // Someone already played t2 here, so its YouTube match is cached.
@@ -256,7 +265,7 @@ class SpotifyLibraryImportTest extends TestCase
     {
         $tracks = [$this->track('t1', 'One'), $this->track('t2', 'Two'), $this->track('t3', 'Three')];
         Http::fake([
-            'api.spotify.com/v1/playlists/pl1/tracks*' => $this->paged($tracks),
+            'api.spotify.com/v1/playlists/pl1/items*' => $this->paged($tracks),
             'api.spotify.com/v1/playlists/pl1?*' => Http::response(['name' => 'Road Trip']),
         ]);
         $user = $this->connectedUser();
@@ -302,7 +311,7 @@ class SpotifyLibraryImportTest extends TestCase
     {
         Http::fake([
             'api.spotify.com/v1/playlists/pl1?*' => Http::response(['name' => 'Road Trip']),
-            'api.spotify.com/v1/playlists/pl1/tracks*' => Http::response(['error' => 'slow down'], 429, ['Retry-After' => '7']),
+            'api.spotify.com/v1/playlists/pl1/items*' => Http::response(['error' => 'slow down'], 429, ['Retry-After' => '7']),
         ]);
         $user = $this->connectedUser();
 
@@ -328,7 +337,7 @@ class SpotifyLibraryImportTest extends TestCase
     public function test_plans_a_public_profile_with_the_app_credentials_and_skips_spotify_made_playlists(): void
     {
         $playlists = [
-            ['id' => 'pl1', 'name' => 'Road Trip', 'owner' => ['id' => 'matei'], 'tracks' => ['total' => 3]],
+            ['id' => 'pl1', 'name' => 'Road Trip', 'owner' => ['id' => 'matei'], 'items' => ['total' => 3]],
             ['id' => 'dw', 'name' => 'Discover Weekly', 'owner' => ['id' => 'spotify'], 'tracks' => ['total' => 30]],
         ];
         Http::fake([
@@ -351,10 +360,10 @@ class SpotifyLibraryImportTest extends TestCase
 
     public function test_imports_a_public_playlist_without_a_connected_account(): void
     {
-        $tracks = [$this->track('t1', 'One'), $this->track('t2', 'Two')];
+        $tracks = [$this->item('t1', 'One'), $this->item('t2', 'Two')];
         Http::fake([
             'accounts.spotify.com/*' => Http::response(['access_token' => 'app-token', 'expires_in' => 3600]),
-            'api.spotify.com/v1/playlists/pl1/tracks*' => $this->paged($tracks),
+            'api.spotify.com/v1/playlists/pl1/items*' => $this->paged($tracks),
             'api.spotify.com/v1/playlists/pl1?*' => Http::response(['name' => 'Road Trip']),
         ]);
         $user = $this->plainUser();
@@ -442,5 +451,100 @@ class SpotifyLibraryImportTest extends TestCase
         }
 
         Http::assertNothingSent();
+    }
+
+    public function test_a_playlist_is_read_from_its_items_100_at_a_time_without_a_fields_filter(): void
+    {
+        $this->fakeLibrary([], [['id' => 'pl1', 'name' => 'Road Trip', 'items' => ['total' => 1]]], ['pl1' => [$this->item('t1', 'One')]]);
+
+        $this->actingAs($this->connectedUser())
+            ->postJson('/spotify-library', ['action' => 'import', 'kind' => 'playlist', 'id' => 'pl1', 'offset' => 0])
+            ->assertOk()
+            ->assertJson(['success' => true, 'imported' => 1]);
+
+        // GET /playlists/{id}/tracks is gone for apps on Spotify's Personal tier
+        Http::assertSent(fn (Request $request) => str_contains($request->url(), '/v1/playlists/pl1/items')
+            && $request['limit'] === 100 && ! isset($request['fields']));
+        Http::assertNotSent(fn (Request $request) => str_contains($request->url(), '/tracks') && ! str_contains($request->url(), '/me/tracks'));
+    }
+
+    public function test_entries_spotify_left_empty_are_skipped(): void
+    {
+        $entries = [$this->item('t1', 'One'), ['is_local' => false, 'item' => null], null, $this->item('t2', 'Two')];
+        $this->fakeLibrary([], [['id' => 'pl1', 'name' => 'Road Trip', 'items' => ['total' => 4]]], ['pl1' => $entries]);
+        $user = $this->connectedUser();
+
+        $this->actingAs($user)
+            ->postJson('/spotify-library', ['action' => 'import', 'kind' => 'playlist', 'id' => 'pl1', 'offset' => 0])
+            ->assertOk()
+            ->assertJson(['success' => true, 'done' => true, 'imported' => 2]);
+
+        $titles = $user->playlists()->where('slug', 'spotify-pl1')->firstOrFail()->songs()->orderBy('position')->pluck('title')->all();
+        $this->assertSame(['One', 'Two'], $titles);
+    }
+
+    public function test_a_later_page_of_entries_spotify_left_empty_ends_the_playlist(): void
+    {
+        $entries = [];
+        for ($i = 0; $i < 100; $i++) {
+            $entries[] = $this->item('t'.$i, 'Song '.$i);
+        }
+        // The last two songs are no longer on Spotify
+        $entries[] = ['is_local' => false, 'item' => null];
+        $entries[] = ['is_local' => false, 'item' => null];
+        $this->fakeLibrary([], [['id' => 'pl1', 'name' => 'Road Trip', 'items' => ['total' => 102]]], ['pl1' => $entries]);
+
+        $this->actingAs($this->connectedUser())
+            ->postJson('/spotify-library', ['action' => 'import', 'kind' => 'playlist', 'id' => 'pl1', 'offset' => 0])
+            ->assertOk()
+            ->assertJson(['success' => true, 'done' => true, 'imported' => 100, 'next_offset' => 102]);
+    }
+
+    public function test_a_resync_whose_first_page_has_no_songs_in_it_leaves_the_mirror_alone(): void
+    {
+        // What Spotify answers, as the test says: songs; entries whose song is
+        // under a key this code doesn't read; none of a playlist that has some
+        $mode = 'songs';
+        $tracks = [$this->item('t1', 'One'), $this->item('t2', 'Two')];
+        Http::fake([
+            'api.spotify.com/v1/playlists/pl1/items*' => function (Request $request) use (&$mode, $tracks) {
+                return Http::response(match ($mode) {
+                    'songs' => ['items' => $tracks, 'total' => 2, 'next' => null],
+                    'unknown' => ['items' => [['is_local' => false, 'song' => ['id' => 't1']], ['is_local' => false, 'song' => ['id' => 't2']]], 'total' => 2, 'next' => null],
+                    'withheld' => ['items' => [], 'total' => 2, 'next' => null],
+                });
+            },
+            'api.spotify.com/v1/playlists/pl1?*' => Http::response(['name' => 'Road Trip']),
+        ]);
+        $user = $this->connectedUser();
+        $import = fn () => $this->actingAs($user)
+            ->postJson('/spotify-library', ['action' => 'import', 'kind' => 'playlist', 'id' => 'pl1', 'offset' => 0])
+            ->assertOk();
+
+        $import()->assertJson(['success' => true, 'imported' => 2]);
+        $mirror = $user->playlists()->where('slug', 'spotify-pl1')->firstOrFail();
+
+        foreach (['unknown', 'withheld'] as $mode) {
+            $import()->assertJson(['success' => false]);
+            $this->assertSame(['One', 'Two'], $mirror->songs()->orderBy('position')->pluck('title')->all(), $mode);
+        }
+    }
+
+    public function test_a_profile_spotify_wont_list_says_to_paste_each_playlist(): void
+    {
+        Http::fake([
+            'accounts.spotify.com/*' => Http::response(['access_token' => 'app-token', 'expires_in' => 3600]),
+            // Removed for apps on Spotify's Personal tier
+            'api.spotify.com/v1/users/matei/playlists*' => Http::response(['error' => ['status' => 404, 'message' => 'Not found.']], 404),
+        ]);
+
+        $error = $this->actingAs($this->plainUser())
+            ->postJson('/spotify-library', ['action' => 'plan', 'profile' => 'https://open.spotify.com/user/matei'])
+            ->assertOk()
+            ->assertJson(['success' => false])
+            ->json('error');
+
+        $this->assertStringContainsString('Paste each playlist’s link', $error);
+        $this->assertStringNotContainsString('Is it public', $error);
     }
 }

@@ -7,6 +7,7 @@ use App\Models\Song;
 use App\Models\User;
 use App\Models\YoutubeMatch;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 
 /**
  * Mirror a user's whole Spotify library into their playlists here: Liked
@@ -97,9 +98,9 @@ class SpotifyLibraryImporter
 
     /**
      * Page through a playlists endpoint. Spotify-made playlists (owner
-     * "spotify", e.g. Discover Weekly) are counted but left out: the API
-     * withholds them from apps in development mode, so importing them would
-     * only fail later.
+     * "spotify", e.g. Discover Weekly) are counted but left out: Spotify
+     * withholds their songs from apps on its Personal tier (their items
+     * answer 404), so importing them would only fail later.
      *
      * @return array{sources: list<array{kind: string, id: string, name: string, total: int}>, skipped: int}|null
      */
@@ -127,7 +128,7 @@ class SpotifyLibraryImporter
                     'kind' => 'playlist',
                     'id' => (string) $playlist['id'],
                     'name' => $this->playlistName($playlist['name'] ?? null),
-                    'total' => (int) ($playlist['tracks']['total'] ?? 0),
+                    'total' => SpotifyApi::itemCount($playlist) ?? 0,
                 ];
             }
             $offset += 50;
@@ -148,12 +149,7 @@ class SpotifyLibraryImporter
     {
         [$url, $pageSize, $query, $slug] = match ($kind) {
             'liked' => [SpotifyApi::API_URL.'/me/tracks', self::LIKED_PAGE_SIZE, [], self::LIKED_SLUG],
-            'playlist' => [
-                SpotifyApi::API_URL."/playlists/{$id}/tracks",
-                self::PLAYLIST_PAGE_SIZE,
-                ['fields' => 'items(is_local,track(id,type,name,artists(name),album(name,images))),total,next'],
-                'spotify-'.$id,
-            ],
+            'playlist' => [SpotifyApi::playlistItemsUrl($id), self::PLAYLIST_PAGE_SIZE, [], 'spotify-'.$id],
         };
 
         $name = null;
@@ -173,8 +169,22 @@ class SpotifyLibraryImporter
                 return null;
             }
             $items = is_array($data['items'] ?? null) ? $data['items'] : [];
+            // Offset 0 empties the mirror before it fills it again, so its
+            // first page must be a list of songs: not entries none of which
+            // carries one (a shape this code doesn't read), nor none at all
+            // from a playlist that has some (Spotify withholding them).
+            // Retrying later beats a mirror emptied by mistake. (A later page
+            // of empty entries is songs Spotify no longer has: skipped.)
+            if ($offset === 0 && $page === 0
+                && ($items === [] ? (int) ($data['total'] ?? 0) > 0 : ! SpotifyApi::entriesCarrySongs($items))) {
+                Log::warning('Spotify sent no songs for a library source', [
+                    'kind' => $kind, 'id' => $id, 'offset' => $cursor, 'entries' => count($items), 'total' => $data['total'] ?? null,
+                ]);
+
+                return null;
+            }
             foreach ($items as $item) {
-                $row = $this->songRow(is_array($item) ? $item : []);
+                $row = $this->songRow($item);
                 if ($row !== null) {
                     $rows[] = $row;
                 }
@@ -284,15 +294,16 @@ class SpotifyLibraryImporter
     }
 
     /**
-     * A song row for a playlist/liked item, or null for anything that isn't a
-     * plain track: local files and podcast episodes have nothing to resolve.
+     * A song row for a playlist/liked entry, or null for anything that isn't
+     * a plain track (SpotifyApi::entryTrack): local files and podcast
+     * episodes have nothing to resolve, and an empty entry nothing to show.
      *
      * @return array{title: string, artist: string, album: string, cover: string, spotify_id: string}|null
      */
-    private function songRow(array $item): ?array
+    private function songRow(mixed $item): ?array
     {
-        $track = $item['track'] ?? null;
-        if (! is_array($track) || ! empty($item['is_local']) || ($track['type'] ?? 'track') !== 'track') {
+        $track = SpotifyApi::entryTrack($item);
+        if ($track === null) {
             return null;
         }
 

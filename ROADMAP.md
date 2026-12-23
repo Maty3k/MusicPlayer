@@ -62,6 +62,14 @@ Last reviewed: 2026-12-21.
       `ERROR_ALERTS_TO` in Laravel Cloud to turn it on. If the emails ever
       get too many or too few, Sentry is the next step.
 
+- [ ] **Spotify's 2026 limits.** A 429 whose error reason is
+      `QUOTA_EXCEEDED` (the Personal tier's quota, shared by everyone using
+      the app) should stop every Spotify read until its Retry-After has
+      passed, rather than each import waiting and trying again. Refresh
+      tokens now expire 6 months after sign-in: on `invalid_grant`, drop
+      the stored token so Settings offers Connect again, instead of imports
+      quietly falling back to the app's own token.
+
 ## Later: make it easier to change
 
 - [ ] **Split `public/js/script.js` (16k lines) and `public/css/styles.css`
@@ -101,6 +109,18 @@ Last reviewed: 2026-12-21.
       already credited in the README), or replace it with a maintained
       encoder later if it ever causes trouble.
 
+- [ ] **Spotify on its Personal tier.** Spotify's apps for individuals
+      work only for the app owner (who needs Premium) and up to 5 accounts
+      added in the dashboard's User Management; for anyone else every
+      request with their token answers 403. Either stay on it and say so
+      where Spotify is offered, or apply for Spotify's Business tier. Before
+      deciding, check with the app's keys (locally, never pasting the
+      secret anywhere) whether its own token, the one used for visitors
+      without Spotify linked, still reads a public playlist's details and
+      `/items`, and whether `/users/{id}/playlists` (the profile import)
+      still answers: if not, those imports work only for the allowed
+      accounts.
+
 ## Ideas (not committed to)
 
 - A Navidrome or Jellyfin source, following "Adding a music source" in
@@ -110,6 +130,18 @@ Last reviewed: 2026-12-21.
 
 ## Done
 
+- 2026-12-23: Spotify imports read playlists the way Spotify's Web API has
+  them since its February 2026 changes (developer.spotify.com, the Web API
+  changelog): songs from `/playlists/{id}/items` (`/tracks` is gone for
+  apps on its Personal tier), each under `item` (`track` before, still
+  read), counts from `items.total` (`tracks.total` before). Spotify's own
+  playlists (Discover Weekly…) are left out or explained, since Spotify
+  keeps their songs from such apps. A re-sync whose first page holds no
+  songs leaves the mirror as it was instead of emptying it, Spotify's
+  failures are logged with its answer, and the profile import (which
+  Spotify removed for such apps) fails with a sentence that says so.
+  `SpotifyLibraryImportTest`, `ImportLimitsTest` and
+  `SpotifyPlaylistReadsTest` cover it.
 - 2026-12-22: server errors and the player page's browser errors are
   logged and emailed to `ERROR_ALERTS_TO` (`App\Support\ErrorAlerts`,
   `/client-error`), each distinct error at most once an hour.

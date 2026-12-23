@@ -1,0 +1,206 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\Http;
+use Tests\TestCase;
+
+/**
+ * The import window's reads of Spotify playlists ("Your playlists", a
+ * pasted playlist link, a row of "Your playlists") as Spotify's Web API has
+ * them since its February 2026 changes: a playlist's songs come from
+ * /playlists/{id}/items, each under "item" (under "track" before), and its
+ * count is "items.total" ("tracks.total" before). Spotify's own playlists
+ * keep their songs from apps on its Personal tier.
+ */
+class SpotifyPlaylistReadsTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        config([
+            'services.spotify.client_id' => 'client-id',
+            'services.spotify.client_secret' => 'client-secret',
+        ]);
+        Http::preventStrayRequests();
+    }
+
+    private function connectedUser(): User
+    {
+        $user = User::forceCreate([
+            'name' => 'Importer',
+            'email' => uniqid().'@example.com',
+            'password' => bcrypt('secret-password'),
+            'email_verified_at' => now(),
+        ]);
+        $user->spotifyToken()->create([
+            'access_token' => 'user-token',
+            'refresh_token' => 'refresh-token',
+            'expires_at' => now()->addHour(),
+        ]);
+
+        return $user;
+    }
+
+    private function song(string $id, string $title): array
+    {
+        return [
+            'id' => $id, 'type' => 'track', 'name' => $title, 'duration_ms' => 200000,
+            'artists' => [['name' => 'Artist'], null, ['name' => 'Guest']],
+            'album' => ['name' => 'Album', 'images' => [['url' => "https://i.scdn.co/{$id}/640", 'width' => 640], ['url' => "https://i.scdn.co/{$id}/64", 'width' => 64]]],
+        ];
+    }
+
+    /** A playlist's entries as /items gives them: one of each kind there is. */
+    private function entries(): array
+    {
+        return [
+            ['is_local' => false, 'item' => $this->song('t1', 'New Shape')],
+            ['is_local' => false, 'track' => $this->song('t2', 'Old Shape')],
+            ['is_local' => true, 'item' => ['id' => null, 'type' => 'track', 'name' => 'Local File', 'is_local' => true, 'artists' => [], 'album' => []]],
+            ['is_local' => false, 'item' => ['id' => 'ep1', 'type' => 'episode', 'name' => 'Podcast']],
+            ['is_local' => false, 'item' => null],
+            null,
+        ];
+    }
+
+    public function test_your_playlists_counts_their_songs_and_leaves_out_spotifys_own(): void
+    {
+        Http::fake([
+            'api.spotify.com/v1/me/playlists*' => Http::response(['items' => [
+                ['id' => 'pl1', 'name' => 'Road Trip', 'items' => ['total' => 3], 'owner' => ['id' => 'me', 'display_name' => 'Me'], 'images' => [['url' => 'https://i.scdn.co/pl1']]],
+                ['id' => 'pl2', 'name' => 'Focus', 'tracks' => ['total' => 12], 'owner' => ['id' => 'friend', 'display_name' => 'Friend']],
+                ['id' => 'dw', 'name' => 'Discover Weekly', 'items' => ['total' => 30], 'owner' => ['id' => 'spotify', 'display_name' => 'Spotify']],
+                null,
+                ['name' => 'No id'],
+            ], 'next' => null]),
+        ]);
+
+        $playlists = $this->actingAs($this->connectedUser())
+            ->getJson('/spotify?action=playlists')
+            ->assertOk()
+            ->assertJson(['success' => true])
+            ->json('playlists');
+
+        $this->assertSame([
+            ['id' => 'pl1', 'name' => 'Road Trip', 'image' => 'https://i.scdn.co/pl1', 'tracks' => 3, 'owner' => 'Me'],
+            ['id' => 'pl2', 'name' => 'Focus', 'image' => '', 'tracks' => 12, 'owner' => 'Friend'],
+        ], $playlists);
+    }
+
+    public function test_a_playlist_link_reads_its_songs_from_items_and_keeps_only_plain_tracks(): void
+    {
+        Http::fake([
+            'api.spotify.com/v1/playlists/PL1?*' => Http::response(['name' => 'Mix', 'images' => [['url' => 'https://i.scdn.co/mix']], 'owner' => ['id' => 'me']]),
+            'api.spotify.com/v1/playlists/PL1/items*' => Http::response(['items' => $this->entries(), 'total' => 6, 'next' => null]),
+        ]);
+
+        $res = $this->actingAs($this->connectedUser())->postJson('/spotify', [
+            'action' => 'import_url', 'url' => 'https://open.spotify.com/playlist/PL1?si=x',
+        ])->assertOk()->assertJson(['success' => true, 'name' => 'Mix', 'total' => 2, 'playlistTotal' => 6, 'incomplete' => false]);
+
+        $this->assertSame([
+            ['title' => 'New Shape', 'artist' => 'Artist, Guest', 'album' => 'Album', 'cover' => 'https://i.scdn.co/t1/640', 'spotify_id' => 't1', 'duration_ms' => 200000],
+            ['title' => 'Old Shape', 'artist' => 'Artist, Guest', 'album' => 'Album', 'cover' => 'https://i.scdn.co/t2/640', 'spotify_id' => 't2', 'duration_ms' => 200000],
+        ], $res->json('songs'));
+        // Only fields whose names Spotify left alone; the songs without a filter
+        Http::assertSent(fn (Request $request) => str_contains($request->url(), '/v1/playlists/PL1?') && $request['fields'] === 'name,images,owner.id');
+        Http::assertSent(fn (Request $request) => str_contains($request->url(), '/v1/playlists/PL1/items') && ! isset($request['fields']));
+        Http::assertNotSent(fn (Request $request) => str_contains($request->url(), '/tracks'));
+    }
+
+    public function test_a_link_to_one_of_spotifys_own_playlists_says_so_without_asking_for_its_songs(): void
+    {
+        Http::fake([
+            'api.spotify.com/v1/playlists/DW1?*' => Http::response(['name' => 'Discover Weekly', 'images' => [], 'owner' => ['id' => 'spotify']]),
+        ]);
+
+        $error = $this->actingAs($this->connectedUser())->postJson('/spotify', [
+            'action' => 'import_url', 'url' => 'https://open.spotify.com/playlist/DW1',
+        ])->assertOk()->assertJson(['success' => false])->json('error');
+
+        $this->assertStringContainsString('its own playlists', $error);
+        Http::assertNotSent(fn (Request $request) => str_contains($request->url(), '/items'));
+    }
+
+    public function test_a_busy_spotify_on_the_playlists_details_says_try_again(): void
+    {
+        Http::fake([
+            'api.spotify.com/v1/playlists/PL1?*' => Http::response('', 429, ['Retry-After' => '9']),
+        ]);
+
+        $res = $this->actingAs($this->connectedUser())->postJson('/spotify', [
+            'action' => 'import_url', 'url' => 'https://open.spotify.com/playlist/PL1',
+        ])->assertOk()->assertJson(['success' => false, 'retry_after' => 9]);
+
+        $this->assertStringContainsString('busy', $res->json('error'));
+        $this->assertStringNotContainsString('public', $res->json('error'));
+    }
+
+    public function test_a_link_whose_entries_carry_no_songs_isnt_an_empty_playlist(): void
+    {
+        Http::fake([
+            'api.spotify.com/v1/playlists/PL1?*' => Http::response(['name' => 'Mix', 'images' => [], 'owner' => ['id' => 'me']]),
+            'api.spotify.com/v1/playlists/PL1/items*' => Http::response(['items' => [['is_local' => false, 'song' => ['id' => 't1']]], 'total' => 1, 'next' => null]),
+        ]);
+
+        $res = $this->actingAs($this->connectedUser())->postJson('/spotify', [
+            'action' => 'import_url', 'url' => 'https://open.spotify.com/playlist/PL1',
+        ])->assertOk()->assertJson(['success' => false]);
+
+        $this->assertStringContainsString('Couldn’t read', $res->json('error'));
+    }
+
+    public function test_a_row_of_your_playlists_reads_its_songs(): void
+    {
+        Http::fake([
+            'api.spotify.com/v1/playlists/PL1/items*' => Http::response(['items' => $this->entries(), 'total' => 6, 'next' => null]),
+        ]);
+
+        $songs = $this->actingAs($this->connectedUser())
+            ->postJson('/spotify', ['action' => 'playlist_tracks', 'playlist_id' => 'PL1'])
+            ->assertOk()
+            ->assertJson(['success' => true])
+            ->json('songs');
+
+        $this->assertSame(['New Shape', 'Old Shape'], array_column($songs, 'title'));
+    }
+
+    public function test_a_row_spotify_wont_read_says_so_instead_of_showing_no_songs(): void
+    {
+        Http::fake([
+            'api.spotify.com/v1/playlists/PL404/items*' => Http::response(['error' => ['status' => 404, 'message' => 'Not found.']], 404),
+            'api.spotify.com/v1/playlists/PL0/items*' => Http::response(['items' => [], 'total' => 7, 'next' => null]),
+        ]);
+        $user = $this->connectedUser();
+
+        $this->actingAs($user)->postJson('/spotify', ['action' => 'playlist_tracks', 'playlist_id' => 'PL404'])
+            ->assertOk()->assertJson(['success' => false, 'error' => 'Couldn’t read this playlist’s songs from Spotify.']);
+        $this->actingAs($user)->postJson('/spotify', ['action' => 'playlist_tracks', 'playlist_id' => 'PL0'])
+            ->assertOk()->assertJson(['success' => false, 'error' => 'Spotify didn’t share this playlist’s songs with this app.']);
+    }
+
+    public function test_a_row_id_that_isnt_a_playlist_id_is_refused_before_spotify(): void
+    {
+        Http::fake();
+
+        foreach (['../me/tracks', 'PL1/items?x=1', str_repeat('a', 65)] as $id) {
+            $this->actingAs($this->connectedUser())
+                ->postJson('/spotify', ['action' => 'playlist_tracks', 'playlist_id' => $id])
+                ->assertOk()
+                ->assertJson(['success' => false]);
+        }
+        $this->actingAs($this->connectedUser())
+            ->postJson('/spotify', ['action' => 'playlist_tracks', 'playlist_id' => ['PL1']])
+            ->assertOk()
+            ->assertJson(['success' => false]);
+
+        Http::assertNothingSent();
+    }
+}
