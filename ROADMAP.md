@@ -73,18 +73,22 @@ Last reviewed: 2026-12-21.
         playlist's version, in `/me/playlists`) and skip re-reading
         playlists that haven't changed.
       - A 401: refresh the token (or fetch a new app token) and try once
-        more, as Spotify asks; today a revoked token just reads as none.
+        more, as Spotify asks; today a revoked token reads as not connected
+        in Settings and as a refusal in imports.
       - Refresh tokens expire 6 months after sign-in. On `invalid_grant`,
-        drop the stored token so Settings offers Connect again, and say so
-        where an import fails: today `userToken()` gives null and playlist
+        drop the stored token and say so where an import fails: today
+        `userToken()` gives null (Settings then offers Connect) and playlist
         reads quietly fall back to the app's own token, which Spotify may
         not let read a playlist's songs (above).
       - Link accounts by `account_id` from `/v1/me` rather than `id`:
         Spotify says the user id is not for account linking and the
         account id never changes. Accounts made by "Continue with Spotify"
         are found only by `spotify_user_id`.
-      - `user-read-email` and `user-read-private` give nothing on the
-        Personal tier; drop them once it's clear the Web Playback SDK
+      - `/v1/me` no longer has `email` or `product` on the Personal tier,
+        so `user-read-email` and `user-read-private` give nothing, and
+        `status()`'s `premium` (from `product`) is false for everyone: on
+        `main` the Web Playback SDK never starts (the Spotify playback PR
+        stops relying on it). Drop the two scopes once it's clear the SDK
         doesn't need them.
 
 ## Later: make it easier to change
@@ -182,8 +186,8 @@ Last reviewed: 2026-12-21.
   Spotify no longer has are skipped. A re-sync leaves the mirror as it was,
   instead of emptying it, when Spotify's first page has no entries of a
   playlist it says has some, or entries in a shape this code doesn't read.
-  A playlist that gives no songs says why (refused, busy, nothing that can
-  come here). Spotify's failures are logged with its answer, and the
+  A pasted link or a row of "Your playlists" that gives no songs says why
+  (refused, busy, nothing that can come here). Spotify's failures are logged with its answer, and the
   profile import (which Spotify removed for such apps) fails with a
   sentence that says so. `SpotifyLibraryImportTest`, `ImportLimitsTest`,
   `SpotifyPlaylistReadsTest` and `SpotifyApiEntriesTest` cover it.

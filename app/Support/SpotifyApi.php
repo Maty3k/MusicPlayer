@@ -79,20 +79,24 @@ class SpotifyApi
 
     /**
      * Whether a page of playlist or saved-track entries has a shape this code
-     * doesn't read: entries, none of them with an "item" or "track" key. A
-     * song Spotify no longer has still comes as one of those keys, empty
-     * (Spotify: "An item can also be null … Skip those items"), and an entry
-     * that is null itself says nothing either way.
+     * doesn't read: entries, none of them with an "item" or "track" key
+     * holding an object or null. A song Spotify no longer has still comes as
+     * one of those keys, null (Spotify: "An item can also be null … Skip
+     * those items"), and an entry that is null itself says nothing either
+     * way; anything else (a string, an object without those keys) is a shape
+     * this code doesn't know.
      */
     public static function entriesUnreadable(array $entries): bool
     {
         $seen = false;
         foreach ($entries as $entry) {
-            if (! is_array($entry)) {
+            if ($entry === null) {
                 continue;
             }
-            if (array_key_exists('item', $entry) || array_key_exists('track', $entry)) {
-                return false;
+            foreach (['item', 'track'] as $key) {
+                if (is_array($entry) && array_key_exists($key, $entry) && ($entry[$key] === null || is_array($entry[$key]))) {
+                    return false;
+                }
             }
             $seen = true;
         }

@@ -143,6 +143,8 @@ class SpotifyPlaylistReadsTest extends TestCase
             'api.spotify.com/v1/playlists/PL1?*' => Http::response(['name' => 'Mix', 'images' => [], 'owner' => ['id' => 'someone']]),
             'api.spotify.com/v1/playlists/PL1/items*' => Http::response(['error' => ['status' => 403, 'message' => 'Forbidden']], 403),
             'api.spotify.com/v1/playlists/PL2?*' => Http::response(['error' => ['status' => 401, 'message' => 'Unauthorized']], 401),
+            // What Spotify's Personal tier answers an account its owner hasn't added
+            'api.spotify.com/v1/playlists/PL3?*' => Http::response('Check settings on https://developer.spotify.com/dashboard, the user may not be registered.', 403),
         ]);
         $user = $this->connectedUser();
         $user->spotifyToken()->delete();
@@ -153,9 +155,11 @@ class SpotifyPlaylistReadsTest extends TestCase
         $this->assertStringContainsString('didn’t share', $error);
         Http::assertSent(fn (Request $request) => str_contains($request->url(), '/v1/playlists/PL1/items') && $request->hasHeader('Authorization', 'Bearer app-token'));
 
-        $this->actingAs($user)->postJson('/spotify', [
-            'action' => 'import_url', 'url' => 'https://open.spotify.com/playlist/PL2',
-        ])->assertOk()->assertJson(['success' => false, 'error' => 'Spotify didn’t let this app read that playlist.']);
+        foreach (['PL2', 'PL3'] as $id) {
+            $this->actingAs($user)->postJson('/spotify', [
+                'action' => 'import_url', 'url' => 'https://open.spotify.com/playlist/'.$id,
+            ])->assertOk()->assertJson(['success' => false, 'error' => 'Spotify didn’t let this app read that playlist.']);
+        }
     }
 
     public function test_a_link_to_one_of_spotifys_own_playlists_says_so_without_asking_for_its_songs(): void
@@ -219,6 +223,8 @@ class SpotifyPlaylistReadsTest extends TestCase
     {
         Http::fake([
             'api.spotify.com/v1/playlists/PL404/items*' => Http::response(['error' => ['status' => 404, 'message' => 'Not found.']], 404),
+            'api.spotify.com/v1/playlists/PL401/items*' => Http::response(['error' => ['status' => 401, 'message' => 'The access token expired']], 401),
+            'api.spotify.com/v1/playlists/PLS/items*' => Http::response(['items' => [['is_local' => false, 'item' => 'spotify:track:t1']], 'total' => 1, 'next' => null]),
             'api.spotify.com/v1/playlists/PL0/items*' => Http::response(['items' => [], 'total' => 7, 'next' => null]),
             'api.spotify.com/v1/playlists/PL500/items*' => Http::response('', 502),
             'api.spotify.com/v1/playlists/PL429/items*' => Http::response('', 429, ['Retry-After' => '4']),
@@ -230,9 +236,12 @@ class SpotifyPlaylistReadsTest extends TestCase
 
         // Spotify said no, or sent none of a playlist that has some
         $row('PL404')->assertJson(['success' => false, 'error' => 'Spotify didn’t share this playlist’s songs with this app.']);
+        $row('PL401')->assertJson(['success' => false, 'error' => 'Spotify didn’t share this playlist’s songs with this app.']);
         $row('PL0')->assertJson(['success' => false, 'error' => 'Spotify didn’t share this playlist’s songs with this app.']);
         // Spotify failed: try again
         $row('PL500')->assertJson(['success' => false, 'error' => 'Couldn’t read this playlist’s songs from Spotify. Try again in a minute.']);
+        // Entries in a shape this code doesn't read: not "none can come here"
+        $row('PLS')->assertJson(['success' => false, 'error' => 'Couldn’t read this playlist’s songs from Spotify. Try again in a minute.']);
         $row('PL429')->assertJson(['success' => false, 'error' => 'Spotify is busy right now. Try again in 4 seconds.', 'retry_after' => 4]);
         // Nothing that can come here, and a playlist that is empty
         $this->assertStringContainsString('only local files', $row('PLX')->assertJson(['success' => false])->json('error'));

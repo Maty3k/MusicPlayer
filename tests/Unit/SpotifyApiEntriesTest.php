@@ -51,9 +51,11 @@ class SpotifyApiEntriesTest extends TestCase
         $this->assertFalse(SpotifyApi::entriesUnreadable([['is_local' => false, 'item' => null], ['is_local' => false, 'item' => null]]));
         $this->assertFalse(SpotifyApi::entriesUnreadable([null, null]));
         $this->assertFalse(SpotifyApi::entriesUnreadable([]));
-        // The song under a key this code doesn't know
+        // The song under a key this code doesn't know, or not as an object
         $this->assertTrue(SpotifyApi::entriesUnreadable([['is_local' => false, 'song' => self::SONG]]));
         $this->assertTrue(SpotifyApi::entriesUnreadable([null, ['added_at' => '2026-01-01T00:00:00Z']]));
+        $this->assertTrue(SpotifyApi::entriesUnreadable(['spotify:track:t1', 'spotify:track:t2']));
+        $this->assertTrue(SpotifyApi::entriesUnreadable([['is_local' => false, 'item' => 'spotify:track:t1']]));
     }
 
     public function test_a_playlist_id_stays_inside_its_path_segment(): void

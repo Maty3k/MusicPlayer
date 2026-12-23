@@ -586,7 +586,8 @@ class SpotifyLibraryImportTest extends TestCase
     public function test_a_resync_whose_first_page_has_no_songs_in_it_leaves_the_mirror_alone(): void
     {
         // What Spotify answers, as the test says: songs; entries whose song is
-        // under a key this code doesn't read; none of a playlist that has some
+        // under a key this code doesn't read, or isn't an object; none of a
+        // playlist that has some
         $mode = 'songs';
         $tracks = [$this->item('t1', 'One'), $this->item('t2', 'Two')];
         Http::fake([
@@ -594,6 +595,8 @@ class SpotifyLibraryImportTest extends TestCase
                 return Http::response(match ($mode) {
                     'songs' => ['items' => $tracks, 'total' => 2, 'next' => null],
                     'unknown' => ['items' => [['is_local' => false, 'song' => ['id' => 't1']], ['is_local' => false, 'song' => ['id' => 't2']]], 'total' => 2, 'next' => null],
+                    'strings' => ['items' => ['spotify:track:t1', 'spotify:track:t2'], 'total' => 2, 'next' => null],
+                    'string items' => ['items' => [['is_local' => false, 'item' => 'spotify:track:t1'], ['is_local' => false, 'item' => 'spotify:track:t2']], 'total' => 2, 'next' => null],
                     'withheld' => ['items' => [], 'total' => 2, 'next' => null],
                 });
             },
@@ -607,7 +610,7 @@ class SpotifyLibraryImportTest extends TestCase
         $import()->assertJson(['success' => true, 'imported' => 2]);
         $mirror = $user->playlists()->where('slug', 'spotify-pl1')->firstOrFail();
 
-        foreach (['unknown', 'withheld'] as $mode) {
+        foreach (['unknown', 'strings', 'string items', 'withheld'] as $mode) {
             $import()->assertJson(['success' => false]);
             $this->assertSame(['One', 'Two'], $mirror->songs()->orderBy('position')->pluck('title')->all(), $mode);
         }
