@@ -2145,12 +2145,15 @@ function onYouTubeIframeAPIReady() {
                         noteSongRequest(song, true);
                         event.target.loadVideoById(source);
                     } else if (song && (source || song.title)) {
-                        playSongSource(song, false);
+                        // (A song Spotify's player handed over, counted there)
+                        playSongSource(song, false, { again: song === countedSong });
                     }
-                } else if (!lastRequestedSong || ytPlayer === event.target) {
+                } else if (!lastRequestedSong || (ytPlayer === event.target && !(playRequested && songRequestWaiting === songRequestSeq))) {
                     // Cue initial song (no autoplay), unless a song already
                     // went to another player (Spotify's, an MP3: they needn't
-                    // wait for YouTube's): cueing it would stop it. A Spotify
+                    // wait for YouTube's): cueing it would stop it; nor while
+                    // a song asked to play waits to start (for Spotify's
+                    // device, or a match): it picks its player then. A Spotify
                     // track whose player is ready by now is cued there:
                     // YouTube never gets a Spotify id.
                     const currentSong = songsData[currentSongIndex];
@@ -2235,6 +2238,8 @@ function onPlayerStateChange(event) {
             playBtn.classList.remove('playing');
         }
         stopSleeveProgress();
+        // Its play is over: played again, it counts again
+        countedSong = null;
         playNextByLoop();
     } else {
         if (vinyl) vinyl.classList.remove('playing');
@@ -2970,6 +2975,11 @@ document.addEventListener('DOMContentLoaded', () => {
         showBulkToast('Spotify didn’t connect. Please try again.');
     } else if (spotifyReturn === 'not-allowed') {
         showBulkToast('Spotify turned this account away: this server’s Spotify app works only for the accounts its owner has added.');
+    } else if (typeof spotifyLinkUnknown !== 'undefined' && spotifyLinkUnknown) {
+        // Spotify connected, but the server doesn't know whose Spotify
+        // account it is (a link from before it kept that): it asks Spotify
+        // now, and a link it can confirm streams from here on
+        checkSpotifyStatus();
     }
     // Handled once: drop the flag so a reload doesn't reopen the import.
     if (spotifyReturn) {
@@ -2992,13 +3002,21 @@ function restartSong() {
 }
 
 function toggleMusic() {
-    const song = currentRadioSong || songsData[currentSongIndex];
+    // A row tapped and still being saved as the current one (switchSong moves
+    // currentSongIndex once the server has it) is the song playing: Play and
+    // Pause act on it, not on the row before, whose player may be another
+    const changing = isChangingSong && !currentRadioSong && !!lastRequestedSong
+        && Array.isArray(songsData) && songsData.includes(lastRequestedSong);
+    const song = currentRadioSong || (changing ? lastRequestedSong : songsData[currentSongIndex]);
     pdbg('play/pause pressed', { ready: isPlayerReady(), state: ytPlayer && ytPlayer.getPlayerState ? ytPlayer.getPlayerState() : null });
 
     // Activate the right player for this song. Not for a current row that
     // hasn't started: the player stays on the engine of the track from
     // before, so Pause pauses that one (switchSong activates the row's).
+    spotifyLostAt = null;
     if (song && currentRowStarted()) activatePlayerForSong(song);
+    const lostAt = spotifyLostAt && spotifyLostAt.song === song ? spotifyLostAt.at : 0;
+    spotifyLostAt = null;
 
     // If player isn't ready yet, queue the play
     if (!ytPlayer || !isPlayerReady()) {
@@ -3019,14 +3037,19 @@ function toggleMusic() {
         // The player holds a track from before (see currentRowUnloaded):
         // start this playlist's song properly (screen, row, lock screen).
         switchSong(currentSongIndex);
-    } else if (state === YT.PlayerState.PAUSED && playerHoldsSong(ytPlayer, song)) {
-        // Resume from pause
+    } else if (state === YT.PlayerState.PAUSED && (playerHoldsSong(ytPlayer, song) || playerHoldsSong(ytPlayer, lastRequestedSong))) {
+        // Resume from pause: this song, or the one the page last asked for
+        // (a tapped row still being saved as the current one, or the song an
+        // empty playlist left playing)
         ytPlayer.playVideo();
+    } else if (state === YT.PlayerState.BUFFERING && ytPlayer === spotifyPlayerProxy
+        && (playerHoldsSong(ytPlayer, song) || playerHoldsSong(ytPlayer, lastRequestedSong))) {
+        // Spotify's player is starting it: it plays as it starts
     } else {
         // Unstarted (-1), cued (5), ended (0), buffering (3), or paused on
-        // another song: this one moved here from another player (Spotify's
-        // went away), where it was counted already
-        const counted = state === YT.PlayerState.PAUSED || (!!song && song === spotifyLostPaused);
+        // another song (this one moved here from Spotify's player, which went
+        // away). A new play unless its play was counted and hasn't ended.
+        const counted = !!song && song === countedSong;
         const source = getPlaybackSource(song);
         // A Spotify track while Spotify's player is still starting goes the
         // usual way, which gives it a moment
@@ -3035,7 +3058,8 @@ function toggleMusic() {
         if (song && source && !spotifyStarting) {
             noteSongRequest(song, true);
             noteSpotifyTrackStart(song, source);
-            ytPlayer.loadVideoById(source);
+            if (lostAt > 0) ytPlayer.loadVideoById(source, lostAt);
+            else ytPlayer.loadVideoById(source);
             // Cold-start of a cued song bypasses playSongSource, so log the
             // play here too — otherwise the first play of a session (pressing
             // play without tapping a row) never reaches the shelf.
@@ -3044,7 +3068,7 @@ function toggleMusic() {
             // Nothing stored to play yet (a title-only import), or a Spotify
             // track waiting for Spotify's player: resolve a match, or say why
             // it can't play.
-            playSongSource(song, false, { again: counted });
+            playSongSource(song, false, { again: counted, at: lostAt });
         }
         // Load lyrics on first play if not yet loaded
         if (!currentLyrics && activeLyricIndex === -1) {
@@ -3698,7 +3722,9 @@ function updateMediaSession(song) {
 // talking to YouTube's embed: play/pause only, no skip, none of the
 // handlers above. A silent looping <audio> in this page gives us a player
 // of our own, so the controls come here and follow our playlist.
-// Chromium browsers only (Brave, Chrome, Edge, Samsung Internet): on
+// Spotify's player plays in a frame of its own too (sdk.scdn.co), whose
+// handlers would play Spotify's idea of the next song, so the same goes for
+// it. Chromium browsers only (Brave, Chrome, Edge, Samsung Internet): on
 // iPhones a second playing element can pause the YouTube video. Off in the
 // React Native shell (native playback owns the controls there) and for the
 // MP3 engine (its <audio> already lives in this page).
@@ -3743,7 +3769,7 @@ const mediaSessionKeeper = (() => {
         // if nothing is playing again within 15 s (end of the playlist, a
         // start the browser refused).
         sync(state) {
-            if (ytPlayer !== ytPlayerReal) { stop(); return; }
+            if (mp3PlayerProxy && ytPlayer === mp3PlayerProxy) { stop(); return; }
             if (state === 1) {
                 clearTimeout(idleTimer);
                 idleTimer = null;
@@ -5895,6 +5921,7 @@ function songPlayKey(song) {
 // the crate without a reload shows it) and persist server-side. Best-effort —
 // a failed sync must never break playback. Called once per real track start.
 function recordPlay(song) {
+    countedSong = song || null;
     if (!song || !song.title) return;
     const entry = {
         title: song.title || '',
@@ -6737,7 +6764,15 @@ function pickPlayerForSong(song) {
     } else {
         // YouTube source (default)
         if (mp3PlayerProxy && mp3PlayerProxy._audio) { try { mp3PlayerProxy._audio.pause(); } catch(e) {} }
-        if (spotifyPlayerProxy) { try { spotifyPlayerProxy.stopVideo(); } catch(e) {} }
+        if (spotifyPlayerProxy) {
+            // Spotify's device went away from this very song (not_ready):
+            // where it was, for Play to go on from there (toggleMusic)
+            if (spotifyPlayerProxy._lost && song && song.spotify_id
+                && spotifyPlayerProxy._track === song.spotify_id && spotifyPlayerProxy._currentTime > 0) {
+                spotifyLostAt = { song, at: spotifyPlayerProxy._currentTime };
+            }
+            try { spotifyPlayerProxy.stopVideo(); } catch(e) {}
+        }
         if (ytPlayerReal) ytPlayer = ytPlayerReal;
     }
 }
@@ -6758,10 +6793,17 @@ function getPlaybackSource(song) {
 // turns out to be broken is only flagged; a started one moves on.
 let lastRequestedSong = null;
 let playRequested = false;
-// A song counted on Spotify's player, which went away while the song was
-// paused (spotifyEngineLost): cued on YouTube's now, and Play there goes on
-// with that play rather than counting another. The next ask clears it.
-let spotifyLostPaused = null;
+// The song whose play was counted (recordPlay) and hasn't ended since:
+// starting it on another player (Spotify's went away, or wouldn't take it)
+// goes on with that play rather than counting another
+let countedSong = null;
+// A Spotify track whose device went away mid-song, and where it was, as
+// toggleMusic's Play moved it off Spotify's player (pickPlayerForSong): it
+// goes on from there, on Spotify once the device is back or from YouTube
+let spotifyLostAt = null;
+// playSongSource is waiting (for Spotify's device, or a YouTube match) to
+// start this request (songRequestSeq): YouTube's onReady leaves it be
+let songRequestWaiting = 0;
 let unplayableStreak = 0;
 // Bumped on every load/cue request, so a slow lookup can tell it's stale.
 let songRequestSeq = 0;
@@ -6779,7 +6821,6 @@ function noteSongRequest(song, isPlay) {
     pendingPlay = false;
     // Each ask picks its player afresh (see spotifyTrackOnYoutube)
     spotifyTrackOnYoutube = null;
-    spotifyLostPaused = null;
     // An empty playlist's placeholder ({}) loads nothing: the player still
     // holds (and may still be playing) the song from before.
     const placeholder = !!song && !song.title && !song.youtube_id && !song.mp3_url && !song.spotify_id;
@@ -6857,18 +6898,22 @@ function youtubeErrorReason(code) {
 }
 
 // opts.again: the same play once more on another player (Spotify refused
-// the track), so it isn't counted twice
+// the track), so it isn't counted twice. opts.youtube: a Spotify track
+// plays from YouTube this time (Spotify couldn't take it just now).
 async function playSongSource(song, cueOnly, opts = {}) {
     noteSongRequest(song, !cueOnly);
     const request = songRequestSeq;
+    if (opts.youtube && song && song.spotify_id) spotifyTrackOnYoutube = song;
     let source = getPlaybackSource(song);
     // A Spotify track while Spotify's player is still starting (it starts as
     // the page loads, for an account with Spotify linked): a play gives it a
     // moment, a cue doesn't (Play decides again). If no device comes, stop
     // waiting for the rest of the page.
-    if (song && song.spotify_id && !song.mp3_url && !cueOnly && !spotifyDeviceId && spotifyMayStream()
+    if (song && song.spotify_id && !song.mp3_url && !cueOnly && !opts.youtube && !spotifyDeviceId && spotifyMayStream()
         && !spotifyTracksFailed.has(song.spotify_id)) {
+        songRequestWaiting = request;
         const ready = await waitForSpotifyDevice(4000);
+        if (songRequestWaiting === request) songRequestWaiting = 0;
         if (request !== songRequestSeq) return; // another song was asked for meanwhile
         if (!ready && spotifyMayStream()) spotifySdkGaveUp = true;
         source = getPlaybackSource(song);
@@ -6883,7 +6928,9 @@ async function playSongSource(song, cueOnly, opts = {}) {
         // cache is), and the song keeps its key.
         const remember = !song.spotify_id || !spotifyConnected;
         const onceKey = spotifyOnceKey(song);
+        if (!cueOnly) songRequestWaiting = request;
         source = (!remember && spotifyYoutubeOnce.get(onceKey)) || await resolveYoutubeIdForSong(song, remember);
+        if (songRequestWaiting === request) songRequestWaiting = 0;
         // Kept for the page even when it was stored (or the server wouldn't
         // store it): Play after Pause asks whether YouTube's player still
         // holds this song's video (playerHoldsSong)
@@ -6909,32 +6956,37 @@ async function playSongSource(song, cueOnly, opts = {}) {
         // cold-start path logs separately, since it bypasses playSongSource.)
         if (ytPlayer && ytPlayer.loadVideoById) {
             noteSpotifyTrackStart(song, source);
-            ytPlayer.loadVideoById(source);
+            // opts.at: where it goes on from (see spotifyLostAt)
+            if (opts.at > 0) ytPlayer.loadVideoById(source, opts.at);
+            else ytPlayer.loadVideoById(source);
             if (!opts.again) recordPlay(song);
             crossfadeInStart();
         }
     }
 }
 
-// Spotify wouldn't play a track (its play request was refused, or its
-// player said playback_error): not asked for that one again on this page,
-// and if it is still the song asked for, it plays from YouTube instead (its
-// stored match, or one for this page).
-function spotifyCouldNotPlay(spotifyId, proxy) {
+// Spotify wouldn't play a track (its play request was refused, its player
+// said playback_error, or it never started): not asked for that one again
+// on this page, and if it is still the song asked for, it plays from
+// YouTube instead (its stored match, or one for this page). With bar false
+// Spotify couldn't take it just now (its limits, no answer): from YouTube
+// this time only. A pause asked for while it started holds: cued there.
+function spotifyCouldNotPlay(spotifyId, proxy, bar = true) {
     if (!spotifyId) return;
-    spotifyTracksFailed.add(spotifyId);
+    if (bar) spotifyTracksFailed.add(spotifyId);
     const song = lastRequestedSong;
     // Still that song's ask, on the player that refused it
     if (!song || song.spotify_id !== spotifyId || !proxy || ytPlayer !== proxy
         || proxy._track !== spotifyId || proxy._seq !== songRequestSeq) return;
-    playSongSource(song, !playRequested, { again: true });
+    playSongSource(song, !playRequested || !!proxy._hold, { again: true, youtube: true });
 }
 
 // Spotify's player went away (Disconnect, an error, no Premium after all,
 // Spotify turning this page down) while its song was on it: the song goes on
 // from YouTube (counted once already), or waits there if it was paused or
-// cued. state: the player's (playing 1, loading 3, paused 2, cued 5, ended 0).
-function spotifyEngineLost(proxy, state) {
+// cued. state: the player's as the page showed it (playing 1, loading 3,
+// paused 2, cued 5, ended 0); track: the Spotify track it held ('' cued).
+function spotifyEngineLost(proxy, state, track) {
     // YouTube's player, or none yet: undefined, as before it is made (null
     // would pass for the MP3 player's, which is null too until it is made)
     ytPlayer = ytPlayerReal || undefined;
@@ -6943,6 +6995,9 @@ function spotifyEngineLost(proxy, state) {
     }
     const song = lastRequestedSong;
     if (!song || !song.spotify_id || ![1, 2, 3, 5].includes(state)) return;
+    // Another song was asked for since (it waits for a match, or for the
+    // device): that one picks its own player
+    if (track && song.spotify_id !== track) return;
     const play = state === 1 || state === 3;
     if (!ytPlayerReal || !ytPlayerReady) {
         // YouTube's player isn't ready yet: it plays the song once it is
@@ -6950,9 +7005,6 @@ function spotifyEngineLost(proxy, state) {
         return;
     }
     playSongSource(song, !play, { again: true });
-    // Paused partway: its play was counted (playSongSource noted the ask
-    // before this, so this outlasts it)
-    if (state === 2) spotifyLostPaused = song;
 }
 
 // The player holds this song, so Play resumes it: not a song another one

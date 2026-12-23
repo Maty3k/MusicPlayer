@@ -22,8 +22,13 @@ use Illuminate\Support\Facades\DB;
  */
 class SpotifyLibraryImporter
 {
-    /** How long a sync's later chunks can come after its first (see appendSongs). */
-    private const KEEP_HOURS = 6;
+    /**
+     * How long a sync's later chunks can come after its first (see
+     * appendSongs): a sync cut short (a failed page, a closed tab) and run
+     * again weeks later still gives the tracks past where it stopped their
+     * videos back.
+     */
+    private const KEEP_DAYS = 30;
 
     /** Spotify pages fetched per importChunk() call; keeps each request short. */
     public const PAGES_PER_CHUNK = 2;
@@ -212,9 +217,18 @@ class SpotifyLibraryImporter
         // read before offset 0 clears them and kept for the later chunks
         $keepKey = 'spotify-sync-videos:'.$user->id.':'.$slug;
         $kept = DB::transaction(function () use ($user, $slug, $name, $rows, $offset, $mirror, $keepKey): array {
-            $kept = $offset === 0
-                ? $this->videosIn($mirror) + Cache::get($keepKey, [])
-                : Cache::get($keepKey, []);
+            $kept = Cache::get($keepKey, []);
+            if ($offset === 0) {
+                // The mirror as it is, then what a sync cut short still held
+                // for the tracks past where it stopped: each track's videos in
+                // the playlist's order again (a track twice in it can have two,
+                // one on each side of the cut)
+                $fromMirror = $this->videosIn($mirror);
+                foreach ($kept as $id => $rest) {
+                    $fromMirror[$id] = array_merge($fromMirror[$id] ?? [], $rest);
+                }
+                $kept = $fromMirror;
+            }
             $playlist = $this->preparePlaylist($user, $slug, $name);
             $this->appendSongs($playlist, $rows, $kept);
 
@@ -223,7 +237,7 @@ class SpotifyLibraryImporter
         if ($done) {
             Cache::forget($keepKey);
         } else {
-            Cache::put($keepKey, $kept, now()->addHours(self::KEEP_HOURS));
+            Cache::put($keepKey, $kept, now()->addDays(self::KEEP_DAYS));
         }
 
         return ['done' => $done, 'next_offset' => $cursor, 'imported' => count($rows), 'slug' => $slug]

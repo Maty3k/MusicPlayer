@@ -290,6 +290,7 @@ class SpotifyLibraryImportTest extends TestCase
         $tracks = [$this->track('t1', 'One'), $this->track('t2', 'Two'), $this->track('t2', 'Two'), $this->track('t3', 'Three')];
         Http::fake([
             'api.spotify.com/v1/playlists/pl1/tracks*' => $this->paged($tracks),
+            'api.spotify.com/v1/playlists/pl1/items*' => $this->paged($tracks),
             'api.spotify.com/v1/playlists/pl1?*' => Http::response(['name' => 'Road Trip']),
         ]);
         // t1's match was cached when the playlist was first imported
@@ -331,6 +332,7 @@ class SpotifyLibraryImportTest extends TestCase
         $search = ['v' => ['videoRenderer' => ['videoId' => 'newMatch123']]];
         Http::fake([
             'api.spotify.com/v1/playlists/pl1/tracks*' => $this->paged($tracks),
+            'api.spotify.com/v1/playlists/pl1/items*' => $this->paged($tracks),
             'api.spotify.com/v1/playlists/pl1?*' => Http::response(['name' => 'Road Trip']),
             'www.youtube.com/*' => Http::response('<script>var ytInitialData = '.json_encode($search).';</script>'),
         ]);
@@ -366,6 +368,7 @@ class SpotifyLibraryImportTest extends TestCase
         }
         Http::fake([
             'api.spotify.com/v1/playlists/pl1/tracks*' => $this->paged($tracks),
+            'api.spotify.com/v1/playlists/pl1/items*' => $this->paged($tracks),
             'api.spotify.com/v1/playlists/pl1?*' => Http::response(['name' => 'Long One']),
         ]);
         $user = $this->connectedUser();
@@ -393,6 +396,125 @@ class SpotifyLibraryImportTest extends TestCase
         $this->assertSame('yt:stored00005', $before[5]);
         $this->assertSame('yt:stored00210', $before[210]);
         $this->assertSame('sp:t220', $before[220]);
+    }
+
+    /**
+     * A playlist's songs as Spotify serves them (either endpoint: /tracks,
+     * or /items once the import reads that), failing from a given offset on
+     * while $failFrom says so.
+     */
+    private function fakeFlakyPlaylist(array &$tracks, ?int &$failFrom, string $name = 'Long One'): void
+    {
+        $paged = $this->paged($tracks);
+        $songs = function (Request $request) use ($paged, &$failFrom) {
+            parse_str((string) parse_url($request->url(), PHP_URL_QUERY), $query);
+            if ($failFrom !== null && (int) ($query['offset'] ?? 0) >= $failFrom) {
+                return Http::response('Spotify is having a moment', 503);
+            }
+
+            return $paged($request);
+        };
+        Http::fake([
+            'api.spotify.com/v1/playlists/pl1/tracks*' => $songs,
+            'api.spotify.com/v1/playlists/pl1/items*' => $songs,
+            'api.spotify.com/v1/playlists/pl1?*' => Http::response(['name' => $name]),
+            // (A sync weeks later refreshes the token first)
+            'accounts.spotify.com/*' => Http::response(['access_token' => 'fresh-token', 'expires_in' => 3600]),
+        ]);
+    }
+
+    /** Syncs playlist pl1 chunk by chunk, as the browser does; false once a chunk fails. */
+    private function syncPlaylist(User $user): bool
+    {
+        $offset = 0;
+        do {
+            $res = $this->actingAs($user)
+                ->postJson('/spotify-library', ['action' => 'import', 'kind' => 'playlist', 'id' => 'pl1', 'offset' => $offset])
+                ->assertOk()->json();
+            if (empty($res['success'])) {
+                return false;
+            }
+            $offset = $res['next_offset'];
+        } while (empty($res['done']));
+
+        return true;
+    }
+
+    private function playlistKeys(User $user): array
+    {
+        return $user->playlists()->where('slug', 'spotify-pl1')->firstOrFail()
+            ->songs()->orderBy('position')->get()->map->frontendKey()->all();
+    }
+
+    public function test_a_sync_cut_short_and_run_again_keeps_a_repeated_tracks_later_video(): void
+    {
+        // The same track at 5 (no video) and at 210 (a video stored on it):
+        // one copy on each side of where the sync below stops
+        $tracks = [];
+        for ($i = 0; $i < 230; $i++) {
+            $tracks[] = in_array($i, [5, 210], true) ? $this->track('dup', 'Twice') : $this->track('t'.$i, 'Song '.$i);
+        }
+        $failFrom = null;
+        $this->fakeFlakyPlaylist($tracks, $failFrom);
+        $user = $this->connectedUser();
+        $this->assertTrue($this->syncPlaylist($user));
+        $user->playlists()->where('slug', 'spotify-pl1')->firstOrFail()->songs()->where('position', 210)->update(['youtube_id' => 'storedOn210']);
+        $before = $this->playlistKeys($user);
+        $this->assertSame(['sp:dup', 'yt:storedOn210'], [$before[5], $before[210]]);
+
+        // A re-sync whose second chunk Spotify fails: the copy stops at 200
+        $failFrom = 200;
+        $this->assertFalse($this->syncPlaylist($user));
+        $this->assertCount(200, $this->playlistKeys($user));
+
+        // Run again: every track has its key back, the later copy included
+        $failFrom = null;
+        $this->assertTrue($this->syncPlaylist($user));
+        $this->assertSame($before, $this->playlistKeys($user));
+    }
+
+    public function test_a_sync_cut_short_and_run_again_weeks_later_keeps_keys_past_where_it_stopped(): void
+    {
+        $tracks = [];
+        for ($i = 0; $i < 230; $i++) {
+            $tracks[] = $this->track('t'.$i, 'Song '.$i);
+        }
+        $failFrom = null;
+        $this->fakeFlakyPlaylist($tracks, $failFrom);
+        $user = $this->connectedUser();
+        $this->assertTrue($this->syncPlaylist($user));
+        // Matches cached since for every track (a linked account's pages used
+        // them for the page only)
+        foreach ($tracks as $i => $track) {
+            YoutubeMatch::create(['spotify_id' => YoutubeMatch::cacheKey('t'.$i, 'Song '.$i, 'Artist'), 'youtube_id' => 'cached'.str_pad((string) $i, 5, '0', STR_PAD_LEFT)]);
+        }
+        $before = $this->playlistKeys($user);
+
+        $failFrom = 200;
+        $this->assertFalse($this->syncPlaylist($user));
+        $this->travel(3)->weeks();
+        $failFrom = null;
+        $this->assertTrue($this->syncPlaylist($user));
+
+        $this->assertSame($before, $this->playlistKeys($user));
+        $this->assertSame('sp:t220', $before[220]);
+    }
+
+    public function test_a_track_spotify_now_has_more_copies_of_gives_each_the_video_it_had(): void
+    {
+        $tracks = [$this->track('t1', 'One')];
+        $failFrom = null;
+        $this->fakeFlakyPlaylist($tracks, $failFrom, 'Road Trip');
+        $user = $this->connectedUser();
+        $this->assertTrue($this->syncPlaylist($user));
+        $user->playlists()->where('slug', 'spotify-pl1')->firstOrFail()->songs()->update(['youtube_id' => 'storedOnOne']);
+
+        // Added twice more on Spotify
+        $tracks[] = $this->track('t1', 'One');
+        $tracks[] = $this->track('t1', 'One');
+        $this->assertTrue($this->syncPlaylist($user));
+
+        $this->assertSame(['yt:storedOnOne', 'yt:storedOnOne', 'yt:storedOnOne'], $this->playlistKeys($user));
     }
 
     public function test_refreshes_an_expired_token_before_reading_the_library(): void

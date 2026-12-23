@@ -24,10 +24,23 @@
 // isn't about one track (a link from before the app asked for
 // user-modify-playback-state, an account the app's owner hasn't added),
 // means Spotify takes none from this page: every Spotify track plays its
-// YouTube match here, and the page says to connect again. A player that
-// goes away while it plays (Disconnect, an error, no Premium after all)
-// hands its song to YouTube (spotifyEngineLost in script.js).
+// YouTube match here, and the page says to connect again (so does a token
+// the SDK turns away, authentication_error, when a Spotify track next
+// starts). A refusal of one track, a playback_error while it loads, or a
+// track that never loads moves that track to YouTube for the page. A 429
+// (Spotify's limits) plays YouTube only until Spotify says to try again,
+// or for the page once the app's quota is used up (said once). A player
+// that goes away while it plays (Disconnect, an error, no Premium after
+// all) hands its song to YouTube (spotifyEngineLost in script.js).
 //
+// What the SDK says decides what the page shows (spotifyStateChanged): a
+// track shows playing once it has loaded; Spotify has no "ended", so a
+// track that stops at 0 among the tracks played, or that Spotify follows
+// with one of its own, has ended; news of another track, until this one
+// has been seen, is the track from before. Spotify letting go of the track
+// (another device took the account's playback) leaves Play to ask for it
+// again where it was. A pause or a seek while a track starts waits for it.
+
 // Its own file, out of script.js, and joined into the app's script
 // (/js/script.js, App\Support\AppBuild::SCRIPT) before script.js, like
 // gif-maker.js and song-scanner.js. The app's script comes before the
@@ -38,14 +51,16 @@
 // script.js things it uses (ytPlayer, onPlayerStateChange, currentVolume,
 // showPlayBlockedHint, spotifyCouldNotPlay, escapeHtml, safeUrl) are
 // reached only later: once the SDK is ready, when the connection is
-// checked, or when you act (so are spotifyEngineLost, showBulkToast and the
-// song request count, songRequestSeq). script.js reads its state
+// checked, or when you act (so are spotifyEngineLost, showBulkToast, the
+// song asked for, lastRequestedSong, and the song request count,
+// songRequestSeq). script.js reads its state
 // (spotifyPlayerProxy, spotifyDeviceId, spotifyConnected, spotifySdkGaveUp,
 // spotifyYoutubeOnce, spotifyTracksFailed, spotifyTrackOnYoutube) and calls
 // its functions only in functions that run later too. It calls checkSpotifyStatus() when
 // Settings opens, and from its DOMContentLoaded handler (after every file
 // has run) when the page comes back from Spotify's sign-in
-// (?spotify=connected or signed-in); the page's buttons call
+// (?spotify=connected or signed-in) or when the server doesn't yet know
+// whose Spotify account a link is (spotifyLinkUnknown); the page's buttons call
 // connectSpotify() and disconnectSpotify(). All from the one script, so
 // they always come from the same build.
 // ============================================================
@@ -65,6 +80,20 @@ let spotifySdkGaveUp = false;
 // Spotify takes no play requests from this page (see above): its player is
 // let go, and isn't started again until the page loads afresh
 let spotifyRefused = false;
+// Spotify turned this page's token away (authentication_error): the page
+// says to connect again when a Spotify track next starts, not before
+let spotifyRefusedUntold = false;
+// Spotify's limits (a 429): no play requests until Spotify says to try
+// again, or for the rest of the page once the app's quota is used up
+// (QUOTA_EXCEEDED). Meanwhile Spotify tracks play their YouTube match.
+let spotifyBackoffUntil = 0;
+let spotifyQuotaOut = false;
+// How long a track Spotify took (its play request answered 204) has to
+// start before it counts as one Spotify won't play
+let spotifyStartWaitMs = 10000;
+// Tracks Spotify plays as another copy of themselves (relinked) without
+// saying so (no linked_from): its id → the URI it plays as
+const spotifyRelinked = new Map();
 // The player being started: one at a time, whoever asks
 let spotifyPlayerStarting = null;
 // Bumped by Disconnect: a status answer asked for before it is out of date
@@ -97,7 +126,12 @@ function spotifyPlayerWanted() {
 
 // A Spotify track may yet stream here: worth waiting a moment for the player
 function spotifyMayStream() {
-    return spotifyPlayerWanted() && !spotifySdkGaveUp;
+    return spotifyPlayerWanted() && !spotifySdkGaveUp && !spotifyHeldBack();
+}
+
+// Spotify's limits hold play requests back now (see spotifyBackoffUntil)
+function spotifyHeldBack() {
+    return spotifyQuotaOut || Date.now() < spotifyBackoffUntil;
 }
 
 // A song that plays through Spotify's player now: a Spotify track (no file
@@ -106,12 +140,23 @@ function spotifyMayStream() {
 // doesn't stop it: that's how it plays where Spotify can't.
 function songPlaysOnSpotify(song) {
     return !!(song && song.spotify_id && !song.mp3_url && song !== spotifyTrackOnYoutube
-        && !spotifyTracksFailed.has(song.spotify_id) && spotifyPlayerProxy && spotifyDeviceId);
+        && !spotifyTracksFailed.has(song.spotify_id) && spotifyPlayerProxy && spotifyDeviceId && !spotifyHeldBack());
 }
 
 // A song starts on the player its source picked (called as it loads)
 function noteSpotifyTrackStart(song, source) {
     spotifyTrackOnYoutube = song && song.spotify_id && source !== song.spotify_id ? song : null;
+    // Spotify turned this page's token away: said now, as a Spotify track
+    // starts (from YouTube)
+    if (spotifyRefusedUntold && song && song.spotify_id && !song.mp3_url) spotifySayRefused();
+}
+
+// Spotify takes no play requests from this page: what to do about it
+function spotifySayRefused() {
+    spotifyRefusedUntold = false;
+    if (typeof showBulkToast === 'function') {
+        showBulkToast('Spotify wouldn’t play songs here, so they play from YouTube. To play them through Spotify, disconnect Spotify in Settings → Account and connect it again.');
+    }
 }
 
 // The SDK's methods answer with promises: one that fails (a pause the player
@@ -161,13 +206,15 @@ async function startSpotifyPlayer() {
     // Disconnected meanwhile, or another start won
     if (!window.Spotify || !spotifyPlayerWanted() || spotifyPlayerProxy) return;
 
+    // The player was last given a token (not '': the server had none)
+    let gaveToken = false;
     const player = new Spotify.Player({
         name: 'Music Player',
         // The token just fetched answers the player's first ask; later ones
         // (as each expires) fetch a fresh one
         getOAuthToken: cb => {
-            if (firstToken) { const t = firstToken; firstToken = null; cb(t); return; }
-            getSpotifyToken().then(t => cb(t || ''));
+            if (firstToken) { const t = firstToken; firstToken = null; gaveToken = true; cb(t); return; }
+            getSpotifyToken().then(t => { gaveToken = !!t; cb(t || ''); });
         },
         volume: (typeof currentVolume !== 'undefined' ? currentVolume : 100) / 100
     });
@@ -196,22 +243,38 @@ async function startSpotifyPlayer() {
 
     // No Premium: Spotify tracks play their YouTube match from now on
     player.addListener('account_error', () => {
-        spotifyPremium = false;
+        if (current()) spotifyPremium = false;
         dropSpotifyPlayer(player);
     });
-    // It can't play in this browser (no EME), or the token was refused
+    // It can't play in this browser (no EME)
     player.addListener('initialization_error', cantStream);
-    player.addListener('authentication_error', cantStream);
+    // Spotify turned the token away (the SDK checks it before anything plays:
+    // an account the app's owner hasn't added, say). Like a refused play
+    // request: no Spotify from this page, and when a Spotify track next
+    // starts, the page says to connect again. A token the server couldn't
+    // give ('') is only a hiccup of its own.
+    player.addListener('authentication_error', () => {
+        if (current() && gaveToken) {
+            spotifyRefused = true;
+            spotifyRefusedUntold = true;
+        }
+        cantStream();
+    });
     // A track Spotify won't play: its YouTube match plays instead. Only while
-    // it starts: the SDK says playback_error too when a pause, a resume or a
-    // seek fails, and that isn't the track's fault.
+    // it starts, once its request was taken: the SDK says playback_error too
+    // when a pause, a resume or a seek fails (one from before this track
+    // may land while its request is on its way), and that isn't the
+    // track's fault.
     player.addListener('playback_error', () => {
         const proxy = spotifyPlayerProxy;
-        if (current() && proxy._starting && proxy._track) spotifyCouldNotPlay(proxy._track, proxy);
+        if (current() && proxy._starting && !proxy._loading && proxy._track) spotifyCouldNotPlay(proxy._track, proxy);
     });
-    // The browser held the sound back: say so, as for YouTube
+    // The browser held the sound back: say so, as for YouTube. The track
+    // itself is fine.
     player.addListener('autoplay_failed', () => {
-        if (current() && ytPlayer === spotifyPlayerProxy) showPlayBlockedHint();
+        if (!current()) return;
+        spotifyPlayerProxy._starting = false;
+        if (ytPlayer === spotifyPlayerProxy) showPlayBlockedHint();
     });
 
     player.addListener('player_state_changed', state => {
@@ -231,35 +294,60 @@ async function startSpotifyPlayer() {
         _uri: '',
         _seq: 0,
         _loads: 0,
-        // Its play request is on its way; it hasn't been seen playing yet
-        // (playback_error counts only then); Spotify let go of it (another
-        // device took the account's playback, or this one went offline), so
-        // Play has to ask for it again rather than resume
+        // Its play request is on its way; it hasn't loaded yet (until then
+        // playback_error counts, and a pause or a seek waits for it: _hold,
+        // _holdSeek); Spotify let go of it (another device took the
+        // account's playback, or this one went offline), so Play has to ask
+        // for it again rather than resume
         _loading: false,
         _starting: false,
+        _hold: false,
+        _holdSeek: null,
         _lost: false,
+        // What Spotify last said it plays here, and what that was as this
+        // load began; the tracks this page asked Spotify for; the title of
+        // the song asked for. Together they tell another copy of the track
+        // (relinked) from the track before or Spotify's own pick.
+        _lastUri: '',
+        _prevUri: '',
+        _asked: new Set(),
+        _title: '',
+        // Spotify's repeat was turned off for this load (spotifyRepeatOff)
+        _repeatOff: false,
         _poll: 0,
         loadVideoById: async function(spotifyId, startSeconds) {
             const loads = ++this._loads;
             this._seq = songRequestSeq;
             this._track = spotifyId;
             this._uri = '';
+            const asked = typeof lastRequestedSong !== 'undefined' && lastRequestedSong
+                && lastRequestedSong.spotify_id === spotifyId ? lastRequestedSong : null;
+            this._title = asked ? String(asked.title || '') : '';
+            this._prevUri = this._lastUri;
             // A new track: until the SDK reports it, nothing of the old one's
             // time counts (Back's 3 s rule reads it), as the MP3 engine's new
             // src resets its own; the old one's news meanwhile doesn't count
             this._currentTime = startSeconds > 0 ? startSeconds : 0;
+            this._duration = 0;
             this._state = 3;
             this._loading = true;
             this._starting = true;
+            this._hold = false;
+            this._holdSeek = null;
             this._lost = false;
+            this._repeatOff = false;
             // Still this load, on the page's player, and still wanted there
             const wanted = () => this._loads === loads && this._track === spotifyId
                 && spotifyPlayerProxy === this && ytPlayer === this;
             const uri = spotifyId.startsWith('spotify:') ? spotifyId : 'spotify:track:' + spotifyId;
+            this._asked.add(uri);
+            // The page shows it starting, as it does a YouTube video buffering
+            if (ytPlayer === this) onPlayerStateChange({ data: 3 });
             const t = await getSpotifyToken();
             let started = false;
             let status = 0;
             let reason = '';
+            let retryAfter = 0;
             // Right after ready, Spotify may not know the device yet (404):
             // one more try a moment later, if this track is still wanted
             for (let tries = 0; tries < 2 && t && wanted(); tries++) {
@@ -280,8 +368,11 @@ async function startSpotifyPlayer() {
                     });
                     status = r.status;
                     started = r.ok;
-                    if (!started) reason = await r.json().then(d => (d && d.error && d.error.reason) || '', () => '');
-                } catch (e) { /* offline: as refused */ }
+                    if (!started) {
+                        retryAfter = Number(r.headers.get('Retry-After')) || 0;
+                        reason = await r.json().then(d => (d && d.error && d.error.reason) || '', () => '');
+                    }
+                } catch (e) { /* offline: as no answer */ }
                 if (started || status !== 404) break;
             }
             // This load is over. Another song or player was asked for
@@ -291,13 +382,36 @@ async function startSpotifyPlayer() {
             if (!wanted()) return;
             if (started) {
                 // The SDK's news from while the request was on its way didn't
-                // count: catch up with where it is now
+                // count: catch up with where it is now (news of the track
+                // from before is passed over: spotifyStateChanged). Not the
+                // end of a play from before: a track asked for again (repeat
+                // one) may be answered before Spotify starts it anew.
                 spotifyQuietly(() => player.getCurrentState().then(s => {
-                    if (s && wanted() && current()) spotifyStateChanged(this, s);
+                    if (s && wanted() && current() && !spotifyStateIsEnd(s)) spotifyStateChanged(this, s);
                 }));
+                // A track that never loads (Spotify skipped it, or it is stuck)
+                // is one Spotify won't play, as one it said it couldn't
+                setTimeout(() => {
+                    if (this._loads === loads && this._starting && wanted() && current()) spotifyCouldNotPlay(spotifyId, this);
+                }, spotifyStartWaitMs);
                 return;
             }
-            if (status === 403 && reason === 'PREMIUM_REQUIRED') {
+            if (reason === 'QUOTA_EXCEEDED') {
+                // The app's quota is used up: no more play requests from this
+                // page (Spotify asks apps not to retry), and the page says so
+                // once. This song plays from YouTube; the track isn't at fault.
+                if (!spotifyQuotaOut && typeof showBulkToast === 'function') {
+                    showBulkToast('Spotify’s limit for this app is used up for now, so Spotify songs play from YouTube on this page.');
+                }
+                spotifyQuotaOut = true;
+                spotifyCouldNotPlay(spotifyId, this, false);
+            } else if (status === 429 || reason === 'RATE_LIMITED') {
+                // Too many requests: none until Spotify says (Retry-After,
+                // when the browser may read it), else for half a minute.
+                // This song plays from YouTube meanwhile.
+                spotifyBackoffUntil = Date.now() + (retryAfter > 0 ? Math.min(retryAfter, 3600) : 30) * 1000;
+                spotifyCouldNotPlay(spotifyId, this, false);
+            } else if (status === 403 && reason === 'PREMIUM_REQUIRED') {
                 // No Premium after all: its song goes on from YouTube
                 spotifyPremium = false;
                 dropSpotifyPlayer(player);
@@ -308,11 +422,13 @@ async function startSpotifyPlayer() {
                 // every Spotify track here
                 spotifyRefused = true;
                 dropSpotifyPlayer(player);
-                if (typeof showBulkToast === 'function') {
-                    showBulkToast('Spotify wouldn’t play songs here, so they play from YouTube. To play them through Spotify, disconnect Spotify in Settings → Account and connect it again.');
-                }
+                spotifySayRefused();
+            } else if (!status) {
+                // No answer (no token, or offline): from YouTube this time,
+                // and Spotify is asked again next time
+                spotifyCouldNotPlay(spotifyId, this, false);
             } else {
-                // This track only (or no token, no device, offline)
+                // This track only
                 spotifyCouldNotPlay(spotifyId, this);
             }
         },
@@ -325,26 +441,63 @@ async function startSpotifyPlayer() {
         // The song moved to another player, or was cued: Spotify stops
         stopVideo: function() {
             const was = this._state;
+            const lost = this._lost;
             this._loads++;
             this._track = '';
             this._uri = '';
             this._loading = false;
             this._starting = false;
+            this._hold = false;
+            this._holdSeek = null;
             this._lost = false;
             this._currentTime = 0;
             this._state = -1;
-            if (was === 1 || was === 3 || was === 0) spotifyQuietly(() => player.pause());
+            // (Spotify let go of it: nothing here to stop)
+            if (!lost && (was === 1 || was === 3 || was === 0)) spotifyQuietly(() => player.pause());
         },
         playVideo: function() {
-            // Spotify let go of it: ask for it again, where it was
-            if (this._lost && this._track) { this.loadVideoById(this._track, this._currentTime); return; }
+            // Still starting: a pause held meanwhile is let go (it plays as
+            // it starts)
+            if (this._state === 3) {
+                if (this._hold) {
+                    this._hold = false;
+                    if (ytPlayer === this) onPlayerStateChange({ data: 3 });
+                }
+                return;
+            }
+            // Spotify let go of it, or it ended (Spotify may have gone on to
+            // a track of its own): ask for it again, where it was (0 once it
+            // ended, unless sought since)
+            if ((this._lost || this._state === 0) && this._track) { this.loadVideoById(this._track, this._currentTime); return; }
             spotifyQuietly(() => player.resume());
         },
-        pauseVideo: function() { spotifyQuietly(() => player.pause()); },
-        seekTo: function(sec) { spotifyQuietly(() => player.seek(sec * 1000)); },
+        pauseVideo: function() {
+            // Still starting: held until it starts (Spotify's player may hold
+            // nothing to pause yet, or still the track before); the page
+            // shows it paused now
+            if (this._state === 3) {
+                if (!this._hold) {
+                    this._hold = true;
+                    if (ytPlayer === this) onPlayerStateChange({ data: 2 });
+                }
+                return;
+            }
+            // Spotify let go of it: nothing to pause
+            if (this._lost) return;
+            spotifyQuietly(() => player.pause());
+        },
+        seekTo: function(sec) {
+            this._currentTime = sec;
+            // Still starting: it goes there once it starts. Let go of, or
+            // ended: Play asks for it there (playVideo).
+            if (this._state === 3) { this._holdSeek = sec; return; }
+            if (this._lost || this._state === 0) return;
+            spotifyQuietly(() => player.seek(sec * 1000));
+        },
         setVolume: function(v) { spotifyQuietly(() => player.setVolume(v / 100)); },
         getVolume: function() { return typeof currentVolume !== 'undefined' ? currentVolume : 100; },
-        getPlayerState: function() { return this._state; },
+        // A pause held while it starts shows as paused
+        getPlayerState: function() { return this._state === 3 && this._hold ? 2 : this._state; },
         getCurrentTime: function() { return this._currentTime; },
         getDuration: function() { return this._duration; },
         setPlaybackRate: function() {},
@@ -360,13 +513,50 @@ async function startSpotifyPlayer() {
     proxy._poll = setInterval(() => {
         if (ytPlayer === proxy && proxy._state === 1 && !proxy._loading) {
             spotifyQuietly(() => player.getCurrentState().then(state => {
-                if (state && proxy._state === 1 && !proxy._loading) {
+                if (state && proxy._state === 1 && !proxy._loading && spotifyIsProxyTrack(proxy, state)) {
                     proxy._currentTime = state.position / 1000;
                     proxy._duration = state.duration / 1000;
                 }
             }));
         }
     }, 200);
+}
+
+// The SDK's state shows a track that played to its end: stopped at 0, and
+// listed among the tracks played (a new play of it lists none before it)
+function spotifyStateIsEnd(state) {
+    const tw = state.track_window || {};
+    const cur = tw.current_track;
+    return !!state.paused && !state.position && !!cur && !!cur.uri
+        && (tw.previous_tracks || []).some(t => t && t.uri === cur.uri);
+}
+
+// The SDK's state is about the track the proxy wants: by its id (or the
+// copy Spotify says it swapped in), or as the URI it was seen playing as
+function spotifyIsProxyTrack(proxy, state) {
+    const cur = state && state.track_window && state.track_window.current_track;
+    if (!proxy._track || !cur) return false;
+    return spotifyStateIsTrack(state, proxy._track)
+        || (!!cur.uri && (cur.uri === proxy._uri || cur.uri === spotifyRelinked.get(proxy._track)));
+}
+
+// A song's title as two copies of it share it: lowercase, without accents,
+// what's in brackets or after " - " (a "Remastered", a "feat.")
+function spotifyTitleKey(title) {
+    return String(title || '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+        .replace(/\([^)]*\)|\[[^\]]*\]/g, ' ').replace(/\s+-\s+.*$/, '')
+        .replace(/[^\p{L}\p{N}]+/gu, '');
+}
+
+// Spotify's repeat (left on in a Spotify app) would play the page's track
+// over and over, so the page never moves on: turned off on this device
+function spotifyRepeatOff() {
+    const device = spotifyDeviceId;
+    if (!device || spotifyHeldBack()) return;
+    spotifyQuietly(() => getSpotifyToken().then(t => t && fetch('https://api.spotify.com/v1/me/player/repeat?state=off&device_id=' + encodeURIComponent(device), {
+        method: 'PUT',
+        headers: { 'Authorization': 'Bearer ' + t }
+    })));
 }
 
 // What the SDK says about its playback (player_state_changed, or asked for)
@@ -378,6 +568,9 @@ function spotifyStateChanged(proxy, state) {
         spotifyTrackStopped(proxy);
         return;
     }
+    const tw = state.track_window || {};
+    const cur = tw.current_track || null;
+    if (cur && cur.uri) proxy._lastUri = cur.uri;
     // Nothing is wanted on Spotify (the song was cued, or moved to another
     // player): a track that starts anyway (a request already on its way) stops
     if (!proxy._track) {
@@ -387,13 +580,29 @@ function spotifyStateChanged(proxy, state) {
     // The track from before, while this one's request is on its way
     if (proxy._loading) return;
 
-    const tw = state.track_window || {};
-    const cur = tw.current_track || null;
-    const ours = spotifyStateIsTrack(state, proxy._track);
+    let ours = spotifyIsProxyTrack(proxy, state);
+    // Another copy of the track (relinked: another id) that Spotify doesn't
+    // say it swapped in (no linked_from): the first track to play since the
+    // request was taken, under the title asked for, that isn't the track
+    // from before nor another this page asked for
+    if (!ours && cur && cur.uri && !proxy._uri && !state.paused && !state.loading
+        && cur.uri !== proxy._prevUri && !proxy._asked.has(cur.uri)
+        && spotifyTitleKey(cur.name) !== '' && spotifyTitleKey(cur.name) === spotifyTitleKey(proxy._title)) {
+        ours = true;
+        spotifyRelinked.set(proxy._track, cur.uri);
+    }
     if (ours) {
         if (!proxy._uri) proxy._uri = cur.uri || '';
         proxy._lost = false;
+        if (state.repeat_mode && !proxy._repeatOff) {
+            proxy._repeatOff = true;
+            spotifyRepeatOff();
+        }
     }
+    // Another track, before this one has been seen: the track from before
+    // (Spotify's news of it, or a catch-up read before Spotify switched).
+    // Nothing about this one.
+    if (!ours && !proxy._uri) return;
     // Another track plays here than the one this page asked for, once that
     // had played: Spotify went on by itself after it ended (its autoplay), or
     // was told to elsewhere. This page's song ended; the other one stops
@@ -401,6 +610,7 @@ function spotifyStateChanged(proxy, state) {
     if (cur && proxy._uri && cur.uri && cur.uri !== proxy._uri && !ours) {
         if (proxy._state === 1) {
             proxy._state = 0;
+            proxy._currentTime = 0;
             const loads = proxy._loads;
             setTimeout(() => { if (proxy._loads === loads) spotifyQuietly(() => proxy._player.pause()); }, 3000);
             if (active) onPlayerStateChange({ data: 0 });
@@ -409,11 +619,28 @@ function spotifyStateChanged(proxy, state) {
         }
         return;
     }
-    // It started (anything playing after the request was taken counts)
-    if (ours || !state.paused) proxy._starting = false;
-
+    // It loaded (its first news with it loaded, playing or held back by the
+    // browser): not a track Spotify won't play. A pause or a seek asked for
+    // while it started is done now.
+    const first = ours && !state.loading && proxy._starting;
+    if (ours && !state.loading) proxy._starting = false;
     proxy._currentTime = (state.position || 0) / 1000;
     proxy._duration = (state.duration || 0) / 1000;
+    if (first && proxy._holdSeek !== null) {
+        const at = proxy._holdSeek;
+        proxy._holdSeek = null;
+        proxy._currentTime = at;
+        spotifyQuietly(() => proxy._player.seek(at * 1000));
+    }
+    if (first && proxy._hold) {
+        proxy._hold = false;
+        if (!state.paused) spotifyQuietly(() => proxy._player.pause());
+        // The page shows it paused already (pauseVideo said so)
+        proxy._state = 2;
+        return;
+    }
+    // Still loading: the page goes on showing it starting
+    if (ours && state.loading && proxy._state === 3) return;
     if (!state.paused) {
         proxy._state = 1;
         if (active) onPlayerStateChange({ data: 1 });
@@ -431,19 +658,28 @@ function spotifyStateChanged(proxy, state) {
     }
 }
 
-// Spotify stopped playing the page's track by itself (not_ready, or another
-// device took over): a song that played shows paused, and Play asks for it
-// again (playVideo)
+// Spotify let go of the page's track by itself (not_ready, or another device
+// took over) while it played, was paused or was starting: it shows paused,
+// and Play asks for it again (playVideo), as Spotify's player holds nothing
+// to resume. Not one Spotify won't play, either. A request still on its way
+// takes the playback back.
 function spotifyTrackStopped(proxy) {
-    if (!proxy || proxy._state !== 1) return;
+    if (!proxy || !proxy._track || proxy._loading) return;
+    const was = proxy._state;
+    if (was !== 1 && was !== 2 && was !== 3) return;
+    const shown = was === 2 || (was === 3 && proxy._hold);
     proxy._lost = true;
+    proxy._starting = false;
+    proxy._hold = false;
+    proxy._holdSeek = null;
     proxy._state = 2;
-    if (ytPlayer === proxy) onPlayerStateChange({ data: 2 });
+    if (!shown && ytPlayer === proxy) onPlayerStateChange({ data: 2 });
 }
 
 // Lets a player go: this page's (its device and poll with it), or one that
 // isn't the page's any more. The page's, while it was the player its song
-// was on: that song goes on from YouTube (spotifyEngineLost).
+// was on: that song goes on from YouTube (spotifyEngineLost), as the page
+// showed it (a pause held while it started counts as paused).
 function dropSpotifyPlayer(player) {
     const proxy = spotifyPlayerProxy;
     if (player && (!proxy || proxy._player !== player)) {
@@ -454,12 +690,13 @@ function dropSpotifyPlayer(player) {
     spotifyPlayerProxy = null;
     if (!proxy) return;
     clearInterval(proxy._poll);
-    const state = proxy._state;
+    const state = proxy.getPlayerState();
+    const track = proxy._track;
     // A request still on its way gives up
     proxy._loads++;
     proxy._track = '';
     spotifyQuietly(() => proxy._player.disconnect());
-    if (ytPlayer === proxy) spotifyEngineLost(proxy, state);
+    if (ytPlayer === proxy) spotifyEngineLost(proxy, state, track);
 }
 
 // Inside a tap (noteUserSongAsk): some browsers, Safari above all, let
@@ -479,9 +716,13 @@ async function getSpotifyToken() {
 }
 
 // Settings → Spotify: the account as Spotify sees it now. It can tell the
-// page that Spotify is linked (connected in another tab since) and, where
-// Spotify still says so, that it is Premium; it never takes either back
-// (Disconnect does).
+// page that Spotify is linked (connected in another tab since, or a link
+// from before the server knew whose Spotify account it is, which it learns
+// now: the page asks as it loads, spotifyLinkUnknown) and, where Spotify
+// still says so, that it is Premium; it never takes either back
+// (Disconnect does). A connection that isn't a link (that Spotify account
+// is linked to another account here) shows in Settings, for imports, but
+// doesn't stream.
 async function checkSpotifyStatus() {
     // No Spotify on this server: no card, nothing to ask
     if (typeof spotifyOn !== 'undefined' && !spotifyOn) return;
@@ -492,7 +733,7 @@ async function checkSpotifyStatus() {
         // Disconnect came after this was asked
         if (round !== spotifyStatusRound) return;
 
-        if (data.configured && data.connected) {
+        if (data.configured && data.connected && data.linked === true) {
             spotifyConnected = true;
             if (data.user?.premium === true && spotifyPremium === null) spotifyPremium = true;
             if (spotifyPlayerWanted() && window.Spotify && !spotifyPlayerProxy) initSpotifyPlayer();
@@ -550,6 +791,7 @@ function disconnectSpotify() {
             spotifyPremium = null;
             spotifySdkGaveUp = false;
             spotifyRefused = false;
+            spotifyRefusedUntold = false;
             // Its song, if it played on Spotify, goes on from YouTube
             dropSpotifyPlayer();
             checkSpotifyStatus();

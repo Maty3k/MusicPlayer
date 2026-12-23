@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\User;
 use App\Support\SpotifyApi;
 use App\Support\SpotifyRateLimited;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -152,6 +153,12 @@ class SpotifyController extends Controller
         $user = $request->user();
         if ($flow === 'login') {
             if ($spotifyUserId === '') {
+                // A 403 is Spotify turning the account away (see below):
+                // trying again can't help, so the sign-in page says why
+                if ($profileStatus === 403) {
+                    return redirect()->route('login')->withErrors(['spotify' => 'Spotify turned this account away: this server’s Spotify app works only for the accounts its owner has added.']);
+                }
+
                 return $failed;
             }
             $user = User::query()->where('spotify_user_id', $spotifyUserId)->first()
@@ -238,20 +245,63 @@ class SpotifyController extends Controller
             return response()->json(['configured' => true, 'connected' => false]);
         }
 
-        $user = $this->spotify->get('https://api.spotify.com/v1/me', $token);
-        if ($user) {
+        $profile = $this->spotify->get('https://api.spotify.com/v1/me', $token, [], $profileStatus);
+        if ($profile) {
+            $user = $request->user();
+            $this->learnSpotifyAccount($user, $profile);
+
             return response()->json([
                 'configured' => true,
                 'connected' => true,
+                // Playing through Spotify is for the account this Spotify
+                // account is linked to (User::hasLinkedSpotify); a connection
+                // that isn't a link still imports
+                'linked' => $user->hasLinkedSpotify(),
                 'user' => [
-                    'name' => $user['display_name'] ?? '',
-                    'image' => $user['images'][0]['url'] ?? '',
-                    'premium' => ($user['product'] ?? '') === 'premium',
+                    'name' => $profile['display_name'] ?? '',
+                    'image' => $profile['images'][0]['url'] ?? '',
+                    'premium' => ($profile['product'] ?? '') === 'premium',
                 ],
             ]);
         }
 
+        // Spotify turned the account away (a 403: its Personal tier serves
+        // only the accounts the app's owner added). A connection whose
+        // account isn't known stays unknown, so for a day it is taken as no
+        // link and its page stops asking (User::spotifyLinkUnknown).
+        if ($profileStatus === 403 && $request->user()->spotifyLinkUnknown()) {
+            $request->user()->noteSpotifyNotLinked(1);
+        }
+
         return response()->json(['configured' => true, 'connected' => false]);
+    }
+
+    /**
+     * A connection whose Spotify account isn't known here yet (made before
+     * users.spotify_user_id existed, or one whose sign-in couldn't read the
+     * account) learns it the first time Spotify says, unless another account
+     * here holds that Spotify account. One held elsewhere isn't asked about
+     * again for a month (User::noteSpotifyNotLinked).
+     */
+    private function learnSpotifyAccount(User $user, array $profile): void
+    {
+        $spotifyUserId = trim((string) ($profile['id'] ?? ''));
+        if ($spotifyUserId === '' || ! blank($user->spotify_user_id)) {
+            return;
+        }
+
+        $held = User::query()->where('spotify_user_id', $spotifyUserId)->whereKeyNot($user->getKey())->exists();
+        if (! $held) {
+            try {
+                $user->forceFill(['spotify_user_id' => $spotifyUserId])->save();
+
+                return;
+            } catch (UniqueConstraintViolationException) {
+                // Another account took it meanwhile
+                $user->refresh();
+            }
+        }
+        $user->noteSpotifyNotLinked(30);
     }
 
     // ============================================================

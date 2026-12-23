@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Facades\Cache;
 
 #[Fillable(['name', 'email', 'password', 'member_number', 'spotify_user_id', 'active_playlist_slug', 'recently_played'])]
 #[Hidden(['password', 'remember_token'])]
@@ -107,11 +108,12 @@ class User extends Authenticatable implements MustVerifyEmail
      * and a YouTube match found when one of its Spotify tracks plays isn't
      * stored on the track (SpotifyResolveController).
      *
-     * A token with no Spotify account known isn't a link: Spotify gave a
-     * token but then wouldn't say whose (an account its Personal tier turns
-     * away, linked before the callback refused those), or that Spotify
-     * account belongs to another account here. No query without Spotify on
-     * the server, nor once the token has been loaded.
+     * A token with no Spotify account known isn't a link: one from before
+     * the server kept the account (it learns it, spotifyLinkUnknown), one
+     * whose sign-in couldn't read it (an account Spotify's Personal tier
+     * turns away, linked before the callback refused those), or one whose
+     * Spotify account belongs to another account here. No query without
+     * Spotify on the server, nor once the token has been loaded.
      */
     public function hasLinkedSpotify(): bool
     {
@@ -119,6 +121,40 @@ class User extends Authenticatable implements MustVerifyEmail
             return false;
         }
 
+        return $this->hasSpotifyToken();
+    }
+
+    /**
+     * A Spotify connection the server doesn't yet know the Spotify account
+     * of: a token with no spotify_user_id. The player page then asks
+     * Spotify's status as it loads, which fills it in when no other account
+     * here holds that Spotify account (SpotifyController::status), and
+     * meanwhile a YouTube match isn't stored on its Spotify tracks
+     * (SpotifyResolveController). One found not to be a link
+     * (noteSpotifyNotLinked) isn't asked about for a while.
+     */
+    public function spotifyLinkUnknown(): bool
+    {
+        if (empty(config('services.spotify.client_id')) || ! blank($this->spotify_user_id) || ! $this->hasSpotifyToken()) {
+            return false;
+        }
+
+        return ! Cache::has('spotify-not-linked:'.$this->getKey());
+    }
+
+    /**
+     * This connection isn't a link, for now: the Spotify account belongs to
+     * another account here, or Spotify turned the account away (its Personal
+     * tier serves only the accounts the app's owner added, who may add this
+     * one later). For $days it is taken as one without Spotify linked.
+     */
+    public function noteSpotifyNotLinked(int $days): void
+    {
+        Cache::put('spotify-not-linked:'.$this->getKey(), true, now()->addDays($days));
+    }
+
+    private function hasSpotifyToken(): bool
+    {
         return $this->relationLoaded('spotifyToken')
             ? $this->spotifyToken !== null
             : $this->spotifyToken()->exists();

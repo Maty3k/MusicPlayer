@@ -47,8 +47,13 @@ Last reviewed: 2026-12-21.
       plays Spotify tracks from YouTube and says so. In Spotify's dashboard
       the app's owner account needs Premium, and each listener has to be
       added under User Management (the Personal tier allows the owner plus
-      5). Then try it on a real iPhone (lock screen, a song ending while
-      locked) and in Safari, which the tests can't.
+      5). The tests run against a stand-in for Spotify's SDK, modelled on
+      v1.10's code, never Spotify itself: try it with a Premium account in
+      Chrome and Safari, on a real iPhone (lock screen, a song ending while
+      locked) and on Android (the notification's controls), and with
+      repeat on in the Spotify app (the page turns the account's repeat
+      off). The Developer Policy decision (the import pull request, #18)
+      covers what this does too: playing Spotify songs from YouTube.
 
 ## Next: keep it from slipping again
 
@@ -149,11 +154,18 @@ Last reviewed: 2026-12-21.
   what Spotify answers and says: a refusal of the whole page (401, or a 403
   not about the track) plays Spotify tracks from YouTube and says to
   connect again; a player that goes away hands its song to YouTube; another
-  device taking over shows paused; a track that ends moves on once. The
-  sign-in refuses an account Spotify turns away (an app on the Personal
-  tier works only for the accounts its owner adds) and unlinks it.
+  device taking over shows paused, and Play asks for the track again; a
+  track that ends moves on once, and repeat one starts it again; a track
+  that never starts, or that Spotify can't load, plays from YouTube; too
+  many requests, or the app's quota used up, play from YouTube without
+  barring the track; the account's repeat is turned off so ends are seen;
+  a copy of the track Spotify swaps in counts as it. The sign-in refuses
+  an account Spotify turns away (an app on the Personal tier works only
+  for the accounts its owner adds) and unlinks it, and a link from before
+  the server kept the Spotify account is learned as the page loads.
   `spotify-playback-check` (C, S), `LinkedSpotifyKeepsItsTracksTest`, and
-  tests in `SpotifyLoginTest` and `SpotifyLibraryImportTest` cover it.
+  tests in `SpotifyLoginTest` and `SpotifyLibraryImportTest` cover it,
+  against a stand-in for Spotify's SDK: not yet tried with Spotify itself.
 - 2026-12-22: The app's script is one file for the browser,
   `/js/script.js`, made by the server from the files `AppBuild::SCRIPT`
   lists (`AppScriptController`; they live in `resources/js/`), so that

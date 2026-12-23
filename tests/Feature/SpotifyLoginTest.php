@@ -180,6 +180,35 @@ class SpotifyLoginTest extends TestCase
         $this->assertAuthenticatedAs($user);
     }
 
+    public function test_continue_with_spotify_for_an_account_spotify_turns_away_says_why(): void
+    {
+        Http::fake([
+            'accounts.spotify.com/*' => Http::response(['access_token' => 'user-token', 'refresh_token' => 'refresh-token', 'expires_in' => 3600]),
+            'api.spotify.com/v1/me' => Http::response('Check settings on https://developer.spotify.com/dashboard, the user may not be registered.', 403),
+        ]);
+
+        $this->hitCallback('login')
+            ->assertRedirect(route('login'))
+            ->assertSessionHasErrors(['spotify' => 'Spotify turned this account away: this server’s Spotify app works only for the accounts its owner has added.']);
+
+        $this->assertGuest();
+        $this->assertSame(0, User::count());
+    }
+
+    public function test_continue_with_spotify_says_try_again_when_spotify_cant_say_whose_account_it_is(): void
+    {
+        Http::fake([
+            'accounts.spotify.com/*' => Http::response(['access_token' => 'user-token', 'refresh_token' => 'refresh-token', 'expires_in' => 3600]),
+            'api.spotify.com/v1/me' => Http::response('Spotify is having a moment', 503),
+        ]);
+
+        $this->hitCallback('login')
+            ->assertRedirect(route('login'))
+            ->assertSessionHasErrors(['spotify' => 'Spotify sign-in did not complete. Please try again.']);
+
+        $this->assertGuest();
+    }
+
     public function test_connecting_keeps_the_old_link_when_spotify_cant_say_whose_account_it_is(): void
     {
         Http::fake([

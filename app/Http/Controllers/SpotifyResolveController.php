@@ -18,7 +18,8 @@ use Illuminate\Support\Facades\Http;
  * table), and write youtube_id back onto the song: later plays are instant.
  *
  * Not onto a Spotify track of an account with Spotify linked
- * (User::hasLinkedSpotify). The server can't tell whether it is Premium
+ * (User::hasLinkedSpotify), nor of one whose link the server is still
+ * learning (User::spotifyLinkUnknown). The server can't tell whether it is Premium
  * (only the page's SDK can), and a stored video changes the song's key
  * (Song::keyFor prefers it to the Spotify id), which hearts and plays go by.
  * That account's page gets the match for the play it asked for; its stored
@@ -94,9 +95,11 @@ class SpotifyResolveController extends Controller
         }
         // A linked account's Spotify track keeps its key (see the class
         // comment), whatever the page asked: a page from before this rule, or
-        // one whose Spotify player hasn't said yet. Title-only songs still
-        // keep their match.
-        if ($spotifyId !== '' && $request->user()->hasLinkedSpotify()) {
+        // one whose Spotify player hasn't said yet. So does one whose link
+        // isn't known yet: its page's status request, on its way as this
+        // one is, learns it. Title-only songs still keep their match.
+        $user = $request->user();
+        if ($spotifyId !== '' && ($user->hasLinkedSpotify() || $user->spotifyLinkUnknown())) {
             return false;
         }
         $playlist = $request->user()->playlists()->where('slug', $playlistKey)->first();

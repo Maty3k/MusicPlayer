@@ -264,6 +264,9 @@
             // And linked to this account (a stored token, never the token
             // itself): the page starts Spotify's player as it loads.
             $spotifyLinked = $spotifyOn && auth()->user()?->hasLinkedSpotify() === true;
+            // Or connected, with the server not yet knowing whose Spotify
+            // account it is: the page asks Spotify's status as it loads
+            $spotifyLinkUnknown = $spotifyOn && ! $spotifyLinked && auth()->user()?->spotifyLinkUnknown() === true;
             // Record-cover recognition (the Song Scanner) needs a Gemini key.
             $geminiOn = (bool) config('services.gemini.key');
             // MP3/M4A files from the Cloudflare Worker (Settings → Source). Only
@@ -2612,6 +2615,10 @@
         // Spotify linked to this account: its Spotify tracks play through
         // Spotify's player if the account is Premium (spotify-playback.js)
         const spotifyLinked = @json($spotifyLinked);
+        // Spotify connected, but the server doesn't yet know whose Spotify
+        // account it is (a link from before it kept that): the page asks
+        // Spotify's status as it loads, which may make it a link
+        const spotifyLinkUnknown = @json($spotifyLinkUnknown);
         let recentlyPlayed = @json($recentlyPlayed);
         let recentSongs = @json($recentSongs);
         let favoriteKeys = new Set(@json($favoriteKeys));
