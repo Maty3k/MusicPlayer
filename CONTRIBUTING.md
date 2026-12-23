@@ -54,7 +54,7 @@ while it fails.
 | Part | Where |
 |---|---|
 | The page | `resources/views/music/player.blade.php` |
-| All client code | `resources/js/script.js` (desktop code is prefixed `dv`, phone code `m`); the page loads it as `/js/script.js` (below). Also `public/js/cloud-music.js` (the Cloudflare source), `public/js/player-debug.js` (the `?debug=1` panel) and `public/sw.js` (the service worker: what is kept for offline; DEPLOY.md says how to change it) |
+| All client code | `resources/js/script.js` (desktop code is prefixed `dv`, phone code `m`) and the pieces split out of it, beside it: `gif-maker.js` (the vinyl GIF maker). The page loads them joined, as `/js/script.js` (below). Also `public/js/cloud-music.js` (the Cloudflare source), `public/js/player-debug.js` (the `?debug=1` panel) and `public/sw.js` (the service worker: what is kept for offline; DEPLOY.md says how to change it) |
 | Styles | `public/css/styles.css` |
 | Playlists and songs API | `app/Http/Controllers/MusicController.php` (`POST /save-music`, one `action` per call) |
 | Other endpoints | `routes/web.php`, the rest of `app/Http/Controllers` |

@@ -40,11 +40,16 @@ class AppBuild
      * joined in this order. None may start with a directive such as
      * 'use strict' (AppScriptTest): joined, the first file's would hold for
      * all of them, and another file's for none. Put it inside the file's
-     * own function instead, as the GIF maker does. And none may throw as
+     * own function instead, as gif-maker.js does. And none may throw as
      * the page loads: joined, that would stop every file after it too, so
      * keep a file's top level to declarations and work that can't fail.
+     * A file split out of script.js goes before it, since script.js may
+     * reach into it as the page loads: in one script a file's top-level
+     * functions exist from the start, but what it makes as it runs (the GIF
+     * maker's functions) and its let and const only once it has run. The
+     * comment at the top of each file says what script.js uses.
      */
-    public const SCRIPT = ['resources/js/script.js'];
+    public const SCRIPT = ['resources/js/gif-maker.js', 'resources/js/script.js'];
 
     /** The build's number: a Unix time. */
     public static function id(): int
