@@ -13,6 +13,14 @@ class ImportLimitsTest extends TestCase
 {
     use RefreshDatabase;
 
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        // A fake that stops matching fails the test instead of calling Spotify
+        Http::preventStrayRequests();
+    }
+
     private function user(bool $spotify = false): User
     {
         $user = User::forceCreate([
@@ -32,12 +40,12 @@ class ImportLimitsTest extends TestCase
         return $user;
     }
 
-    /** Fake one Spotify playlist: its info (claimed total) and its readable tracks. */
+    /** Fake one Spotify playlist: how many entries it says it has, and the songs it gives. */
     private function fakeSpotifyPlaylist(int $claimedTotal, int $readable): void
     {
         $items = [];
         for ($i = 0; $i < $readable; $i++) {
-            $items[] = ['track' => [
+            $items[] = ['is_local' => false, 'item' => [
                 'id' => sprintf('%022d', $i),
                 'name' => "Song {$i}",
                 'artists' => [['name' => 'Artist']],
@@ -47,19 +55,19 @@ class ImportLimitsTest extends TestCase
         }
 
         Http::fake([
-            'api.spotify.com/v1/playlists/PL123/tracks*' => function (Request $request) use ($items) {
+            'api.spotify.com/v1/playlists/PL123/items*' => function (Request $request) use ($items, $claimedTotal) {
                 parse_str((string) parse_url($request->url(), PHP_URL_QUERY), $query);
                 $offset = (int) ($query['offset'] ?? 0);
                 $limit = (int) ($query['limit'] ?? 100);
 
                 return Http::response([
                     'items' => array_slice($items, $offset, $limit),
-                    'total' => count($items),
+                    'total' => $claimedTotal,
                     'next' => $offset + $limit < count($items) ? 'next' : null,
                 ]);
             },
-            'api.spotify.com/v1/playlists/PL123*' => Http::response([
-                'name' => 'Big One', 'images' => [], 'tracks' => ['total' => $claimedTotal],
+            'api.spotify.com/v1/playlists/PL123?*' => Http::response([
+                'name' => 'Big One', 'images' => [], 'owner' => ['id' => 'someone'],
             ]),
         ]);
     }
@@ -83,14 +91,16 @@ class ImportLimitsTest extends TestCase
             'action' => 'import_url', 'url' => 'https://open.spotify.com/playlist/PL123',
         ])->assertOk()->assertJson(['success' => false]);
 
-        $this->assertStringContainsString('playlists you own', $res->json('error'));
+        $this->assertStringContainsString('didn’t share', $res->json('error'));
+        // Spotify corrected that in December 2026: followed playlists are readable too
+        $this->assertStringNotContainsString('you own', $res->json('error'));
     }
 
     /** Spotify rate-limits from `$failFrom` onwards (offset), serving pages before that. */
     private function fakeRateLimitedPlaylist(int $total, int $failFrom): void
     {
         Http::fake([
-            'api.spotify.com/v1/playlists/PL123/tracks*' => function (Request $request) use ($total, $failFrom) {
+            'api.spotify.com/v1/playlists/PL123/items*' => function (Request $request) use ($total, $failFrom) {
                 parse_str((string) parse_url($request->url(), PHP_URL_QUERY), $query);
                 $offset = (int) ($query['offset'] ?? 0);
                 if ($offset >= $failFrom) {
@@ -98,12 +108,13 @@ class ImportLimitsTest extends TestCase
                 }
                 $items = [];
                 for ($i = $offset; $i < min($total, $offset + 100); $i++) {
+                    // As entries came before Spotify's February 2026 changes
                     $items[] = ['track' => ['id' => sprintf('%022d', $i), 'name' => "Song {$i}", 'artists' => [['name' => 'A']], 'album' => ['images' => []]]];
                 }
 
-                return Http::response(['items' => $items, 'next' => $offset + 100 < $total ? 'next' : null]);
+                return Http::response(['items' => $items, 'total' => $total, 'next' => $offset + 100 < $total ? 'next' : null]);
             },
-            'api.spotify.com/v1/playlists/PL123*' => Http::response(['name' => 'Big One', 'images' => [], 'tracks' => ['total' => $total]]),
+            'api.spotify.com/v1/playlists/PL123?*' => Http::response(['name' => 'Big One', 'images' => []]),
         ]);
     }
 
