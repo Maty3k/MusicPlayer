@@ -1490,8 +1490,13 @@ async function runLinked(b, APP) {
         await emit(p, st(copy, { at: 1, name: rV.title }));
         await sleep(300);
         const v2 = { proxy: await proxyState(p), playing: await btnPlaying(p), puts: rec.puts.length };
-        check('C51 the browser holds the sound back before Spotify says anything of the track (a copy it swapped in without saying so): past the start wait, and after a playback_error, it is neither moved to YouTube nor barred, it shows paused, and Play resumes it there; then it counts as the track',
-            v1.yt.length === 0 && !v1.failed && v1.proxy.state === 2 && v1.shown === 2 && !v1.playing && resumed.join() === 'resume' && v2.proxy.state === 1 && v2.playing && v2.puts === 1, { v1, resumed, v2 });
+        // Past the start wait that Play started: still the track, on Spotify
+        await sleep(800);
+        const v3 = { proxy: await proxyState(p), playing: await btnPlaying(p), yt: (await pageState(p)).yt,
+            failed: await p.evaluate((id) => spotifyTracksFailed.has(id), rV.spotify_id) };
+        check('C51 the browser holds the sound back before Spotify says anything of the track (a copy it swapped in without saying so): past the start wait, and after a playback_error, it is neither moved to YouTube nor barred, it shows paused, and Play resumes it there; then it counts as the track, still past the start wait Play started',
+            v1.yt.length === 0 && !v1.failed && v1.proxy.state === 2 && v1.shown === 2 && !v1.playing && resumed.join() === 'resume' && v2.proxy.state === 1 && v2.playing && v2.puts === 1
+            && v3.proxy.state === 1 && v3.playing && v3.yt.length === 0 && !v3.failed, { v1, resumed, v2, v3 });
         await ctx.close();
     }
 
@@ -2017,6 +2022,232 @@ async function runLinked(b, APP) {
         const x = { yt: (await pageState(p)).yt, resolves: rec.resolves.length, stored: await p.evaluate((i) => songsData[i].youtube_id, a.i) };
         check('C71 a Spotify track whose match the server won\'t store is looked up once a page: played twice from YouTube, one lookup',
             x.yt.join() === 'ytMatch0001,ytMatch0001' && x.resolves === 1 && x.stored === '', x);
+        await ctx.close();
+    }
+
+    // ---- C72, C72b: no answer by the start wait; while the song's YouTube
+    // match is looked up, another device takes over, or Spotify's device
+    // goes offline
+    {
+        const { ctx, p, rec } = await open({ startWait: 500 });
+        await deviceReady(p);
+        const away = async (r, how, pauseFirst) => {
+            const n = rec.puts.length;
+            const y0 = (await pageState(p)).yt.length;
+            const s0 = rec.resolves.length;
+            rec.putGate = gate();
+            rec.resolveGate = gate();
+            await play(p, r);
+            await until(() => rec.puts.length > n);
+            // No answer by the start wait: the song goes to YouTube, whose
+            // match is looked up
+            await until(() => rec.resolves.length > s0, 3000);
+            if (pauseFirst) await p.evaluate(() => window.__ms.pause());
+            if (how === 'takeover') await emit(p, null);
+            else await fire(p, 'not_ready', { device_id: 'fake-device' });
+            await sleep(200);
+            const mid = { proxy: await proxyState(p), shown: await p.evaluate(() => ytPlayer.getPlayerState()), playing: await btnPlaying(p) };
+            rec.resolveGate.open();
+            rec.resolveGate = null;
+            await pageUntil(p, (y0) => window.__yt.length > y0, y0, 3000);
+            await sleep(200);
+            const s = await pageState(p);
+            const end = { yt: s.yt.slice(y0), onYoutube: s.onYoutube, playing: await btnPlaying(p) };
+            // The play request's answer, at last, changes nothing
+            rec.putGate.open();
+            rec.putGate = null;
+            await sleep(100);
+            return { mid, end };
+        };
+        const x = await away(sp(115), 'takeover', true);
+        check('C72 no answer by the start wait, paused from the lock screen, then another device takes over while the YouTube match is looked up: the song stays paused (its match only waits cued)',
+            x.mid.shown === 2 && !x.mid.playing && x.end.yt.join() === 'cue:ytMatch0001' && !x.end.playing, x);
+        const y = await away(sp(116), 'not_ready', false);
+        check('C72b ...not paused, and Spotify\'s device goes offline meanwhile: the song shows starting until its match plays from YouTube',
+            y.mid.shown === 3 && y.end.yt.join() === 'ytMatch0001' && y.end.onYoutube, y);
+        await ctx.close();
+    }
+
+    // ---- C73: as C66b, and the browser holds back the sound of Spotify's
+    // late start (autoplay blocked: the phone locked, the tab in the back)
+    {
+        const { ctx, p, rec } = await open({ startWait: 500 });
+        await deviceReady(p);
+        const calls = async () => (await pageState(p)).calls.filter(c => c !== 'activate' && c !== 'setVolume');
+        const r = sp(117);
+        rec.putGate = gate();
+        rec.resolveGate = gate();
+        await play(p, r);
+        await until(() => rec.puts.length >= 1);
+        await until(() => rec.resolves.length >= 1, 3000);
+        await p.evaluate(() => window.__ms.pause());
+        const c0 = (await calls()).length;
+        rec.putGate.open();
+        rec.putGate = null;
+        await sleep(100);
+        // Spotify starts the track anyway, and its sound is held back
+        await emit(p, st(r.spotify_id, { loading: true }));
+        await fire(p, 'autoplay_failed', {});
+        await emit(p, st(r.spotify_id, { paused: true, at: 0 }));
+        await sleep(200);
+        const mid = { proxy: await proxyState(p), shown: await p.evaluate(() => ytPlayer.getPlayerState()), calls: (await calls()).slice(c0) };
+        rec.resolveGate.open();
+        rec.resolveGate = null;
+        await pageUntil(p, () => window.__yt.length > 0, null, 3000);
+        await sleep(200);
+        const x = { mid, yt: (await pageState(p)).yt, playing: await btnPlaying(p) };
+        check('C73 ...paused from the lock screen, and the browser holds back the sound of Spotify\'s late start: the song stays paused (its YouTube match only waits cued)',
+            x.mid.calls.includes('pause') && x.mid.shown === 2 && x.yt.join() === 'cue:ytMatch0001' && !x.playing, x);
+        await ctx.close();
+    }
+
+    // ---- C74: a song paused, Spotify goes on to a track of its own (asked
+    // elsewhere), and the page's Play is pressed
+    {
+        const { ctx, p, rec } = await open();
+        await deviceReady(p);
+        const calls = async () => (await pageState(p)).calls.filter(c => c !== 'activate' && c !== 'setVolume');
+        const r = sp(118);
+        await stream(p, rec, r, 60);
+        await p.evaluate(() => ytPlayer.pauseVideo());
+        await emit(p, st(r.spotify_id, { paused: true, at: 60 }));
+        await pageUntil(p, () => spotifyPlayerProxy._state === 2);
+        await emit(p, st('Otherpick'.padEnd(22, 'q'), { at: 0, name: 'Something Else' }));
+        await sleep(200);
+        const n = rec.puts.length;
+        const c0 = (await calls()).length;
+        await p.evaluate(() => toggleMusic());
+        await until(() => rec.puts.length > n, 3000);
+        const put = rec.puts[n] || { body: {} };
+        const x = { puts: rec.puts.length - n, put: uriOf(put), position: put.body.position_ms, calls: (await calls()).slice(c0) };
+        check('C74 a song paused, Spotify then plays a track of its own (asked elsewhere), and the page\'s Play is pressed: Spotify is asked for the song again, where it was (not the other track resumed)',
+            x.puts === 1 && x.put === 'spotify:track:' + r.spotify_id && x.position === 60000 && !x.calls.includes('resume'), x);
+        await ctx.close();
+    }
+
+    // ---- C75: the browser holds the sound back before any news of the
+    // track (a copy Spotify swapped in without saying so); the song is
+    // sought while it starts, and again once it shows paused
+    {
+        const { ctx, p, rec } = await open();
+        await deviceReady(p);
+        const calls = async () => (await pageState(p)).calls.filter(c => c !== 'activate' && c !== 'setVolume');
+        const r = sp(119);
+        await play(p, r);
+        await until(() => rec.puts.length >= 1);
+        await pageUntil(p, () => !spotifyPlayerProxy._loading);
+        const copy = 'Relinked'.padEnd(22, 'v');
+        await p.evaluate(() => ytPlayer.seekTo(60));
+        await fire(p, 'autoplay_failed', {});
+        await emit(p, st(copy, { loading: true, name: r.title }));
+        await emit(p, st(copy, { paused: true, at: 0, name: r.title }));
+        await sleep(200);
+        const v1 = { proxy: await proxyState(p), shown: await p.evaluate(() => ytPlayer.getPlayerState()) };
+        const c0 = (await calls()).length;
+        await p.evaluate(() => ytPlayer.seekTo(120));
+        await p.evaluate(() => toggleMusic());
+        await sleep(200);
+        // The copy plays from where it was sought to
+        await emit(p, st(copy, { at: 120, name: r.title }));
+        await sleep(300);
+        const v2 = { proxy: await proxyState(p), calls: (await calls()).slice(c0), position: await p.evaluate(() => window.__sdk.last && window.__sdk.last.position) };
+        check('C75 the browser holds the sound back before any news of the track, sought while it starts and again once it shows paused: Play resumes it where it was sought to last',
+            v1.proxy.state === 2 && v1.shown === 2 && v2.calls.join() === 'seek,resume' && v2.proxy.state === 1 && v2.position === 120000, { v1, v2 });
+        await ctx.close();
+    }
+
+    // ---- C76: no answer by the start wait, and a playback_error comes while
+    // the song's YouTube match is looked up
+    {
+        const { ctx, p, rec } = await open({ startWait: 500 });
+        await deviceReady(p);
+        const barred = (id) => p.evaluate((id) => spotifyTracksFailed.has(id), id);
+        rec.putGate = gate();
+        rec.resolveGate = gate();
+        const r = sp(120);
+        await play(p, r);
+        await until(() => rec.puts.length >= 1);
+        await until(() => rec.resolves.length >= 1, 3000);
+        await fire(p, 'playback_error', { message: 'Cannot perform operation; no list was loaded.' });
+        await sleep(100);
+        const barredMid = await barred(r.spotify_id);
+        rec.putGate.open();
+        rec.putGate = null;
+        rec.resolveGate.open();
+        rec.resolveGate = null;
+        await pageUntil(p, () => window.__yt.length > 0, null, 3000);
+        await sleep(200);
+        const x = { barredMid, barred: await barred(r.spotify_id), yt: (await pageState(p)).yt, resolves: rec.resolves.length };
+        check('C76 no answer by the start wait, and a playback_error while the song\'s YouTube match is looked up: it plays from YouTube this time, looked up once, and the track isn\'t barred',
+            !x.barredMid && !x.barred && x.yt.join() === 'ytMatch0001' && x.resolves === 1, x);
+        await ctx.close();
+    }
+
+    // ---- C77, C77b: Play on a song the browser held back before any news
+    // of it (C69's copy, which the page can't tell is the track); then
+    // another song within the start wait Play started, or the browser holds
+    // the sound back again
+    for (const next of ['song', 'held back']) {
+        const { ctx, p, rec } = await open({ startWait: 600 });
+        await deviceReady(p);
+        const barred = (id) => p.evaluate((id) => spotifyTracksFailed.has(id), id);
+        const r = next === 'song' ? sp(121) : sp(123);
+        await play(p, r);
+        await until(() => rec.puts.length >= 1);
+        await pageUntil(p, () => !spotifyPlayerProxy._loading);
+        const copy = 'Relinked'.padEnd(22, next === 'song' ? 'n' : 'k');
+        await emit(p, st(copy, { loading: true, name: 'Another Name Entirely' }));
+        await fire(p, 'autoplay_failed', {});
+        await emit(p, st(copy, { paused: true, at: 0, name: 'Another Name Entirely' }));
+        await sleep(900);
+        await p.evaluate(() => toggleMusic());
+        if (next === 'song') {
+            await sleep(100);
+            // Another song, still starting when that start wait is over
+            const n = rec.puts.length;
+            await play(p, sp(122));
+            await until(() => rec.puts.length > n);
+            await sleep(900);
+            const x = { first: await barred(r.spotify_id), proxy: await proxyState(p) };
+            check('C77 Play on a song the browser held back before any news of it, then another song, still starting when the start wait Play started is over: the first track isn\'t barred',
+                !x.first, x);
+        } else {
+            await sleep(50);
+            await fire(p, 'autoplay_failed', {});
+            await sleep(1000);
+            const x = { barred: await barred(r.spotify_id), proxy: await proxyState(p), shown: await p.evaluate(() => ytPlayer.getPlayerState()), yt: (await pageState(p)).yt };
+            check('C77b ...and the browser holds the sound back again: it shows paused again, and past the start wait it is neither moved to YouTube nor barred',
+                !x.barred && x.yt.length === 0 && x.proxy.state === 2 && x.shown === 2, x);
+        }
+        await ctx.close();
+    }
+
+    // ---- C78: paused from the lock screen while the track starts, then the
+    // browser holds the sound back before any news of it (a copy Spotify
+    // swapped in without saying so)
+    {
+        const { ctx, p, rec } = await open();
+        await deviceReady(p);
+        const calls = async () => (await pageState(p)).calls.filter(c => c !== 'activate' && c !== 'setVolume');
+        const r = sp(124);
+        await play(p, r);
+        await until(() => rec.puts.length >= 1);
+        await pageUntil(p, () => !spotifyPlayerProxy._loading);
+        await p.evaluate(() => window.__ms.pause());
+        const copy = 'Relinked'.padEnd(22, 'h');
+        await emit(p, st(copy, { loading: true, name: r.title }));
+        await fire(p, 'autoplay_failed', {});
+        await emit(p, st(copy, { paused: true, at: 0, name: r.title }));
+        await sleep(200);
+        const v1 = { proxy: await proxyState(p), shown: await p.evaluate(() => ytPlayer.getPlayerState()) };
+        const c0 = (await calls()).length;
+        await p.evaluate(() => toggleMusic());
+        await sleep(200);
+        await emit(p, st(copy, { at: 1, name: r.title }));
+        await sleep(300);
+        const v2 = { proxy: await proxyState(p), playing: await btnPlaying(p), calls: (await calls()).slice(c0) };
+        check('C78 paused from the lock screen while the track starts, then the browser holds the sound back before any news of it: one Play plays it once Spotify\'s copy starts',
+            v1.shown === 2 && v2.calls.join() === 'resume' && v2.proxy.state === 1 && v2.playing, { v1, v2 });
         await ctx.close();
     }
 

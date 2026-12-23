@@ -355,6 +355,12 @@ class LinkedSpotifyKeepsItsTracksTest extends TestCase
             '503' => fn () => Http::response('upstream connect error', 503),
             'timeout' => fn () => throw new ConnectionException('cURL error 28: Operation timed out'),
             'invalid_client' => fn () => Http::response(['error' => 'invalid_client'], 400),
+            // The app's keys refused as RFC 6749 asks for Basic auth: no
+            // connecting again would help
+            'invalid_client 401' => fn () => Http::response(['error' => 'invalid_client', 'error_description' => 'Invalid client secret'], 401, ['WWW-Authenticate' => 'Basic realm="spotify"']),
+            // A proxy or a captive portal answering for it
+            'no access_token' => fn () => Http::response(['token_type' => 'Bearer'], 200),
+            'error object' => fn () => Http::response(['error' => ['status' => 400, 'message' => 'Bad request']], 400),
         ];
         $this->cached();
         // One fake that answers with $fail: a second Http::fake would only be
@@ -388,6 +394,27 @@ class LinkedSpotifyKeepsItsTracksTest extends TestCase
             $this->assertSame('sp:'.self::TRACK, $song->fresh()->frontendKey(), $label);
         }
         $this->assertSame(array_keys($failures), array_values(array_unique($sent)));
+    }
+
+    public function test_status_a_token_kept_without_a_refresh_token_stops_the_page_asking_for_a_day(): void
+    {
+        // Nothing to refresh it with: only connecting again helps, as when
+        // Spotify won't refresh it, and Spotify isn't asked
+        $user = $this->user(linked: false, tokenOnly: true);
+        // Through the model, as the callback stores it: the column is encrypted
+        $user->spotifyToken->update(['expires_at' => now()->subDay(), 'refresh_token' => '']);
+        Http::fake();
+
+        $this->actingAs($user)->getJson('/spotify?action=status')->assertOk()
+            ->assertExactJson(['configured' => true, 'connected' => false]);
+
+        Http::assertNothingSent();
+        $this->assertTrue($user->fresh()->spotifyLinkUnknown());
+        $this->assertFalse($user->fresh()->shouldAskSpotifyStatus());
+        $this->travel(23)->hours();
+        $this->assertFalse($user->fresh()->shouldAskSpotifyStatus());
+        $this->travel(2)->hours();
+        $this->assertTrue($user->fresh()->shouldAskSpotifyStatus());
     }
 
     public function test_status_spotify_too_busy_to_refresh_the_token_stops_the_page_asking_for_an_hour(): void
@@ -445,7 +472,9 @@ class LinkedSpotifyKeepsItsTracksTest extends TestCase
         $this->assertNull($user->fresh()->spotify_user_id);
         // Not a link: its page stops asking for a day
         $this->assertFalse($user->fresh()->spotifyLinkUnknown());
-        $this->travel(25)->hours();
+        $this->travel(23)->hours();
+        $this->assertFalse($user->fresh()->spotifyLinkUnknown());
+        $this->travel(2)->hours();
         $this->assertTrue($user->fresh()->spotifyLinkUnknown());
     }
 

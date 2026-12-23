@@ -241,6 +241,20 @@ class SpotifyPlaylistReadsTest extends TestCase
         $user = $this->connectedUser();
         $user->spotifyToken()->delete();
         $this->actingAs($user->fresh())->getJson('/spotify?action=playlists')->assertOk()->assertExactJson($notConnected);
+
+        // Kept without a refresh token: nothing to refresh it with, so
+        // connecting again is what helps, and Spotify isn't asked
+        $asked = 0;
+        $answer = function () use (&$asked) {
+            $asked++;
+
+            return Http::response('', 500);
+        };
+        $user = $this->connectedUser();
+        // Through the model, as the callback stores it: the column is encrypted
+        $user->spotifyToken->update(['expires_at' => now()->subMinutes(5), 'refresh_token' => '']);
+        $this->actingAs($user)->getJson('/spotify?action=playlists')->assertOk()->assertExactJson($notConnected);
+        $this->assertSame(0, $asked);
     }
 
     public function test_your_playlists_keeps_the_first_page_when_a_later_one_fails(): void

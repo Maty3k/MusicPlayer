@@ -507,6 +507,10 @@ async function startSpotifyPlayer() {
             // a track of its own): ask for it again, where it was (0 once it
             // ended, unless sought since)
             if ((this._lost || this._state === 0) && this._track) { this.loadVideoById(this._track, this._currentTime); return; }
+            // Spotify went on to a track of its own while this one was
+            // paused (asked from Spotify's app): resuming would play that
+            // one, so ask for this one again, where it was
+            if (this._uri && this._lastUri !== this._uri && this._track) { this.loadVideoById(this._track, this._currentTime); return; }
             // Held back by the browser before any news of the track: it is
             // let through now, so it shows starting again and the start wait
             // counts (a copy this page can't tell is the track goes to
@@ -544,6 +548,9 @@ async function startSpotifyPlayer() {
             // ended: Play asks for it there (playVideo).
             if (this._state === 3) { this._holdSeek = sec; return; }
             if (this._lost || this._state === 0) return;
+            // Sent now: a seek held while it started is spent (a load the
+            // browser held back shows paused before it starts)
+            this._holdSeek = null;
             spotifyQuietly(() => player.seek(sec * 1000));
         },
         setVolume: function(v) { spotifyQuietly(() => player.setVolume(v / 100)); },
@@ -719,9 +726,10 @@ function spotifyStateChanged(proxy, state) {
 
 // The browser held the sound back before any news of this load (a copy
 // Spotify swapped in without saying so counts only once it plays): it shows
-// paused, so Play resumes it
+// paused, so Play resumes it. Not a load given up (its song gone to
+// YouTube): a late start held back there says nothing of the song.
 function spotifyShowHeldBack(proxy) {
-    if (!proxy._heldBack || proxy._state !== 3 || !proxy._track || proxy._uri || proxy._loading) return;
+    if (!proxy._heldBack || !proxy._starting || proxy._state !== 3 || !proxy._track || proxy._uri || proxy._loading) return;
     proxy._hold = false;
     proxy._state = 2;
     if (ytPlayer === proxy) onPlayerStateChange({ data: 2 });
@@ -734,6 +742,10 @@ function spotifyShowHeldBack(proxy) {
 // takes the playback back.
 function spotifyTrackStopped(proxy) {
     if (!proxy || !proxy._track || proxy._loading) return;
+    // On its way to YouTube (no answer by the start wait): it waits for its
+    // match there, so a takeover or the device going away meanwhile changes
+    // nothing, and a pause held for it still holds
+    if (spotifyTrackOnYoutube && spotifyTrackOnYoutube.spotify_id === proxy._track) return;
     const was = proxy._state;
     if (was !== 1 && was !== 2 && was !== 3) return;
     const shown = was === 2 || (was === 3 && proxy._hold);
