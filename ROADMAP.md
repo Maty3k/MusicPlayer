@@ -62,13 +62,30 @@ Last reviewed: 2026-12-21.
       `ERROR_ALERTS_TO` in Laravel Cloud to turn it on. If the emails ever
       get too many or too few, Sentry is the next step.
 
-- [ ] **Spotify's 2026 limits.** A 429 whose error reason is
-      `QUOTA_EXCEEDED` (the Personal tier's quota, shared by everyone using
-      the app) should stop every Spotify read until its Retry-After has
-      passed, rather than each import waiting and trying again. Refresh
-      tokens now expire 6 months after sign-in: on `invalid_grant`, drop
-      the stored token so Settings offers Connect again, instead of imports
-      quietly falling back to the app's own token.
+- [ ] **Spotify's 2026 limits** (developer.spotify.com, the Personal
+      tier's rate-limit, access-token and refresh-token pages):
+      - A 429 whose error reason is `QUOTA_EXCEEDED` (the Personal tier's
+        quota, shared by everyone using the app) should stop every Spotify
+        read until its Retry-After has passed, `SpotifyApi::get()` included
+        (it turns a 429 into "not connected" or an empty list today), with
+        a message instead of a silent failure.
+      - Spend less of that quota: keep each mirror's `snapshot_id` (the
+        playlist's version, in `/me/playlists`) and skip re-reading
+        playlists that haven't changed.
+      - A 401: refresh the token (or fetch a new app token) and try once
+        more, as Spotify asks; today a revoked token just reads as none.
+      - Refresh tokens expire 6 months after sign-in. On `invalid_grant`,
+        drop the stored token so Settings offers Connect again, and say so
+        where an import fails: today `userToken()` gives null and playlist
+        reads quietly fall back to the app's own token, which Spotify's
+        docs say can't read a playlist's songs.
+      - Link accounts by `account_id` from `/v1/me` rather than `id`:
+        Spotify says the user id is not for account linking and the
+        account id never changes. Accounts made by "Continue with Spotify"
+        are found only by `spotify_user_id`.
+      - `user-read-email` and `user-read-private` give nothing on the
+        Personal tier; drop them once it's clear the Web Playback SDK
+        doesn't need them.
 
 ## Later: make it easier to change
 
@@ -113,13 +130,36 @@ Last reviewed: 2026-12-21.
       work only for the app owner (who needs Premium) and up to 5 accounts
       added in the dashboard's User Management; for anyone else every
       request with their token answers 403. Either stay on it and say so
-      where Spotify is offered, or apply for Spotify's Business tier. Before
-      deciding, check with the app's keys (locally, never pasting the
-      secret anywhere) whether its own token, the one used for visitors
-      without Spotify linked, still reads a public playlist's details and
-      `/items`, and whether `/users/{id}/playlists` (the profile import)
-      still answers: if not, those imports work only for the allowed
-      accounts.
+      where Spotify is offered, or apply for Spotify's Business tier.
+      Spotify's docs say the app's own token (used for accounts without
+      Spotify linked) can read a playlist's details but not its songs
+      (`/items` needs `playlist-read-private`), so link imports would work
+      only for the allowed accounts: they now say "Spotify didn't share
+      this playlist's songs" when refused. Check with the app's keys
+      (locally, never pasting the secret anywhere) whether that holds, and
+      whether `/users/{id}/playlists` (the profile import) still answers:
+      Spotify postponed removing endpoints for apps made before
+      11 February 2026, with no new date.
+- [ ] **Spotify's Developer Policy from 7 January 2027**
+      (developer.spotify.com/personal/documentation/policy). Read it
+      before then; these rules touch how the app works today:
+      - I.1.2: when someone disconnects Spotify, delete their personal
+        data within five days. Disconnect deletes only the token; the
+        mirrored Liked Songs and playlists stay. Whether copies of
+        playlists count as personal data isn't said.
+      - III.5: no product "integrated with streams or any other content
+        from another service". Spotify songs play from YouTube matches.
+      - III.9: no transfer of Spotify data to another service, except a
+        user's own personal data or "the metadata of the user's own
+        playlists". Looking up YouTube matches for someone else's playlist
+        (a pasted link, a profile import) is outside that.
+      - III.7: no segueing, mixing or overlapping Spotify audio with other
+        audio. Crossfade fades one song out and the next in on one player,
+        never both at once; whether that is a "segue" when one of the two
+        streams from Spotify is worth a look (or turn it off for those).
+      - II.4 and II.5: attribute Spotify, link back to the album or
+        playlist, and show cover art and metadata while a Spotify song
+        plays.
 
 ## Ideas (not committed to)
 

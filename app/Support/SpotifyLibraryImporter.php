@@ -170,13 +170,13 @@ class SpotifyLibraryImporter
             }
             $items = is_array($data['items'] ?? null) ? $data['items'] : [];
             // Offset 0 empties the mirror before it fills it again, so its
-            // first page must be a list of songs: not entries none of which
-            // carries one (a shape this code doesn't read), nor none at all
+            // first page must be one this code reads: not entries of a shape
+            // it doesn't know (SpotifyApi::entriesUnreadable), nor none at all
             // from a playlist that has some (Spotify withholding them).
-            // Retrying later beats a mirror emptied by mistake. (A later page
-            // of empty entries is songs Spotify no longer has: skipped.)
+            // Retrying later beats a mirror emptied by mistake. (Songs Spotify
+            // no longer has come as empty entries, and are skipped.)
             if ($offset === 0 && $page === 0
-                && ($items === [] ? (int) ($data['total'] ?? 0) > 0 : ! SpotifyApi::entriesCarrySongs($items))) {
+                && ($items === [] ? (int) ($data['total'] ?? 0) > 0 : SpotifyApi::entriesUnreadable($items))) {
                 Log::warning('Spotify sent no songs for a library source', [
                     'kind' => $kind, 'id' => $id, 'offset' => $cursor, 'entries' => count($items), 'total' => $data['total'] ?? null,
                 ]);

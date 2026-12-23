@@ -308,7 +308,7 @@ class SpotifyController extends Controller
         try {
             $info = $this->spotify->getPage(SpotifyApi::API_URL.'/playlists/'.rawurlencode($playlistId), $token, [
                 'fields' => 'name,images,owner.id',
-            ]);
+            ], $status);
         } catch (SpotifyRateLimited $e) {
             return response()->json([
                 'success' => false,
@@ -317,7 +317,9 @@ class SpotifyController extends Controller
             ]);
         }
         if (! $info) {
-            return response()->json(['success' => false, 'error' => 'Could not fetch playlist — is it public?']);
+            return response()->json(['success' => false, 'error' => in_array($status, [401, 403], true)
+                ? 'Spotify didn’t let this app read that playlist.'
+                : 'Could not fetch playlist — is it public?']);
         }
         // Spotify keeps the songs of its own playlists from apps on its
         // Personal tier (their items answer 404): say so without asking
@@ -328,28 +330,14 @@ class SpotifyController extends Controller
             ]);
         }
 
-        ['songs' => $songs, 'complete' => $complete, 'retryAfter' => $retryAfter, 'total' => $listed] = $this->fetchPlaylistTracks($playlistId, $token);
-        $playlistTotal = $listed ?? count($songs);
+        $read = $this->fetchPlaylistTracks($playlistId, $token);
+        ['songs' => $songs, 'complete' => $complete] = $read;
+        $playlistTotal = $read['total'] ?? count($songs);
 
-        // Spotify was busy or unreachable before any songs came back: that's
-        // "try again", not a verdict on the playlist.
-        if (! $complete && $songs === []) {
-            return response()->json([
-                'success' => false,
-                'error' => $retryAfter > 0
-                    ? "Spotify is busy right now. Try again in {$retryAfter} seconds."
-                    : 'Couldn’t read this playlist’s songs from Spotify. Try again in a minute, or paste the songs as a list.',
-                'retry_after' => $retryAfter,
-            ]);
-        }
-
-        // A playlist Spotify can show can still come back with none of its
-        // songs (withheld, or none of them playable): say that, not "0 songs"
-        if ($songs === [] && $playlistTotal > 0) {
-            return response()->json([
-                'success' => false,
-                'error' => 'Spotify didn’t share this playlist’s songs with this app. Paste the songs as a list instead.',
-            ]);
+        // No songs: say why, not "0 songs"
+        $why = $this->noSongsReason($read, ' Paste the songs as a list instead.');
+        if ($why !== null) {
+            return response()->json(['success' => false, 'error' => $why, 'retry_after' => $read['retryAfter']]);
         }
 
         return response()->json([
@@ -382,22 +370,14 @@ class SpotifyController extends Controller
             return response()->json(['success' => false, 'error' => 'Not authenticated']);
         }
 
-        ['songs' => $songs, 'complete' => $complete, 'retryAfter' => $retryAfter, 'total' => $listed] = $this->fetchPlaylistTracks($playlistId, $token);
+        $read = $this->fetchPlaylistTracks($playlistId, $token);
         // Nothing read: say why rather than show an empty list
-        if ($songs === [] && ! $complete) {
-            return response()->json([
-                'success' => false,
-                'error' => $retryAfter > 0
-                    ? "Spotify is busy right now. Try again in {$retryAfter} seconds."
-                    : 'Couldn’t read this playlist’s songs from Spotify.',
-                'retry_after' => $retryAfter,
-            ]);
-        }
-        if ($songs === [] && ($listed ?? 0) > 0) {
-            return response()->json(['success' => false, 'error' => 'Spotify didn’t share this playlist’s songs with this app.']);
+        $why = $this->noSongsReason($read, '');
+        if ($why !== null) {
+            return response()->json(['success' => false, 'error' => $why, 'retry_after' => $read['retryAfter']]);
         }
 
-        return response()->json(['success' => true, 'songs' => $songs]);
+        return response()->json(['success' => true, 'songs' => $read['songs']]);
     }
 
     // ============================================================
@@ -418,26 +398,32 @@ class SpotifyController extends Controller
      * preferring covers >= 300px. Local files, podcast episodes and songs
      * Spotify no longer has stay behind (SpotifyApi::entryTrack). `complete`
      * is false when a page failed (rate limit, error, timeout) rather than the
-     * list ending, or the first page wasn't a list of songs; `retryAfter` is
-     * Spotify's wait, if it gave one; `total` is how many entries Spotify
-     * says the playlist has (null if it didn't say).
+     * list ending, or the first page had a shape this code doesn't read;
+     * `refused` is true when Spotify said no (401, 403, 404: for this app,
+     * this playlist's songs aren't to be read); `retryAfter` is Spotify's
+     * wait, if it gave one; `total` is how many entries Spotify says the
+     * playlist has (null if it didn't say), and `entries` how many it sent,
+     * songs or not.
      *
-     * @return array{songs: array<int, array<string, mixed>>, complete: bool, retryAfter: int, total: int|null}
+     * @return array{songs: array<int, array<string, mixed>>, complete: bool, refused: bool, retryAfter: int, total: int|null, entries: int}
      */
     private function fetchPlaylistTracks(string $playlistId, string $token): array
     {
         $songs = [];
         $offset = 0;
         $complete = true;
+        $refused = false;
         $retryAfter = 0;
         $total = null;
+        $entries = 0;
 
         do {
+            $status = 0;
             try {
                 $data = $this->spotify->getPage(SpotifyApi::playlistItemsUrl($playlistId), $token, [
                     'offset' => $offset,
                     'limit' => 100,
-                ]);
+                ], $status);
             } catch (SpotifyRateLimited $e) {
                 $data = null;
                 $retryAfter = $e->retryAfter;
@@ -445,6 +431,7 @@ class SpotifyController extends Controller
             // A failed page (429, 5xx, timeout) is not the end of the list.
             if ($data === null) {
                 $complete = false;
+                $refused = in_array($status, [401, 403, 404], true);
                 break;
             }
             if ($offset === 0 && is_numeric($data['total'] ?? null)) {
@@ -453,13 +440,13 @@ class SpotifyController extends Controller
             if (empty($data['items']) || ! is_array($data['items'])) {
                 break;
             }
-            // Entries none of which carries a song: a shape this code doesn't
-            // read. Not "an empty playlist".
-            if ($offset === 0 && ! SpotifyApi::entriesCarrySongs($data['items'])) {
-                Log::warning('Spotify sent no songs for a linked playlist', ['entries' => count($data['items']), 'total' => $total]);
+            // Entries of a shape this code doesn't read: not "an empty playlist"
+            if ($offset === 0 && SpotifyApi::entriesUnreadable($data['items'])) {
+                Log::warning('Spotify sent a linked playlist in a shape this app does not read', ['entries' => count($data['items']), 'total' => $total]);
                 $complete = false;
                 break;
             }
+            $entries += count($data['items']);
 
             foreach ($data['items'] as $item) {
                 $t = SpotifyApi::entryTrack($item);
@@ -495,6 +482,38 @@ class SpotifyController extends Controller
             $offset += 100;
         } while (! empty($data['next']));
 
-        return ['songs' => $songs, 'complete' => $complete, 'retryAfter' => $retryAfter, 'total' => $total];
+        return ['songs' => $songs, 'complete' => $complete, 'refused' => $refused, 'retryAfter' => $retryAfter, 'total' => $total, 'entries' => $entries];
+    }
+
+    /**
+     * Why a playlist read (fetchPlaylistTracks) gave no songs, or null when it
+     * gave some (or the playlist is empty). $after ends the sentences that
+     * aren't "try again".
+     *
+     * @param  array{songs: array<int, array<string, mixed>>, complete: bool, refused: bool, retryAfter: int, total: int|null, entries: int}  $read
+     */
+    private function noSongsReason(array $read, string $after): ?string
+    {
+        if ($read['songs'] !== []) {
+            return null;
+        }
+        if ($read['retryAfter'] > 0) {
+            return "Spotify is busy right now. Try again in {$read['retryAfter']} seconds.";
+        }
+        // Spotify said no (for an app token, its Personal tier says a
+        // playlist's songs need a signed-in account's permission), or sent
+        // none of a playlist that has some
+        if ($read['refused'] || ($read['complete'] && $read['entries'] === 0 && ($read['total'] ?? 0) > 0)) {
+            return 'Spotify didn’t share this playlist’s songs with this app.'.$after;
+        }
+        if (! $read['complete']) {
+            return 'Couldn’t read this playlist’s songs from Spotify. Try again in a minute'.($after === '' ? '.' : ', or paste the songs as a list.');
+        }
+        // Entries, but none a song that can come here
+        if ($read['entries'] > 0) {
+            return 'None of this playlist’s songs can come here: it holds only local files, podcast episodes or songs Spotify no longer has.';
+        }
+
+        return null;
     }
 }

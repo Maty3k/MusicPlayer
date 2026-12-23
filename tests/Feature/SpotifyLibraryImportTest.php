@@ -465,7 +465,7 @@ class SpotifyLibraryImportTest extends TestCase
         // GET /playlists/{id}/tracks is gone for apps on Spotify's Personal tier
         Http::assertSent(fn (Request $request) => str_contains($request->url(), '/v1/playlists/pl1/items')
             && $request['limit'] === 100 && ! isset($request['fields']));
-        Http::assertNotSent(fn (Request $request) => str_contains($request->url(), '/tracks') && ! str_contains($request->url(), '/me/tracks'));
+        Http::assertNotSent(fn (Request $request) => preg_match('#/v1/playlists/[^/?]+/tracks#', $request->url()) === 1);
     }
 
     public function test_entries_spotify_left_empty_are_skipped(): void
@@ -498,6 +498,23 @@ class SpotifyLibraryImportTest extends TestCase
             ->postJson('/spotify-library', ['action' => 'import', 'kind' => 'playlist', 'id' => 'pl1', 'offset' => 0])
             ->assertOk()
             ->assertJson(['success' => true, 'done' => true, 'imported' => 100, 'next_offset' => 102]);
+    }
+
+    public function test_a_first_page_of_songs_spotify_no_longer_has_is_read_not_refused(): void
+    {
+        // Spotify: "An item can also be null … Skip those items." A playlist
+        // whose first 100 songs are all gone must still sync, not fail forever.
+        $entries = array_fill(0, 100, ['is_local' => false, 'item' => null]);
+        $entries[] = $this->item('t1', 'Still Here');
+        $this->fakeLibrary([], [['id' => 'pl1', 'name' => 'Old Mix', 'items' => ['total' => 101]]], ['pl1' => $entries]);
+        $user = $this->connectedUser();
+
+        $this->actingAs($user)
+            ->postJson('/spotify-library', ['action' => 'import', 'kind' => 'playlist', 'id' => 'pl1', 'offset' => 0])
+            ->assertOk()
+            ->assertJson(['success' => true, 'done' => true, 'imported' => 1]);
+
+        $this->assertSame(['Still Here'], $user->playlists()->where('slug', 'spotify-pl1')->firstOrFail()->songs()->pluck('title')->all());
     }
 
     public function test_a_resync_whose_first_page_has_no_songs_in_it_leaves_the_mirror_alone(): void

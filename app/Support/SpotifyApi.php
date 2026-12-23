@@ -69,19 +69,26 @@ class SpotifyApi
     }
 
     /**
-     * Whether a page of entries carries any song at all (playable or not):
-     * one that carries none has a shape this code doesn't read, or Spotify
-     * left every entry empty. Either way it is no list of songs to mirror.
+     * Whether a page of playlist or saved-track entries has a shape this code
+     * doesn't read: entries, none of them with an "item" or "track" key. A
+     * song Spotify no longer has still comes as one of those keys, empty
+     * (Spotify: "An item can also be null … Skip those items"), and an entry
+     * that is null itself says nothing either way.
      */
-    public static function entriesCarrySongs(array $entries): bool
+    public static function entriesUnreadable(array $entries): bool
     {
+        $seen = false;
         foreach ($entries as $entry) {
-            if (is_array($entry) && (is_array($entry['item'] ?? null) || is_array($entry['track'] ?? null))) {
-                return true;
+            if (! is_array($entry)) {
+                continue;
             }
+            if (array_key_exists('item', $entry) || array_key_exists('track', $entry)) {
+                return false;
+            }
+            $seen = true;
         }
 
-        return false;
+        return $seen;
     }
 
     /**
@@ -182,14 +189,17 @@ class SpotifyApi
      * GET for paged library reads. Unlike get(), a 429 surfaces as a
      * SpotifyRateLimited exception (with Spotify's Retry-After) so a long
      * import can pause and resume instead of silently dropping a page.
+     * $status gets the HTTP status (0 when Spotify couldn't be reached).
      */
-    public function getPage(string $url, string $token, array $query = []): ?array
+    public function getPage(string $url, string $token, array $query = [], ?int &$status = null): ?array
     {
+        $status = 0;
         try {
             $response = Http::withToken($token)->timeout(15)->get($url, $query);
         } catch (ConnectionException) {
             return null;
         }
+        $status = $response->status();
 
         if ($response->status() === 429) {
             throw new SpotifyRateLimited(max(1, (int) $response->header('Retry-After')));
