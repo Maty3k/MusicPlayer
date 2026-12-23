@@ -49,7 +49,7 @@ class AppBuild
      * maker's functions) and its let and const only once it has run. The
      * comment at the top of each file says what script.js uses.
      */
-    public const SCRIPT = ['resources/js/gif-maker.js', 'resources/js/script.js'];
+    public const SCRIPT = ['resources/js/gif-maker.js', 'resources/js/song-scanner.js', 'resources/js/script.js'];
 
     /** The build's number: a Unix time. */
     public static function id(): int

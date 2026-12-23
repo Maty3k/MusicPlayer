@@ -102,6 +102,7 @@ Last reviewed: 2026-12-21.
       joined into one script, `/js/script.js`, so it never runs pieces of
       two builds together.
       - [x] The GIF maker → `resources/js/gif-maker.js`.
+      - [x] The Song Scanner → `resources/js/song-scanner.js`.
 - [ ] **Slim `resources/views/music/player.blade.php` (2.5k lines)** into
       Blade components or partials that match the JS pieces above.
 - [ ] **Split `MusicController` (1.3k lines)** by job: playlists, songs, and
