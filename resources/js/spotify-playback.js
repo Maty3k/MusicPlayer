@@ -278,14 +278,7 @@ async function startSpotifyPlayer() {
         // count against it. A seek asked for while it started still goes
         // there as it loads (v1.10 says autoplay_failed before that).
         proxy._heldBack = true;
-        // Held back before any news of this load (a copy Spotify swapped in
-        // without saying so counts only once it plays): it shows paused, so
-        // Play resumes it
-        if (proxy._state === 3 && proxy._track && !proxy._uri && !proxy._loading) {
-            proxy._hold = false;
-            proxy._state = 2;
-            if (ytPlayer === proxy) onPlayerStateChange({ data: 2 });
-        }
+        spotifyShowHeldBack(proxy);
         if (ytPlayer === proxy) showPlayBlockedHint();
     });
 
@@ -331,8 +324,10 @@ async function startSpotifyPlayer() {
         loadVideoById: async function(spotifyId, startSeconds) {
             // The track Spotify plays here, asked for again (Jump back in, a
             // search hit, its row): it starts over on the play Spotify holds.
-            // A new request would leave that play's news to pass for the new one's.
-            if (spotifyId === this._track && this._uri && !this._lost && !this._loading
+            // A new request would leave that play's news to pass for the new
+            // one's. Not once Spotify went on to a track of its own (asked
+            // elsewhere): that one isn't the track.
+            if (spotifyId === this._track && this._uri && this._lastUri === this._uri && !this._lost && !this._loading
                 && (this._state === 1 || this._state === 2) && ytPlayer === this) {
                 this._seq = songRequestSeq;
                 this.seekTo(startSeconds > 0 ? startSeconds : 0);
@@ -368,9 +363,16 @@ async function startSpotifyPlayer() {
             // The page shows it starting, as it does a YouTube video buffering
             if (ytPlayer === this) onPlayerStateChange({ data: 3 });
             // No answer at all for a while (a stalled connection: neither the
-            // token nor Spotify answers): from YouTube this time, as no answer
+            // token nor Spotify answers): from YouTube this time, as no
+            // answer. The load is given up first, so a late answer, the 404's
+            // second try or a late token's request starts nothing on Spotify.
             setTimeout(() => {
-                if (this._loading && wanted() && current()) spotifyCouldNotPlay(spotifyId, this, false);
+                if (this._loading && wanted() && current()) {
+                    this._loads++;
+                    this._loading = false;
+                    this._starting = false;
+                    spotifyCouldNotPlay(spotifyId, this, false);
+                }
             }, spotifyStartWaitMs);
             const t = await getSpotifyToken();
             let started = false;
@@ -417,6 +419,10 @@ async function startSpotifyPlayer() {
                 // one) may be answered before Spotify starts it anew.
                 spotifyQuietly(() => player.getCurrentState().then(s => {
                     if (s && wanted() && current() && !spotifyStateIsEnd(s)) spotifyStateChanged(this, s);
+                }).finally(() => {
+                    // The browser held the sound back while the request was
+                    // on its way (autoplay_failed came first)
+                    if (wanted() && current()) spotifyShowHeldBack(this);
                 }));
                 // A track that never loads (Spotify skipped it, or it is stuck)
                 // is one Spotify won't play, as one it said it couldn't (not
@@ -501,6 +507,20 @@ async function startSpotifyPlayer() {
             // a track of its own): ask for it again, where it was (0 once it
             // ended, unless sought since)
             if ((this._lost || this._state === 0) && this._track) { this.loadVideoById(this._track, this._currentTime); return; }
+            // Held back by the browser before any news of the track: it is
+            // let through now, so it shows starting again and the start wait
+            // counts (a copy this page can't tell is the track goes to
+            // YouTube, as it does when the browser lets the sound through)
+            if (this._heldBack && this._starting && !this._uri && this._track) {
+                this._heldBack = false;
+                this._state = 3;
+                if (ytPlayer === this) onPlayerStateChange({ data: 3 });
+                const loads = this._loads;
+                const id = this._track;
+                setTimeout(() => {
+                    if (this._loads === loads && this._starting && !this._heldBack && ytPlayer === this && current()) spotifyCouldNotPlay(id, this);
+                }, spotifyStartWaitMs);
+            }
             spotifyQuietly(() => player.resume());
         },
         pauseVideo: function() {
@@ -611,6 +631,13 @@ function spotifyStateChanged(proxy, state) {
     }
     // The track from before, while this one's request is on its way
     if (proxy._loading) return;
+    // Its song goes to YouTube for this play (Spotify gave up on it), its
+    // match still being looked up: a start on Spotify anyway (a late
+    // answer) stops, and says nothing here
+    if (spotifyTrackOnYoutube && spotifyTrackOnYoutube.spotify_id === proxy._track) {
+        if (!state.paused) spotifyQuietly(() => proxy._player.pause());
+        return;
+    }
 
     let ours = spotifyIsProxyTrack(proxy, state);
     // Another copy of the track (relinked: another id) that Spotify doesn't
@@ -690,6 +717,16 @@ function spotifyStateChanged(proxy, state) {
     }
 }
 
+// The browser held the sound back before any news of this load (a copy
+// Spotify swapped in without saying so counts only once it plays): it shows
+// paused, so Play resumes it
+function spotifyShowHeldBack(proxy) {
+    if (!proxy._heldBack || proxy._state !== 3 || !proxy._track || proxy._uri || proxy._loading) return;
+    proxy._hold = false;
+    proxy._state = 2;
+    if (ytPlayer === proxy) onPlayerStateChange({ data: 2 });
+}
+
 // Spotify let go of the page's track by itself (not_ready, or another device
 // took over) while it played, was paused or was starting: it shows paused,
 // and Play asks for it again (playVideo), as Spotify's player holds nothing
@@ -748,13 +785,12 @@ async function getSpotifyToken() {
 }
 
 // Settings → Spotify: the account as Spotify sees it now. It can tell the
-// page that Spotify is linked (connected in another tab since, or a link
-// from before the server knew whose Spotify account it is, which it learns
+// page that Spotify is linked (connected in another tab since, or a
+// connection whose Spotify account the server didn't know, which it learns
 // now: the page asks as it loads, spotifyLinkUnknown) and, where Spotify
 // still says so, that it is Premium; it never takes either back
-// (Disconnect does). A connection that isn't a link (that Spotify account
-// is linked to another account here) shows in Settings, for imports, but
-// doesn't stream.
+// (Disconnect does). A connection Spotify answers for is a link once it
+// says whose account it is (User::hasLinkedSpotify).
 async function checkSpotifyStatus() {
     // No Spotify on this server: no card, nothing to ask
     if (typeof spotifyOn !== 'undefined' && !spotifyOn) return;

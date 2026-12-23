@@ -6,6 +6,7 @@ use App\Models\Song;
 use App\Models\User;
 use App\Models\YoutubeMatch;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
@@ -171,6 +172,21 @@ class LinkedSpotifyKeepsItsTracksTest extends TestCase
         Http::assertNothingSent();
     }
 
+    public function test_a_users_spotify_tokens_never_go_with_it_into_an_array_or_json(): void
+    {
+        // The page loads the token onto the signed-in user (hasLinkedSpotify):
+        // a copy of the user turned into an array or JSON mustn't carry it
+        $user = $this->user(linked: true);
+        $this->assertTrue($user->hasLinkedSpotify());
+        $this->assertTrue($user->relationLoaded('spotifyToken'));
+
+        $token = $user->toArray()['spotify_token'];
+        $this->assertArrayNotHasKey('access_token', $token);
+        $this->assertArrayNotHasKey('refresh_token', $token);
+        $this->assertStringNotContainsString('secret-access-token', $user->toJson());
+        $this->assertStringNotContainsString('secret-refresh-token', $user->toJson());
+    }
+
     public function test_without_spotify_on_the_server_no_page_says_linked_or_looks_for_a_link(): void
     {
         $user = $this->user(linked: true);
@@ -220,7 +236,11 @@ class LinkedSpotifyKeepsItsTracksTest extends TestCase
         // spotify_user_id, which only connecting or signing in sets
         $this->assertNull($user->fresh()->spotify_user_id);
         // ...for a month, then its page asks again
-        $this->travel(31)->days();
+        $this->travel(29)->days();
+        $this->assertTrue($user->fresh()->hasLinkedSpotify());
+        $this->assertFalse($user->fresh()->shouldAskSpotifyStatus());
+        $this->travel(2)->days();
+        $this->assertFalse($user->fresh()->hasLinkedSpotify());
         $this->assertTrue($user->fresh()->spotifyLinkUnknown());
         $this->assertTrue($user->fresh()->shouldAskSpotifyStatus());
     }
@@ -321,24 +341,96 @@ class LinkedSpotifyKeepsItsTracksTest extends TestCase
         $this->resolve($user->fresh())->assertJson(['saved' => false]);
         $this->assertSame('sp:'.self::TRACK, $song->fresh()->frontendKey());
         // ...and it asks again the next day
-        $this->travel(25)->hours();
+        $this->travel(23)->hours();
+        $this->assertFalse($user->fresh()->shouldAskSpotifyStatus());
+        $this->travel(2)->hours();
+        $this->assertTrue($user->fresh()->shouldAskSpotifyStatus());
+    }
+
+    public function test_status_spotify_failing_to_refresh_the_token_just_then_asks_again_at_the_next_page(): void
+    {
+        // Spotify's token service answering 503 once, or not in time: the next
+        // refresh may well work, so nothing waits a day
+        $failures = [
+            '503' => fn () => Http::response('upstream connect error', 503),
+            'timeout' => fn () => throw new ConnectionException('cURL error 28: Operation timed out'),
+            'invalid_client' => fn () => Http::response(['error' => 'invalid_client'], 400),
+        ];
+        $this->cached();
+        // One fake that answers with $fail: a second Http::fake would only be
+        // asked after the first, which answers every request
+        $fail = null;
+        $current = '';
+        $sent = [];
+        Http::fake(function ($request) use (&$fail, &$current, &$sent) {
+            if (! str_contains($request->url(), 'accounts.spotify.com')) {
+                return Http::response('', 404);
+            }
+            $sent[] = $current;
+
+            return $fail();
+        });
+        foreach ($failures as $label => $answer) {
+            $fail = $answer;
+            $current = $label;
+            $user = $this->user(linked: false, tokenOnly: true);
+            $user->spotifyToken()->update(['expires_at' => now()->subMinutes(5)]);
+            $song = $this->mix($user);
+
+            $this->actingAs($user)->getJson('/spotify?action=status')->assertOk()
+                ->assertExactJson(['configured' => true, 'connected' => false]);
+
+            $this->assertTrue($user->fresh()->spotifyLinkUnknown(), $label);
+            $this->assertTrue($user->fresh()->shouldAskSpotifyStatus(), $label);
+            $this->actingAs($user->fresh())->get('/')->assertOk()->assertSee('const spotifyLinkUnknown = true;', false);
+            // Its tracks keep their keys meanwhile
+            $this->resolve($user->fresh())->assertJson(['saved' => false]);
+            $this->assertSame('sp:'.self::TRACK, $song->fresh()->frontendKey(), $label);
+        }
+        $this->assertSame(array_keys($failures), array_values(array_unique($sent)));
+    }
+
+    public function test_status_spotify_too_busy_to_refresh_the_token_stops_the_page_asking_for_an_hour(): void
+    {
+        $user = $this->user(linked: false, tokenOnly: true);
+        $user->spotifyToken()->update(['expires_at' => now()->subMinutes(5)]);
+        Http::fake(['accounts.spotify.com/*' => Http::response('', 429, ['Retry-After' => '30'])]);
+
+        $this->actingAs($user)->getJson('/spotify?action=status')->assertOk()
+            ->assertExactJson(['configured' => true, 'connected' => false]);
+
+        $this->assertTrue($user->fresh()->spotifyLinkUnknown());
+        $this->travel(59)->minutes();
+        $this->assertFalse($user->fresh()->shouldAskSpotifyStatus());
+        $this->travel(2)->minutes();
         $this->assertTrue($user->fresh()->shouldAskSpotifyStatus());
     }
 
     public function test_status_spotify_refusing_the_token_or_asking_for_fewer_requests_stops_the_page_asking_for_an_hour(): void
     {
+        // One fake that answers with $status: a second Http::fake would only
+        // be asked after the first, which answers every request
+        $status = 0;
+        $sent = [];
+        Http::fake(['api.spotify.com/v1/me' => function () use (&$status, &$sent) {
+            $sent[] = $status;
+
+            return Http::response(['error' => ['status' => $status, 'message' => 'No']], $status);
+        }]);
         foreach ([401, 429] as $status) {
             $user = $this->user(linked: false, tokenOnly: true);
-            Http::fake(['api.spotify.com/v1/me' => Http::response(['error' => ['status' => $status, 'message' => 'No']], $status)]);
 
             $this->actingAs($user)->getJson('/spotify?action=status')->assertOk()
                 ->assertExactJson(['configured' => true, 'connected' => false]);
 
             $this->assertTrue($user->fresh()->spotifyLinkUnknown(), "status $status");
             $this->assertFalse($user->fresh()->shouldAskSpotifyStatus(), "status $status");
-            $this->travel(61)->minutes();
+            $this->travel(59)->minutes();
+            $this->assertFalse($user->fresh()->shouldAskSpotifyStatus(), "status $status");
+            $this->travel(2)->minutes();
             $this->assertTrue($user->fresh()->shouldAskSpotifyStatus(), "status $status");
         }
+        $this->assertSame([401, 429], $sent);
     }
 
     public function test_status_keeps_the_token_when_spotify_refuses_it(): void

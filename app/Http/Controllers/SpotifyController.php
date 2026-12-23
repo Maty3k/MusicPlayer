@@ -248,13 +248,19 @@ class SpotifyController extends Controller
         }
 
         $user = $request->user();
-        $token = $this->spotify->userToken($user);
+        $token = $this->spotify->userToken($user, $failure);
         if ($token === null) {
-            // A stored token Spotify won't refresh (access taken back under
-            // the Spotify account's Apps): a link the server doesn't know
-            // stays unknown, but its pages stop asking for a day
+            // A link the server doesn't know stays unknown. Spotify won't
+            // refresh its token (access taken back under the Spotify
+            // account's Apps): its pages stop asking for a day; Spotify asked
+            // for fewer requests: for an hour. Spotify couldn't just then
+            // (unreachable, a 5xx): the next page asks again.
             if ($user->spotifyLinkUnknown()) {
-                $user->noteAskSpotifyLater(24 * 60);
+                if ($failure === 'refused') {
+                    $user->noteAskSpotifyLater(24 * 60);
+                } elseif ($failure === 'busy') {
+                    $user->noteAskSpotifyLater(60);
+                }
             }
 
             return response()->json(['configured' => true, 'connected' => false]);
@@ -267,9 +273,9 @@ class SpotifyController extends Controller
             return response()->json([
                 'configured' => true,
                 'connected' => true,
-                // Playing through Spotify is for the account this Spotify
-                // account is linked to (User::hasLinkedSpotify); a connection
-                // that isn't a link still imports
+                // Playing through Spotify is for a connection whose Spotify
+                // account is known (User::hasLinkedSpotify): just learned, if
+                // it wasn't. Only one Spotify turned away isn't a link.
                 'linked' => $user->hasLinkedSpotify(),
                 'user' => [
                     'name' => $profile['display_name'] ?? '',
@@ -325,9 +331,15 @@ class SpotifyController extends Controller
     // ============================================================
     private function playlists(Request $request): JsonResponse
     {
-        $token = $this->spotify->userToken($request->user());
+        $token = $this->spotify->userToken($request->user(), $failure);
         if ($token === null) {
-            return response()->json(['success' => false, 'error' => 'Not connected']);
+            // No connection, or one Spotify won't refresh: connecting again
+            // helps. Spotify failing or busy just then: trying again does.
+            if ($failure === null || $failure === 'refused') {
+                return response()->json(['success' => false, 'error' => 'Not connected', 'refused' => true]);
+            }
+
+            return response()->json(['success' => false, 'error' => 'Could not read your Spotify playlists.', 'refused' => false]);
         }
 
         $playlists = [];

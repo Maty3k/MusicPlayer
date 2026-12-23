@@ -96,8 +96,9 @@ class SpotifyResolveController extends Controller
         // A linked account's Spotify track keeps its key (see the class
         // comment), whatever the page asked: a page from before this rule, or
         // one whose Spotify player hasn't said yet. So does one whose link
-        // isn't known yet: its page's status request, on its way as this
-        // one is, learns it. Title-only songs still keep their match.
+        // isn't known yet, whether or not its page asks Spotify's status now
+        // (it may be waiting to ask again: User::noteAskSpotifyLater).
+        // Title-only songs still keep their match.
         $user = $request->user();
         if ($spotifyId !== '' && ($user->hasLinkedSpotify() || $user->spotifyLinkUnknown())) {
             return false;
