@@ -264,6 +264,12 @@ class SpotifyController extends Controller
                 'limit' => 50,
             ]);
             if (! $data || empty($data['items'])) {
+                // Spotify gave nothing at all for the first page (it refused,
+                // as its Personal tier does for an account the app's owner
+                // hasn't added, or failed): said so, rather than "no playlists"
+                if (! $data && $offset === 0) {
+                    return response()->json(['success' => false, 'error' => 'Could not read your Spotify playlists.']);
+                }
                 break;
             }
             foreach ($data['items'] as $pl) {
@@ -312,7 +318,7 @@ class SpotifyController extends Controller
         } catch (SpotifyRateLimited $e) {
             return response()->json([
                 'success' => false,
-                'error' => "Spotify is busy right now. Try again in {$e->retryAfter} seconds.",
+                'error' => self::busyMessage($e->retryAfter),
                 'retry_after' => $e->retryAfter,
             ]);
         }
@@ -485,6 +491,12 @@ class SpotifyController extends Controller
         return ['songs' => $songs, 'complete' => $complete, 'refused' => $refused, 'retryAfter' => $retryAfter, 'total' => $total, 'entries' => $entries];
     }
 
+    /** Spotify's 429, with the wait it gave (Retry-After, in seconds). */
+    private static function busyMessage(int $seconds): string
+    {
+        return 'Spotify is busy right now. Try again in '.$seconds.($seconds === 1 ? ' second.' : ' seconds.');
+    }
+
     /**
      * Why a playlist read (fetchPlaylistTracks) gave no songs, or null when it
      * gave some (or the playlist is empty). $after ends the sentences that
@@ -498,7 +510,7 @@ class SpotifyController extends Controller
             return null;
         }
         if ($read['retryAfter'] > 0) {
-            return "Spotify is busy right now. Try again in {$read['retryAfter']} seconds.";
+            return self::busyMessage($read['retryAfter']);
         }
         // Spotify said no (it may refuse the app's own token, used for
         // accounts without Spotify linked: its docs list a signed-in

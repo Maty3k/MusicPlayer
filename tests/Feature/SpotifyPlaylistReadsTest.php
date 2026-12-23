@@ -176,6 +176,44 @@ class SpotifyPlaylistReadsTest extends TestCase
         Http::assertNotSent(fn (Request $request) => str_contains($request->url(), '/items'));
     }
 
+    public function test_your_playlists_says_so_when_spotify_refuses_them(): void
+    {
+        // An account the app's owner hasn't added: Spotify's Personal tier
+        // answers every request with a plain-text 403
+        Http::fake([
+            'api.spotify.com/v1/me/playlists*' => Http::response('Check settings on https://developer.spotify.com/dashboard, the user may not be registered.', 403),
+        ]);
+
+        $this->actingAs($this->connectedUser())
+            ->getJson('/spotify?action=playlists')
+            ->assertOk()
+            ->assertExactJson(['success' => false, 'error' => 'Could not read your Spotify playlists.']);
+    }
+
+    public function test_your_playlists_with_none_is_an_empty_list(): void
+    {
+        Http::fake([
+            'api.spotify.com/v1/me/playlists*' => Http::response(['items' => [], 'next' => null]),
+        ]);
+
+        $this->actingAs($this->connectedUser())
+            ->getJson('/spotify?action=playlists')
+            ->assertOk()
+            ->assertExactJson(['success' => true, 'playlists' => []]);
+    }
+
+    public function test_a_wait_of_one_second_is_said_in_the_singular(): void
+    {
+        Http::fake([
+            'api.spotify.com/v1/playlists/PL1?*' => Http::response('', 429, ['Retry-After' => '1']),
+        ]);
+
+        $this->actingAs($this->connectedUser())->postJson('/spotify', [
+            'action' => 'import_url', 'url' => 'https://open.spotify.com/playlist/PL1',
+        ])->assertOk()->assertJson(['success' => false, 'retry_after' => 1,
+            'error' => 'Spotify is busy right now. Try again in 1 second.']);
+    }
+
     public function test_a_busy_spotify_on_the_playlists_details_says_try_again(): void
     {
         Http::fake([
