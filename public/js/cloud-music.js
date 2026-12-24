@@ -291,7 +291,7 @@ window.cloudMusic = (() => {
                     + ' aria-pressed="' + (here || busy) + '" aria-busy="' + busy + '" aria-label="Keep ' + escapeHtml(s.title) + (s.artist ? ' by ' + escapeHtml(s.artist) : '') + ' on this device">'
                     + (busy ? SPIN : (here ? CHECK : DOWN)) + '</button>'
                 : '';
-            // Queue it, like it: the song sheet for songs that aren't playlist rows (script.js)
+            // Queue it, like it: the song sheet for songs that aren't playlist rows (queue.js's showLooseSongMenu)
             const more = '<button type="button" class="m-sr-more" data-cloud-more="' + i + '"' + key + ' aria-label="More options for ' + escapeHtml(s.title) + '"></button>';
             return '<div class="m-sr-row' + active + '">'
                 + '<button type="button" class="search-result" data-cloud="' + i + '"' + key + ' aria-label="Play ' + escapeHtml(s.title) + (s.artist ? ' by ' + escapeHtml(s.artist) : '') + '">'
@@ -352,7 +352,7 @@ window.cloudMusic = (() => {
         order = list;
         pos = idx;
         // A list song starts: a queued song played from here on notes this
-        // list as the one to come back to (script.js's queueReturn)
+        // list as the one to come back to (queue.js's queueReturn)
         queueReturn = null;
         if (byUser && typeof noteUserSongAsk === 'function') noteUserSongAsk();
 
@@ -456,7 +456,7 @@ window.cloudMusic = (() => {
         start(order, next, byUser);
     }
 
-    // ---- The queue (script.js) interrupting the list ----
+    // ---- The queue (queue.js) interrupting the list ----
     // A queued song is about to start: pin the list's place to the song
     // playing now, so the list goes on after it, not after a queued song
     function anchor() {
@@ -472,7 +472,7 @@ window.cloudMusic = (() => {
     // Where Up next's "Next from Cloudflare" counts from: the list, and the
     // index in it the songs come after. place.anchored: the place anchor()
     // pinned (the song the queue interrupted); place.after: that song's key
-    // (the queue's last song, script.js's queueTail); neither: the playing
+    // (the queue's last song, queue.js's queueTail); neither: the playing
     // song. A song that isn't in the list it came from counts in the whole
     // list, as step finds it.
     function placeOf(place) {
@@ -1141,7 +1141,7 @@ window.cloudMusic = (() => {
         isPlaying,
         size: () => order.length || songs.length, // the list the playing song came from
         step,
-        // The queue (script.js): the list's place before it, and after it
+        // The queue (queue.js): the list's place before it, and after it
         anchor,
         resume,
         upcoming,

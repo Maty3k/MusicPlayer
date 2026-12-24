@@ -93,7 +93,7 @@ Last reviewed: 2026-12-21.
 
 ## Later: make it easier to change
 
-- [ ] **Split `resources/js/script.js` (16k lines) and `public/css/styles.css`
+- [ ] **Split `resources/js/script.js` (15k lines) and `public/css/styles.css`
       (20k lines).** Keep the no-build-step rule: pull out the self-contained
       pieces first, such as the GIF maker, the Song Scanner, the Spotify
       player, the queue and the desktop and phone layouts. Do one piece per
@@ -106,6 +106,9 @@ Last reviewed: 2026-12-21.
       - [x] Spotify playback (the Web Playback SDK and the Settings →
         Spotify connection) → `resources/js/spotify-playback.js`. The
         playlist import beside it in script.js is a piece of its own.
+      - [x] The Up next queue → `resources/js/queue.js` (all but
+        `followSongChanges`, which wraps script.js's `updateAmpDisplay` as the
+        page loads and stays with it in script.js).
 - [ ] **Slim `resources/views/music/player.blade.php` (2.5k lines)** into
       Blade components or partials that match the JS pieces above.
 - [ ] **Split `MusicController` (1.3k lines)** by job: playlists, songs, and
