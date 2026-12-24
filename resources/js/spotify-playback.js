@@ -52,8 +52,8 @@
 // showPlayBlockedHint, spotifyCouldNotPlay, escapeHtml, safeUrl) are
 // reached only later: once the SDK is ready, when the connection is
 // checked, or when you act (so are spotifyEngineLost, showBulkToast, the
-// song asked for, lastRequestedSong, and the song request count,
-// songRequestSeq). script.js reads its state
+// song asked for, lastRequestedSong, the song request count,
+// songRequestSeq, and the time a cued song goes on from, songCuedAt). script.js reads its state
 // (spotifyPlayerProxy, spotifyDeviceId, spotifyConnected, spotifySdkGaveUp,
 // spotifyYoutubeOnce, spotifyTracksFailed, spotifyTrackOnYoutube) and calls
 // its functions only in functions that run later too. It calls checkSpotifyStatus() when
@@ -544,6 +544,9 @@ async function startSpotifyPlayer() {
         },
         seekTo: function(sec) {
             this._currentTime = sec;
+            // Cued to go on from a time (songCuedAt: Spotify gave up on it):
+            // Play goes on from here instead
+            if (this._state === 5 && typeof songCuedAt !== 'undefined' && songCuedAt) songCuedAt.at = sec;
             // Still starting: it goes there once it starts. Let go of, or
             // ended: Play asks for it there (playVideo).
             if (this._state === 3) { this._holdSeek = sec; return; }

@@ -2373,10 +2373,12 @@ function dvBarProgress(current, duration) {
 // Click-to-seek on progress bar
 document.getElementById('sleeveProgressBar')?.addEventListener('click', function(e) {
     if (!ytPlayer || !ytPlayer.getDuration) return;
+    // No length yet (a song cued on Spotify's player has none): nowhere to go
+    const duration = ytPlayer.getDuration();
+    if (!duration) return;
     const rect = this.getBoundingClientRect();
     const pct = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
-    const seekTo = pct * ytPlayer.getDuration();
-    ytPlayer.seekTo(seekTo, true);
+    ytPlayer.seekTo(pct * duration, true);
     updateSleeveProgress();
 });
 
@@ -3014,7 +3016,9 @@ function toggleMusic() {
     // hasn't started: the player stays on the engine of the track from
     // before, so Pause pauses that one (switchSong activates the row's).
     // Still cued where it was (songCuedAt) on the player holding it (5:
-    // cued): it goes on from there, on whichever player is picked next
+    // cued): it goes on from there, on whichever player is picked next.
+    // Read first: activatePlayerForSong may stop that player and move to
+    // YouTube's, whose state says nothing of it.
     const cuedAt = songCuedAt && songCuedAt.song === song && ytPlayer && typeof ytPlayer.getPlayerState === 'function'
         && ytPlayer.getPlayerState() === 5 ? songCuedAt.at : 0;
     spotifyLostAt = null;
@@ -6809,7 +6813,9 @@ let spotifyLostAt = null;
 // A song cued to go on from where it was, and that time: Spotify gave up
 // on it (spotifyCouldNotPlay) while a pause was held, or with no YouTube
 // match to go on with. Play goes on from there, on whichever player it
-// picks, while the song is still cued. Any ask after it forgets it.
+// picks, while the song is still cued; a seek moves it (Spotify's player
+// holds nothing to seek), and Spotify's player going away keeps it
+// (spotifyEngineLost cues the match there). Any ask after it forgets it.
 let songCuedAt = null;
 // playSongSource is waiting (for Spotify's device, or a YouTube match) to
 // start this request (songRequestSeq): YouTube's onReady leaves it be
@@ -6984,9 +6990,10 @@ async function playSongSource(song, cueOnly, opts = {}) {
     source = getPlaybackSource(song) || source;
     activatePlayerForSong(song);
     if (cueOnly) {
-        // opts.at: where it goes on from. YouTube's player starts a video
-        // cued with a time there; the MP3 player's and Spotify's take the
-        // song only, and toggleMusic's Play asks for it there (songCuedAt).
+        // opts.at: where it goes on from (only a Spotify track has one, and
+        // it is cued on YouTube's player or Spotify's). YouTube's player
+        // starts a video cued with a time there; Spotify's takes the song
+        // only, and toggleMusic's Play asks for it there (songCuedAt).
         if (ytPlayer && ytPlayer.cueVideoById) {
             if (opts.at > 0) ytPlayer.cueVideoById(source, opts.at);
             else ytPlayer.cueVideoById(source);
@@ -7048,9 +7055,12 @@ function spotifyEngineLost(proxy, state, track) {
     // Only a cue there: so is a song asked for since it (its own request picks its player)
     if (!track && proxy._seq !== songRequestSeq) return;
     const play = state === 1 || state === 3;
-    // Cued to go on from where it was (songCuedAt: Spotify gave up on it):
-    // its match is cued there, and Play goes on from there
-    const at = state === 5 && songCuedAt && songCuedAt.song === song ? songCuedAt.at : 0;
+    // Where it was, as spotifyCouldNotPlay has it: cued to go on from a
+    // time (songCuedAt), else a seek held while it started, or where it
+    // was asked for or last heard of. Its match goes on from there once
+    // found (with none, it can't play here at all now).
+    const at = state === 5 ? (songCuedAt && songCuedAt.song === song ? songCuedAt.at : 0)
+        : (proxy._holdSeek !== null ? proxy._holdSeek : proxy._currentTime);
     if (!ytPlayerReal || !ytPlayerReady) {
         // YouTube's player isn't ready yet: it plays the song once it is
         if (play) pendingPlay = true;
@@ -8140,11 +8150,13 @@ document.addEventListener('DOMContentLoaded', () => {
 
             function seekFromTouch(e) {
                 if (!ytPlayer || !ytPlayer.getDuration) return;
+                // No length yet: nowhere to go
+                const duration = ytPlayer.getDuration();
+                if (!duration) return;
                 const rect = progressBar.getBoundingClientRect();
                 const touch = e.touches ? e.touches[0] : e.changedTouches[0];
                 const pct = Math.max(0, Math.min(1, (touch.clientX - rect.left) / rect.width));
-                const seekTo = pct * ytPlayer.getDuration();
-                ytPlayer.seekTo(seekTo, true);
+                ytPlayer.seekTo(pct * duration, true);
                 updateSleeveProgress();
             }
 
@@ -12144,7 +12156,8 @@ if (IS_IOS) {
             document.body.classList.remove('m-scrubbing');
             const ratio = scrubRatio(e);
             try {
-                if (ytPlayer && ytPlayer.seekTo && ytPlayer.getDuration) {
+                // No length yet: nowhere to go
+                if (ytPlayer && ytPlayer.seekTo && ytPlayer.getDuration && ytPlayer.getDuration()) {
                     ytPlayer.seekTo(ratio * ytPlayer.getDuration(), true);
                 }
             } catch (err) {}

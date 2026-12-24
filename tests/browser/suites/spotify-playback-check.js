@@ -2589,6 +2589,77 @@ async function runLinked(b, APP) {
                 cued.dropped && cued.yt === 'cue:ytMatch0001' && cued.at === 60 && !cued.playing && played.yt === 'ytMatch0001' && played.at === 60, { cued, played });
             await ctx.close();
         }
+        {
+            const { ctx, p, rec } = await open();
+            await deviceReady(p);
+            // Play: asked again at 1:00, and Spotify takes no play requests
+            // from this page (401): its player is let go
+            const r = sp(140);
+            await ownTrack(p, rec, r);
+            const n = rec.puts.length;
+            rec.putStatuses = [401];
+            await p.evaluate(() => toggleMusic());
+            const dropped = await pageUntil(p, () => spotifyPlayerProxy === null, null, 3000);
+            await pageUntil(p, () => window.__yt.length > 0, null, 3000);
+            const played = { dropped, position: (rec.puts[n] || { body: {} }).body.position_ms, ...(await last(p)) };
+            check('C82f ...or Spotify takes no play requests from this page (401) when it is asked again at 1:00: its player is let go, and its match plays from 1:00',
+                played.dropped && played.position === 60000 && played.yt === 'ytMatch0001' && played.at === 60, { played });
+            await ctx.close();
+        }
+        {
+            const { ctx, p, rec } = await open();
+            await deviceReady(p);
+            // Paused at 1:00 on Spotify's player; then Disconnect
+            const r = sp(141);
+            await stream(p, rec, r, 60);
+            await p.evaluate(() => ytPlayer.pauseVideo());
+            await emit(p, st(r.spotify_id, { paused: true, at: 60 }));
+            await pageUntil(p, () => spotifyPlayerProxy._state === 2);
+            rec.statusAnswer = { success: true, configured: true, connected: false };
+            await p.evaluate(() => disconnectSpotify());
+            const dropped = await pageUntil(p, () => spotifyPlayerProxy === null, null, 3000);
+            await pageUntil(p, () => window.__yt.length > 0, null, 3000);
+            await sleep(200);
+            const cued = { dropped, ...(await last(p)), playing: await btnPlaying(p) };
+            await p.evaluate(() => toggleMusic());
+            await pageUntil(p, () => window.__yt.length > 1, null, 3000);
+            const played = await last(p);
+            check('C82g ...or Spotify\'s player is let go (Disconnect) while a song is paused on it at 1:00: its match waits cued at 1:00, and Play plays it from there',
+                cued.dropped && cued.yt === 'cue:ytMatch0001' && cued.at === 60 && !cued.playing && played.yt === 'ytMatch0001' && played.at === 60, { cued, played });
+            await ctx.close();
+        }
+        {
+            const { ctx, p, rec } = await open();
+            await deviceReady(p);
+            // As C82c (503, a pause held during the lookup, no match); then
+            // the lock screen seeks it to 0:30, and the sleeve's bar is
+            // tapped while the song has no length
+            const r = sp(142);
+            await ownTrack(p, rec, r);
+            rec.resolveGate = gate();
+            rec.resolveNone = true;
+            rec.putStatuses = [503];
+            await p.evaluate(() => toggleMusic());
+            await until(() => rec.resolves.length >= 1, 3000);
+            await p.evaluate(() => window.__ms.pause());
+            rec.resolveGate.open();
+            rec.resolveGate = null;
+            await sleep(500);
+            await p.evaluate(() => window.__ms.seekto({ action: 'seekto', seekTime: 30 }));
+            const tapped = await p.evaluate(() => {
+                const bar = document.getElementById('sleeveProgressBar');
+                if (!bar) return false;
+                bar.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: 10 }));
+                return true;
+            });
+            const m = rec.puts.length;
+            await p.evaluate(() => toggleMusic());
+            await until(() => rec.puts.length > m, 3000);
+            const again = { tapped, put: uriOf(rec.puts[m]), position: (rec.puts[m] || { body: {} }).body.position_ms };
+            check('C82h ...or, cued there, the lock screen seeks it to 0:30 (a tap on the bar, with no length to go by, changes nothing): Play asks Spotify for it from 0:30',
+                again.tapped && again.put === 'spotify:track:' + r.spotify_id && again.position === 30000, { again });
+            await ctx.close();
+        }
     }
 
     // ---- C84: Import everything, and sources the server can't read
