@@ -2742,8 +2742,10 @@ async function runNotSetUp(b, APP) {
         await b.close();
         stopServers();
     }
-    results.forEach(r => console.log((r.ok ? 'PASS ' : 'FAIL ') + r.name + (r.ok || r.info === undefined ? '' : '  → ' + (typeof r.info === 'string' ? r.info : JSON.stringify(r.info)))));
+    const lines = results.map(r => (r.ok ? 'PASS ' : 'FAIL ') + r.name + (r.ok || r.info === undefined ? '' : '  → ' + (typeof r.info === 'string' ? r.info : JSON.stringify(r.info))));
     const passed = results.filter(r => r.ok).length;
-    console.log(`\n${passed}/${results.length} passed`);
-    process.exit(passed === results.length ? 0 : 1);
+    // Written in one go, and the process ends only once it is out: exiting
+    // straight after this much output can lose its end down a pipe (CI's
+    // run-all once got the results only up to C82b, and no "N/M passed")
+    process.stdout.write(`${lines.join('\n')}\n\n${passed}/${results.length} passed\n`, () => process.exit(passed === results.length ? 0 : 1));
 })().catch(e => { console.error(e); stopServers(); process.exit(1); });
