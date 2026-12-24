@@ -103,6 +103,9 @@ Last reviewed: 2026-12-21.
       two builds together.
       - [x] The GIF maker → `resources/js/gif-maker.js`.
       - [x] The Song Scanner → `resources/js/song-scanner.js`.
+      - [x] Spotify playback (the Web Playback SDK and the Settings →
+        Spotify connection) → `resources/js/spotify-playback.js`. The
+        playlist import beside it in script.js is a piece of its own.
 - [ ] **Slim `resources/views/music/player.blade.php` (2.5k lines)** into
       Blade components or partials that match the JS pieces above.
 - [ ] **Split `MusicController` (1.3k lines)** by job: playlists, songs, and
