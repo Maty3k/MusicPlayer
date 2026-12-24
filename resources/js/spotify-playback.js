@@ -727,9 +727,11 @@ function spotifyStateChanged(proxy, state) {
 // The browser held the sound back before any news of this load (a copy
 // Spotify swapped in without saying so counts only once it plays): it shows
 // paused, so Play resumes it. Not a load given up (its song gone to
-// YouTube): a late start held back there says nothing of the song.
+// YouTube, whatever gave it up): a late start held back there says nothing
+// of the song, and a pause held meanwhile still holds.
 function spotifyShowHeldBack(proxy) {
     if (!proxy._heldBack || !proxy._starting || proxy._state !== 3 || !proxy._track || proxy._uri || proxy._loading) return;
+    if (spotifyTrackOnYoutube && spotifyTrackOnYoutube.spotify_id === proxy._track) return;
     proxy._hold = false;
     proxy._state = 2;
     if (ytPlayer === proxy) onPlayerStateChange({ data: 2 });

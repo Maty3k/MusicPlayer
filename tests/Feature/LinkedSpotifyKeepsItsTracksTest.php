@@ -360,6 +360,8 @@ class LinkedSpotifyKeepsItsTracksTest extends TestCase
             'invalid_client 401' => fn () => Http::response(['error' => 'invalid_client', 'error_description' => 'Invalid client secret'], 401, ['WWW-Authenticate' => 'Basic realm="spotify"']),
             // A proxy or a captive portal answering for it
             'no access_token' => fn () => Http::response(['token_type' => 'Bearer'], 200),
+            '403 page' => fn () => Http::response('<html><body>Access denied</body></html>', 403),
+            'unauthorized_client' => fn () => Http::response(['error' => 'unauthorized_client', 'error_description' => 'Unauthorized client'], 400),
             'error object' => fn () => Http::response(['error' => ['status' => 400, 'message' => 'Bad request']], 400),
         ];
         $this->cached();
@@ -458,6 +460,33 @@ class LinkedSpotifyKeepsItsTracksTest extends TestCase
             $this->assertTrue($user->fresh()->shouldAskSpotifyStatus(), "status $status");
         }
         $this->assertSame([401, 429], $sent);
+    }
+
+    public function test_status_notes_no_wait_for_a_known_link_so_its_page_asks_as_soon_as_the_link_lapses(): void
+    {
+        // A link learned half an hour before its month is up
+        // (rememberSpotifyAccount), whose token Spotify won't refresh, or
+        // turns down: the waits before asking again are only for a link not
+        // known, so as soon as this one lapses its page asks again
+        Http::fake([
+            'accounts.spotify.com/*' => Http::response(['error' => 'invalid_grant', 'error_description' => 'Refresh token revoked'], 400),
+            'api.spotify.com/v1/me' => Http::response(['error' => ['status' => 401, 'message' => 'No']], 401),
+        ]);
+        foreach (['refresh refused' => -5, 'token refused' => 60] as $label => $minutesLeft) {
+            $user = $this->user(linked: false, tokenOnly: true);
+            $user->rememberSpotifyAccount('legacy-listener');
+            $this->travel(30 * 24 * 60 - 30)->minutes();
+            $user->spotifyToken()->update(['expires_at' => now()->addMinutes($minutesLeft)]);
+
+            $this->actingAs($user)->getJson('/spotify?action=status')->assertOk()
+                ->assertExactJson(['configured' => true, 'connected' => false]);
+            $this->assertTrue($user->fresh()->hasLinkedSpotify(), $label);
+
+            $this->travel(45)->minutes();
+            $this->assertTrue($user->fresh()->spotifyLinkUnknown(), $label);
+            $this->assertTrue($user->fresh()->shouldAskSpotifyStatus(), $label);
+            $this->actingAs($user->fresh())->get('/')->assertOk()->assertSee('const spotifyLinkUnknown = true;', false);
+        }
     }
 
     public function test_status_keeps_the_token_when_spotify_refuses_it(): void

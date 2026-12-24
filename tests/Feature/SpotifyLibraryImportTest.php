@@ -122,10 +122,11 @@ class SpotifyLibraryImportTest extends TestCase
             'email_verified_at' => now(),
         ]);
 
+        // No token at all: connecting is what helps, not trying again
         $this->actingAs($user)
             ->postJson('/spotify-library', ['action' => 'plan'])
             ->assertOk()
-            ->assertJson(['success' => false]);
+            ->assertExactJson(['success' => false, 'error' => 'Connect Spotify first, or paste a public profile link']);
 
         Http::assertNothingSent();
     }
@@ -652,7 +653,7 @@ class SpotifyLibraryImportTest extends TestCase
         $this->actingAs($this->plainUser())
             ->postJson('/spotify-library', ['action' => 'import', 'kind' => 'liked', 'offset' => 0])
             ->assertOk()
-            ->assertJson(['success' => false]);
+            ->assertExactJson(['success' => false, 'error' => 'Connect Spotify first']);
 
         Http::assertNothingSent();
     }
@@ -683,6 +684,74 @@ class SpotifyLibraryImportTest extends TestCase
             ->json('error');
 
         $this->assertStringContainsString('rejected', $error);
+    }
+
+    public function test_reading_with_the_apps_credentials_says_to_try_again_when_spotify_only_failed_to_give_a_token(): void
+    {
+        // Spotify's token service failing, busy or slow just then, or a proxy
+        // answering for it: the server's keys weren't turned down, and asking
+        // again may well work
+        $answer = null;
+        Http::fake(['accounts.spotify.com/*' => function () use (&$answer) {
+            return $answer();
+        }]);
+        $passing = [
+            '503' => fn () => Http::response('upstream connect error', 503),
+            '429' => fn () => Http::response('', 429),
+            'timeout' => fn () => throw new ConnectionException('cURL error 28: Operation timed out'),
+            'no access_token' => fn () => Http::response(['token_type' => 'Bearer'], 200),
+        ];
+        foreach ($passing as $fail) {
+            $answer = $fail;
+            // Without Spotify connected, and with a token Spotify couldn't refresh either
+            foreach ([$this->plainUser(), $this->connectedUser(expired: true)] as $user) {
+                $this->actingAs($user)->postJson('/spotify-library', ['action' => 'plan', 'profile' => 'https://open.spotify.com/user/matei'])->assertOk()
+                    ->assertExactJson(['success' => false, 'error' => 'Spotify couldn’t read that profile just now. Try again in a moment.']);
+                $this->actingAs($user)->postJson('/spotify-library', ['action' => 'import', 'kind' => 'playlist', 'id' => 'pl1', 'offset' => 0])->assertOk()
+                    ->assertExactJson(['success' => false, 'error' => 'Spotify couldn’t read that playlist just now. Try again in a moment.']);
+            }
+        }
+    }
+
+    public function test_every_read_names_the_servers_keys_when_spotify_refuses_them_or_they_are_missing(): void
+    {
+        // A secret rotated in Spotify's dashboard, or one left unset: neither
+        // trying nor connecting again helps, so the library's own reads say
+        // what to fix as the profile's and the playlist's do
+        $reads = [
+            ['action' => 'plan'],
+            ['action' => 'import', 'kind' => 'liked', 'offset' => 0],
+            ['action' => 'plan', 'profile' => 'https://open.spotify.com/user/matei'],
+            ['action' => 'import', 'kind' => 'playlist', 'id' => 'pl1', 'offset' => 0],
+        ];
+        $asked = 0;
+        $answer = null;
+        Http::fake(['accounts.spotify.com/*' => function () use (&$answer, &$asked) {
+            $asked++;
+
+            return $answer();
+        }]);
+        $refused = [
+            'invalid_client' => fn () => Http::response(['error' => 'invalid_client', 'error_description' => 'Invalid client'], 400),
+            'invalid_client 401' => fn () => Http::response(['error' => 'invalid_client', 'error_description' => 'Invalid client secret'], 401, ['WWW-Authenticate' => 'Basic realm="spotify"']),
+        ];
+        foreach ($refused as $fail) {
+            $answer = $fail;
+            foreach ($reads as $read) {
+                $this->actingAs($this->connectedUser(expired: true))->postJson('/spotify-library', $read)->assertOk()
+                    ->assertExactJson(['success' => false, 'error' => 'Spotify rejected this server\'s credentials (see the log). Check SPOTIFY_CLIENT_ID and SPOTIFY_CLIENT_SECRET.']);
+            }
+        }
+
+        // The secret unset while the client id is set, so the page still
+        // offers the import: Spotify isn't asked
+        config(['services.spotify.client_secret' => null]);
+        $asked = 0;
+        foreach ($reads as $read) {
+            $this->actingAs($this->connectedUser(expired: true))->postJson('/spotify-library', $read)->assertOk()
+                ->assertExactJson(['success' => false, 'error' => 'Spotify is not set up on this server yet: add SPOTIFY_CLIENT_ID and SPOTIFY_CLIENT_SECRET to its environment.']);
+        }
+        $this->assertSame(0, $asked);
     }
 
     public function test_rejects_a_link_that_is_not_a_profile(): void

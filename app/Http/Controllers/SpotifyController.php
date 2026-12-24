@@ -254,7 +254,9 @@ class SpotifyController extends Controller
             // refresh its token (access taken back under the Spotify
             // account's Apps): its pages stop asking for a day; Spotify asked
             // for fewer requests: for an hour. Spotify couldn't just then
-            // (unreachable, a 5xx): the next page asks again.
+            // (unreachable, a 5xx), or the server's keys are missing or
+            // refused (which can be put right at any time): the next page
+            // asks again.
             if ($user->spotifyLinkUnknown()) {
                 if ($failure === 'refused') {
                     $user->noteAskSpotifyLater(24 * 60);
@@ -334,9 +336,14 @@ class SpotifyController extends Controller
         $token = $this->spotify->userToken($request->user(), $failure);
         if ($token === null) {
             // No connection, or one Spotify won't refresh: connecting again
-            // helps. Spotify failing or busy just then: trying again does.
+            // helps. The server's keys missing or refused: only setting them
+            // right does, which the page says in the server's words (keys).
+            // Spotify failing or busy just then: trying again does.
             if ($failure === null || $failure === 'refused') {
                 return response()->json(['success' => false, 'error' => 'Not connected', 'refused' => true]);
+            }
+            if ($failure === 'keys') {
+                return response()->json(['success' => false, 'error' => $this->spotify->keysProblem(), 'refused' => false, 'keys' => true]);
             }
 
             return response()->json(['success' => false, 'error' => 'Could not read your Spotify playlists.', 'refused' => false]);
@@ -393,9 +400,9 @@ class SpotifyController extends Controller
             return response()->json(['success' => false, 'error' => 'Invalid Spotify playlist URL']);
         }
 
-        $token = $this->spotify->anyToken($request->user());
+        $token = $this->spotify->anyToken($request->user(), $failure);
         if ($token === null) {
-            return response()->json(['success' => false, 'error' => 'Spotify not configured']);
+            return response()->json(['success' => false, 'error' => $this->noTokenReason($failure)]);
         }
 
         // Only fields whose names Spotify's February 2026 changes left alone:
@@ -460,9 +467,9 @@ class SpotifyController extends Controller
             return response()->json(['success' => false, 'error' => 'Invalid playlist ID']);
         }
 
-        $token = $this->spotify->anyToken($request->user());
+        $token = $this->spotify->anyToken($request->user(), $failure);
         if ($token === null) {
-            return response()->json(['success' => false, 'error' => 'Not authenticated']);
+            return response()->json(['success' => false, 'error' => $this->noTokenReason($failure)]);
         }
 
         $read = $this->fetchPlaylistTracks($playlistId, $token);
@@ -478,6 +485,19 @@ class SpotifyController extends Controller
     // ============================================================
     // IMPORT HELPERS
     // ============================================================
+
+    /**
+     * Why a playlist couldn't be read without any token, the user's own or
+     * the app's (SpotifyApi::anyToken's $failure): the server's keys, which
+     * only setting them right fixes, or Spotify's token service failing or
+     * busy just then, which passes.
+     */
+    private function noTokenReason(?string $failure): string
+    {
+        return $failure === 'keys'
+            ? $this->spotify->keysProblem()
+            : 'Spotify couldn’t read that playlist just now. Try again in a moment.';
+    }
 
     private function extractPlaylistId(string $url): string
     {
