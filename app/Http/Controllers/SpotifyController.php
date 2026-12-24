@@ -26,7 +26,13 @@ use Illuminate\Support\Str;
  */
 class SpotifyController extends Controller
 {
-    public const SCOPES = 'streaming user-read-email user-read-private playlist-read-private playlist-read-collaborative user-library-read';
+    // streaming, user-read-email and user-read-private for the Web Playback
+    // SDK; user-modify-playback-state for starting a track on its device
+    // (PUT /v1/me/player/play, spotify-playback.js). A link made before the
+    // app asked for that last one lacks it until it is made again: Spotify
+    // turns that page's play requests down, and the page says to connect
+    // again.
+    public const SCOPES = 'streaming user-read-email user-read-private user-modify-playback-state playlist-read-private playlist-read-collaborative user-library-read';
 
     public function __construct(private SpotifyApi $spotify) {}
 
@@ -141,12 +147,18 @@ class SpotifyController extends Controller
             return $failed;
         }
 
-        $profile = $this->spotify->get(SpotifyApi::API_URL.'/me', $data['access_token']);
+        $profile = $this->spotify->get(SpotifyApi::API_URL.'/me', $data['access_token'], [], $profileStatus);
         $spotifyUserId = is_array($profile) ? trim((string) ($profile['id'] ?? '')) : '';
 
         $user = $request->user();
         if ($flow === 'login') {
             if ($spotifyUserId === '') {
+                // A 403 is Spotify turning the account away (see below):
+                // trying again can't help, so the sign-in page says why
+                if ($profileStatus === 403) {
+                    return redirect()->route('login')->withErrors(['spotify' => 'Spotify turned this account away: this server’s Spotify app works only for the accounts its owner has added.']);
+                }
+
                 return $failed;
             }
             $user = User::query()->where('spotify_user_id', $spotifyUserId)->first()
@@ -154,6 +166,19 @@ class SpotifyController extends Controller
             Auth::login($user, remember: true);
             $request->session()->regenerate();
         } elseif ($user === null) {
+            return $failed;
+        } elseif ($spotifyUserId === '') {
+            // A token, but not the account behind it. A 403 is Spotify turning
+            // the account away: on its Personal tier, an app works only for the
+            // accounts its owner adds, and every request for another is
+            // refused. Not linked, then: a link from before goes too (an
+            // account taken off the list), so pages stop trying Spotify for it.
+            if ($profileStatus === 403) {
+                $user->spotifyToken()->delete();
+
+                return redirect('/?spotify=not-allowed');
+            }
+
             return $failed;
         }
 
@@ -172,6 +197,13 @@ class SpotifyController extends Controller
             'refresh_token' => $data['refresh_token'] ?? '',
             'expires_at' => now()->addSeconds((int) ($data['expires_in'] ?? 3600)),
         ]);
+        // A new connection: what was learned about the last one goes. One
+        // whose Spotify account another account here signs in with is a
+        // link for playing through Spotify, though not a sign-in
+        $user->forgetSpotifyLink();
+        if (blank($user->spotify_user_id)) {
+            $user->rememberSpotifyAccount($spotifyUserId);
+        }
 
         return redirect($flow === 'login' ? '/?spotify=signed-in' : '/?spotify=connected');
     }
@@ -215,25 +247,72 @@ class SpotifyController extends Controller
             return response()->json(['configured' => false, 'connected' => false]);
         }
 
-        $token = $this->spotify->userToken($request->user());
+        $user = $request->user();
+        $token = $this->spotify->userToken($user, $failure);
         if ($token === null) {
+            // A link the server doesn't know stays unknown. Spotify won't
+            // refresh its token (access taken back under the Spotify
+            // account's Apps): its pages stop asking for a day; Spotify asked
+            // for fewer requests: for an hour. Spotify couldn't just then
+            // (unreachable, a 5xx): the next page asks again.
+            if ($user->spotifyLinkUnknown()) {
+                if ($failure === 'refused') {
+                    $user->noteAskSpotifyLater(24 * 60);
+                } elseif ($failure === 'busy') {
+                    $user->noteAskSpotifyLater(60);
+                }
+            }
+
             return response()->json(['configured' => true, 'connected' => false]);
         }
 
-        $user = $this->spotify->get('https://api.spotify.com/v1/me', $token);
-        if ($user) {
+        $profile = $this->spotify->get('https://api.spotify.com/v1/me', $token, [], $profileStatus);
+        if ($profile) {
+            $this->learnSpotifyAccount($user, $profile);
+
             return response()->json([
                 'configured' => true,
                 'connected' => true,
+                // Playing through Spotify is for a connection whose Spotify
+                // account is known (User::hasLinkedSpotify): just learned, if
+                // it wasn't. Only one Spotify turned away isn't a link.
+                'linked' => $user->hasLinkedSpotify(),
                 'user' => [
-                    'name' => $user['display_name'] ?? '',
-                    'image' => $user['images'][0]['url'] ?? '',
-                    'premium' => ($user['product'] ?? '') === 'premium',
+                    'name' => $profile['display_name'] ?? '',
+                    'image' => $profile['images'][0]['url'] ?? '',
+                    'premium' => ($profile['product'] ?? '') === 'premium',
                 ],
             ]);
         }
 
+        if ($user->spotifyLinkUnknown()) {
+            if ($profileStatus === 403) {
+                // Spotify turned the account away (its Personal tier serves
+                // only the accounts the app's owner added): for a day it is
+                // taken as no link, and its page stops asking
+                $user->noteSpotifyNotLinked(1);
+            } elseif ($profileStatus === 401 || $profileStatus === 429) {
+                // Spotify refused the token or asked for fewer requests: the
+                // link stays unknown, and its pages ask again in an hour
+                $user->noteAskSpotifyLater(60);
+            }
+        }
+
         return response()->json(['configured' => true, 'connected' => false]);
+    }
+
+    /**
+     * A connection whose Spotify account isn't known here (made before
+     * users.spotify_user_id existed, or one whose Spotify account another
+     * account here signs in with) learns it when Spotify says: a link for
+     * playing through Spotify, never a sign-in (User::rememberSpotifyAccount).
+     */
+    private function learnSpotifyAccount(User $user, array $profile): void
+    {
+        $spotifyUserId = trim((string) ($profile['id'] ?? ''));
+        if ($spotifyUserId !== '' && blank($user->spotify_user_id)) {
+            $user->rememberSpotifyAccount($spotifyUserId);
+        }
     }
 
     // ============================================================
@@ -242,6 +321,7 @@ class SpotifyController extends Controller
     private function logout(Request $request): JsonResponse
     {
         $request->user()->spotifyToken()->delete();
+        $request->user()->forgetSpotifyLink();
 
         return response()->json(['success' => true]);
     }
@@ -251,9 +331,15 @@ class SpotifyController extends Controller
     // ============================================================
     private function playlists(Request $request): JsonResponse
     {
-        $token = $this->spotify->userToken($request->user());
+        $token = $this->spotify->userToken($request->user(), $failure);
         if ($token === null) {
-            return response()->json(['success' => false, 'error' => 'Not connected']);
+            // No connection, or one Spotify won't refresh: connecting again
+            // helps. Spotify failing or busy just then: trying again does.
+            if ($failure === null || $failure === 'refused') {
+                return response()->json(['success' => false, 'error' => 'Not connected', 'refused' => true]);
+            }
+
+            return response()->json(['success' => false, 'error' => 'Could not read your Spotify playlists.', 'refused' => false]);
         }
 
         $playlists = [];
@@ -262,13 +348,16 @@ class SpotifyController extends Controller
             $data = $this->spotify->get('https://api.spotify.com/v1/me/playlists', $token, [
                 'offset' => $offset,
                 'limit' => 50,
-            ]);
+            ], $status);
             if (! $data || empty($data['items'])) {
-                // Spotify gave nothing at all for the first page (it refused,
-                // as its Personal tier does for an account the app's owner
-                // hasn't added, or failed): said so, rather than "no playlists"
+                // Spotify gave nothing at all for the first page: said so,
+                // rather than "no playlists". refused: it turned the token
+                // down (401, or a 403 as its Personal tier gives an account
+                // the app's owner hasn't added), so connecting again may
+                // help; otherwise it failed or was busy just then.
                 if (! $data && $offset === 0) {
-                    return response()->json(['success' => false, 'error' => 'Could not read your Spotify playlists.']);
+                    return response()->json(['success' => false, 'error' => 'Could not read your Spotify playlists.',
+                        'refused' => $status === 401 || $status === 403]);
                 }
                 break;
             }

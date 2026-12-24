@@ -261,6 +261,13 @@
             $acctHasLogin = auth()->user()->email || auth()->user()->member_number !== null;
             // Spotify is offered only when this server is set up for it.
             $spotifyOn = (bool) config('services.spotify.client_id');
+            // And linked to this account (a stored token, never the token
+            // itself): the page starts Spotify's player as it loads.
+            $spotifyLinked = $spotifyOn && auth()->user()?->hasLinkedSpotify() === true;
+            // Or connected, with the server not yet knowing whose Spotify
+            // account it is: the page asks Spotify's status as it loads
+            // (not while Spotify couldn't say lately)
+            $spotifyLinkUnknown = $spotifyOn && ! $spotifyLinked && auth()->user()?->shouldAskSpotifyStatus() === true;
             // Record-cover recognition (the Song Scanner) needs a Gemini key.
             $geminiOn = (bool) config('services.gemini.key');
             // MP3/M4A files from the Cloudflare Worker (Settings → Source). Only
@@ -2344,7 +2351,7 @@
                         <button type="button" class="add-song-btn-save" onclick="fetchSpotifyPlaylistUrl()">Fetch</button>
                     </div>
                 </div>
-                <p class="settings-hint" id="spotifyImportHint">Paste any public Spotify playlist link. Songs stream from YouTube; each one resolves the first time you play it.</p>
+                <p class="settings-hint" id="spotifyImportHint">Paste any public Spotify playlist link. With Spotify Premium connected, songs play through Spotify; otherwise each plays a matching YouTube video.</p>
                 <details class="settings-password-details import-profile-details" id="spotifyProfileDetails">
                     <summary>Import everything from a profile</summary>
                     <div class="add-song-form-group">
@@ -2606,6 +2613,13 @@
         // Spotify import needs this server's Spotify app (Settings, the import
         // sheet and the Search tab's link rows follow it)
         const spotifyOn = @json($spotifyOn);
+        // Spotify linked to this account: its Spotify tracks play through
+        // Spotify's player if the account is Premium (spotify-playback.js)
+        const spotifyLinked = @json($spotifyLinked);
+        // Spotify connected, but the server doesn't yet know whose Spotify
+        // account it is (a link from before it kept that): the page asks
+        // Spotify's status as it loads, which may make it a link
+        const spotifyLinkUnknown = @json($spotifyLinkUnknown);
         let recentlyPlayed = @json($recentlyPlayed);
         let recentSongs = @json($recentSongs);
         let favoriteKeys = new Set(@json($favoriteKeys));
@@ -2626,7 +2640,8 @@
     <!-- Spotify Web Playback SDK (Premium streaming). After the app's script, so
          window.onSpotifyWebPlaybackSDKReady is defined before the SDK fires it;
          async, so waiting for it doesn't hold up the page (and YouTube's
-         player, which starts loading once the page is parsed). -->
-    <script src="https://sdk.scdn.co/spotify-player.js" async></script>
+         player, which starts loading once the page is parsed). Blocked or
+         offline, Spotify tracks stop waiting for it (spotifySdkMissing). -->
+    <script src="https://sdk.scdn.co/spotify-player.js" async onerror="if (typeof spotifySdkMissing === 'function') spotifySdkMissing()"></script>
 </body>
 </html>

@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
@@ -187,7 +188,93 @@ class SpotifyPlaylistReadsTest extends TestCase
         $this->actingAs($this->connectedUser())
             ->getJson('/spotify?action=playlists')
             ->assertOk()
-            ->assertExactJson(['success' => false, 'error' => 'Could not read your Spotify playlists.']);
+            ->assertExactJson(['success' => false, 'error' => 'Could not read your Spotify playlists.', 'refused' => true]);
+    }
+
+    public function test_your_playlists_says_whether_spotify_refused_the_token_or_only_failed(): void
+    {
+        // A token Spotify turns down (401) is a refusal, as its 403 is:
+        // connecting again may help. A failure, a busy Spotify, or none in
+        // time (0) isn't.
+        $status = 0;
+        Http::fake([
+            'api.spotify.com/v1/me/playlists*' => function () use (&$status) {
+                if ($status === 0) {
+                    throw new ConnectionException('cURL error 28: Operation timed out');
+                }
+
+                return Http::response(['error' => ['status' => $status, 'message' => 'stand-in']], $status);
+            },
+        ]);
+        foreach ([401 => true, 403 => true, 404 => false, 429 => false, 500 => false, 502 => false, 0 => false] as $status => $refused) {
+            $this->actingAs($this->connectedUser())
+                ->getJson('/spotify?action=playlists')
+                ->assertOk()
+                ->assertExactJson(['success' => false, 'error' => 'Could not read your Spotify playlists.', 'refused' => $refused]);
+        }
+    }
+
+    public function test_your_playlists_says_to_connect_again_only_when_spotify_wont_refresh_the_token(): void
+    {
+        // An expired token: Spotify refusing to refresh it (access taken back
+        // under the Spotify account's Apps) is a refusal, as no token at all
+        // is; its token service failing, busy or slow just then isn't
+        $notConnected = ['success' => false, 'error' => 'Not connected', 'refused' => true];
+        $failed = ['success' => false, 'error' => 'Could not read your Spotify playlists.', 'refused' => false];
+        $answer = null;
+        Http::fake(['accounts.spotify.com/*' => function () use (&$answer) {
+            return $answer();
+        }]);
+        $cases = [
+            'invalid_grant' => [fn () => Http::response(['error' => 'invalid_grant', 'error_description' => 'Refresh token revoked'], 400), $notConnected],
+            '503' => [fn () => Http::response('upstream connect error', 503), $failed],
+            '429' => [fn () => Http::response('', 429), $failed],
+            'timeout' => [fn () => throw new ConnectionException('cURL error 28: Operation timed out'), $failed],
+        ];
+        foreach ($cases as $label => [$fail, $expected]) {
+            $answer = $fail;
+            $user = $this->connectedUser();
+            $user->spotifyToken()->update(['expires_at' => now()->subMinutes(5)]);
+            $this->actingAs($user)->getJson('/spotify?action=playlists')->assertOk()->assertExactJson($expected);
+        }
+
+        $user = $this->connectedUser();
+        $user->spotifyToken()->delete();
+        $this->actingAs($user->fresh())->getJson('/spotify?action=playlists')->assertOk()->assertExactJson($notConnected);
+
+        // Kept without a refresh token: nothing to refresh it with, so
+        // connecting again is what helps, and Spotify isn't asked
+        $asked = 0;
+        $answer = function () use (&$asked) {
+            $asked++;
+
+            return Http::response('', 500);
+        };
+        $user = $this->connectedUser();
+        // Through the model, as the callback stores it: the column is encrypted
+        $user->spotifyToken->update(['expires_at' => now()->subMinutes(5), 'refresh_token' => '']);
+        $this->actingAs($user)->getJson('/spotify?action=playlists')->assertOk()->assertExactJson($notConnected);
+        $this->assertSame(0, $asked);
+    }
+
+    public function test_your_playlists_keeps_the_first_page_when_a_later_one_fails(): void
+    {
+        $fifty = [];
+        for ($i = 0; $i < 50; $i++) {
+            $fifty[] = ['id' => 'p'.$i, 'name' => 'P'.$i, 'items' => ['total' => 1], 'owner' => ['id' => 'me', 'display_name' => 'Me']];
+        }
+        Http::fake([
+            'api.spotify.com/v1/me/playlists*' => fn (Request $request) => (int) ($request['offset'] ?? 0) === 0
+                ? Http::response(['items' => $fifty, 'next' => 'https://api.spotify.com/v1/me/playlists?offset=50&limit=50', 'total' => 60])
+                : Http::response('', 502),
+        ]);
+
+        $playlists = $this->actingAs($this->connectedUser())
+            ->getJson('/spotify?action=playlists')
+            ->assertOk()
+            ->assertJson(['success' => true])
+            ->json('playlists');
+        $this->assertCount(50, $playlists);
     }
 
     public function test_your_playlists_with_none_is_an_empty_list(): void

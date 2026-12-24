@@ -114,16 +114,23 @@ class SpotifyApi
 
     /**
      * Valid (refreshed-if-needed) access token for the user, or null.
+     * $failure says why a stored token couldn't be refreshed: 'refused' when
+     * Spotify won't refresh it (access taken back under the Spotify
+     * account's Apps, or no refresh token kept), so only connecting again
+     * helps; 'busy' when it asked for fewer requests (429); 'failed' when it
+     * couldn't just then (unreachable, a 5xx). Null otherwise, also when no
+     * token is stored.
      */
-    public function userToken(User $user): ?string
+    public function userToken(User $user, ?string &$failure = null): ?string
     {
+        $failure = null;
         $stored = $user->spotifyToken;
         if ($stored === null) {
             return null;
         }
 
         if ($stored->expires_at === null || $stored->expires_at->lt(now()->addSeconds(60))) {
-            $stored = $this->refreshAccessToken($stored);
+            $stored = $this->refreshAccessToken($stored, $failure);
         }
 
         return $stored?->access_token ?: null;
@@ -147,8 +154,15 @@ class SpotifyApi
         return $this->userToken($user) ?? $this->clientToken();
     }
 
-    public function accountsPost(array $form): ?array
+    /**
+     * A request to Spotify's token endpoint; null on any failure. $status
+     * gets the HTTP status (0 when Spotify couldn't be reached), $error the
+     * OAuth error Spotify named (invalid_grant, invalid_client, ...), or ''.
+     */
+    public function accountsPost(array $form, ?int &$status = null, ?string &$error = null): ?array
     {
+        $status = null;
+        $error = '';
         if (! $this->configured()) {
             return null;
         }
@@ -164,12 +178,16 @@ class SpotifyApi
                 ->timeout(15)
                 ->post(self::ACCOUNTS_URL, $form);
         } catch (ConnectionException $e) {
+            $status = 0;
             Log::warning('Spotify token request could not reach accounts.spotify.com', ['grant' => $grant, 'error' => $e->getMessage()]);
 
             return null;
         }
 
+        $status = $response->status();
         if (! $response->successful()) {
+            $named = $response->json('error');
+            $error = is_string($named) ? $named : '';
             // Spotify's body says why (invalid_client, invalid_grant, ...), which
             // is the one thing an operator needs when this fails in production.
             Log::warning('Spotify token request rejected', [
@@ -185,15 +203,18 @@ class SpotifyApi
     }
 
     /**
-     * GET; null on any failure (connection error or non-2xx).
+     * GET; null on any failure (connection error or non-2xx). $status gets
+     * the HTTP status (0 when Spotify couldn't be reached).
      */
-    public function get(string $url, string $token, array $query = []): ?array
+    public function get(string $url, string $token, array $query = [], ?int &$status = null): ?array
     {
+        $status = 0;
         try {
             $response = Http::withToken($token)->timeout(15)->get($url, $query);
         } catch (ConnectionException) {
             return null;
         }
+        $status = $response->status();
 
         return $response->successful() ? $response->json() : null;
     }
@@ -236,17 +257,21 @@ class SpotifyApi
     /**
      * Refresh an expired token via the refresh_token grant and persist it.
      * Keeps the old refresh_token when Spotify doesn't return a new one.
+     * $failure: why it couldn't (see userToken).
      */
-    private function refreshAccessToken(SpotifyToken $stored): ?SpotifyToken
+    private function refreshAccessToken(SpotifyToken $stored, ?string &$failure = null): ?SpotifyToken
     {
+        $failure = null;
         if (empty($stored->refresh_token)) {
+            $failure = 'refused';
+
             return null;
         }
 
         $data = $this->accountsPost([
             'grant_type' => 'refresh_token',
             'refresh_token' => $stored->refresh_token,
-        ]);
+        ], $status, $error);
 
         if (! empty($data['access_token'])) {
             $stored->access_token = $data['access_token'];
@@ -258,6 +283,11 @@ class SpotifyApi
 
             return $stored;
         }
+
+        // invalid_grant: Spotify won't take this refresh token again. Anything
+        // else may pass: a 429, Spotify unreachable or failing, or the app's
+        // own keys refused (invalid_client, which the log above names).
+        $failure = $error === 'invalid_grant' ? 'refused' : ($status === 429 ? 'busy' : 'failed');
 
         return null;
     }

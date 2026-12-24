@@ -69,9 +69,11 @@ class SpotifyLibraryController extends Controller
             return ['success' => true] + $plan;
         }
 
-        $token = $this->spotify->userToken($user);
+        $token = $this->spotify->userToken($user, $failure);
         if ($token === null) {
-            return ['success' => false, 'error' => 'Connect Spotify first, or paste a public profile link'];
+            return ['success' => false, 'error' => $failure === 'failed' || $failure === 'busy'
+                ? 'Spotify couldn’t read your library just now. Try again in a moment.'
+                : 'Connect Spotify first, or paste a public profile link'];
         }
         $plan = $this->importer->plan($token);
         if ($plan === null) {
@@ -97,11 +99,17 @@ class SpotifyLibraryController extends Controller
 
         // Liked Songs are only readable through the user's own token; public
         // playlists can also be read with the app's credentials.
-        $token = $kind === 'liked' ? $this->spotify->userToken($user) : $this->spotify->anyToken($user);
+        // No token of the user's own: connecting again helps only when there
+        // is none or Spotify won't refresh it (SpotifyApi::userToken says);
+        // Spotify failing or busy just then passes.
+        $token = $kind === 'liked' ? $this->spotify->userToken($user, $failure) : $this->spotify->anyToken($user);
         if ($token === null) {
             return [
                 'success' => false,
-                'error' => $kind === 'liked' ? 'Connect Spotify first' : $this->appTokenProblem(),
+                'error' => $kind !== 'liked' ? $this->appTokenProblem()
+                    : ($failure === 'failed' || $failure === 'busy'
+                        ? 'Spotify couldn’t read your Liked Songs just now. Try again in a moment.'
+                        : 'Connect Spotify first'),
             ];
         }
 
