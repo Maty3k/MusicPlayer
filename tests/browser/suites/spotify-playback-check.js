@@ -791,10 +791,11 @@ async function runLinked(b, APP) {
         await pageUntil(p, () => window.__yt[window.__yt.length - 1] === 'ytMatch0001');
         await sleep(300);
         const m1 = await pageState(p);
+        const at1 = await p.evaluate(() => window.__ytAt[window.__ytAt.length - 1]);
         const lastResolve = rec.resolves[rec.resolves.length - 1] || {};
-        check('C25 Spotify\'s player goes away mid-song (authentication_error): the song goes on from its YouTube match, looked up for this page only, counted once',
-            !m1.proxy && m1.gaveUp && m1.calls.includes('disconnect') && m1.onYoutube && m1.yt[m1.yt.length - 1] === 'ytMatch0001'
-            && rec.resolves.length === r0 + 1 && lastResolve.playlist_key === '' && counted(rec, rH) === 1, { m1, lastResolve, counted: counted(rec, rH) });
+        check('C25 Spotify\'s player goes away mid-song (authentication_error): the song goes on from its YouTube match, from where it was (0:10), looked up for this page only, counted once',
+            !m1.proxy && m1.gaveUp && m1.calls.includes('disconnect') && m1.onYoutube && m1.yt[m1.yt.length - 1] === 'ytMatch0001' && at1 === 10
+            && rec.resolves.length === r0 + 1 && lastResolve.playlist_key === '' && counted(rec, rH) === 1, { m1, at1, lastResolve, counted: counted(rec, rH) });
         await ctx.close();
     }
 
@@ -813,9 +814,10 @@ async function runLinked(b, APP) {
         await pageUntil(p, () => window.__yt.includes('ytMatch0001'));
         await sleep(300);
         const s = await pageState(p);
-        check('C26 Spotify\'s player goes away while its song is paused: the song waits cued on YouTube; Play plays it there, still counted once',
-            cued.yt.join() === 'cue:ytMatch0001' && !cued.proxy && s.yt.join() === 'cue:ytMatch0001,ytMatch0001' && s.onYoutube && counted(rec, rI) === 1
-            && rec.resolves.length === 1, { cued, s, counted: counted(rec, rI), resolves: rec.resolves.length });
+        const ats = await p.evaluate(() => window.__ytAt.slice());
+        check('C26 Spotify\'s player goes away while its song is paused at 0:40: the song waits cued on YouTube at 0:40; Play plays it from there, still counted once',
+            cued.yt.join() === 'cue:ytMatch0001' && !cued.proxy && s.yt.join() === 'cue:ytMatch0001,ytMatch0001' && ats.join() === '40,40' && s.onYoutube && counted(rec, rI) === 1
+            && rec.resolves.length === 1, { cued, s, ats, counted: counted(rec, rI), resolves: rec.resolves.length });
         await ctx.close();
     }
 
@@ -2431,11 +2433,14 @@ async function runLinked(b, APP) {
             Object.values(x).every(v => v.mid.shown === 2 && v.yt.join() === 'cue:ytMatch0001' && !v.playing), x);
     }
 
-    // ---- C82, C82b: a song asked of Spotify again where it was (C74's
+    // ---- C82 to C82m: a song asked of Spotify again where it was (C74's
     // Play, after Spotify went on to a track of its own), or sought while it
     // starts, that Spotify can't take: it plays its YouTube match from
     // there; paused meanwhile, the match waits cued there, and Play plays it
-    // from there
+    // from there. So does a song whose Spotify player is let go (C82e to
+    // C82g, C82i), but not over a newer ask of it (C82j); a seek on a song
+    // cued on Spotify's player moves where Play goes on from (C82h, C82k,
+    // C82l); and a track cued there has no length but its own (C82m)
     {
         // The last thing YouTube's player was given, and where it was to start
         const last = (p) => p.evaluate(() => ({ yt: window.__yt[window.__yt.length - 1], at: window.__ytAt[window.__ytAt.length - 1] }));
@@ -2644,7 +2649,7 @@ async function runLinked(b, APP) {
             await p.evaluate(() => window.__ms.pause());
             rec.resolveGate.open();
             rec.resolveGate = null;
-            await sleep(500);
+            await pageUntil(p, () => !!spotifyPlayerProxy && spotifyPlayerProxy._state === 5, null, 3000);
             await p.evaluate(() => window.__ms.seekto({ action: 'seekto', seekTime: 30 }));
             const tapped = await p.evaluate(() => {
                 const bar = document.getElementById('sleeveProgressBar');
@@ -2658,6 +2663,122 @@ async function runLinked(b, APP) {
             const again = { tapped, put: uriOf(rec.puts[m]), position: (rec.puts[m] || { body: {} }).body.position_ms };
             check('C82h ...or, cued there, the lock screen seeks it to 0:30 (a tap on the bar, with no length to go by, changes nothing): Play asks Spotify for it from 0:30',
                 again.tapped && again.put === 'spotify:track:' + r.spotify_id && again.position === 30000, { again });
+            await ctx.close();
+        }
+        {
+            const { ctx, p, rec } = await open();
+            await deviceReady(p);
+            // Asked for, and sought to 0:45 while it starts; its loading news
+            // (at 0:00) comes, then its token is turned down
+            const r = sp(143);
+            const m = rec.puts.length;
+            await play(p, r);
+            await until(() => rec.puts.length > m);
+            await pageUntil(p, () => !!spotifyPlayerProxy && !spotifyPlayerProxy._loading);
+            await p.evaluate(() => ytPlayer.seekTo(45));
+            await emit(p, st(r.spotify_id, { loading: true }));
+            const held = await p.evaluate(() => ({ state: spotifyPlayerProxy._state, holdSeek: spotifyPlayerProxy._holdSeek, time: spotifyPlayerProxy._currentTime }));
+            await fire(p, 'authentication_error', { message: 'stand-in: token refused' });
+            const dropped = await pageUntil(p, () => spotifyPlayerProxy === null, null, 3000);
+            await pageUntil(p, () => window.__yt.length > 0, null, 3000);
+            await sleep(200);
+            const played = { dropped, held, ...(await last(p)), counted: counted(rec, r) };
+            check('C82i ...or Spotify\'s player is let go (its token turned down) while a song sought to 0:45 is still starting: its match plays from 0:45, counted once',
+                played.dropped && held.state === 3 && held.holdSeek === 45 && held.time === 0 && played.yt === 'ytMatch0001' && played.at === 45 && played.counted === 1, { played });
+            await ctx.close();
+        }
+        {
+            const { ctx, p, rec } = await open();
+            await deviceReady(p);
+            // Streams at 1:30; its device goes offline; it is asked for
+            // again (as Jump back in or a search hit asks: that ask waits for
+            // the device); then Disconnect
+            const r = sp(144);
+            const a = await stream(p, rec, r, 90);
+            await fire(p, 'not_ready', { device_id: 'fake-device' });
+            await sleep(200);
+            const tap = replay(p, a.i);
+            await sleep(400);
+            rec.statusAnswer = { success: true, configured: true, connected: false };
+            await p.evaluate(() => disconnectSpotify());
+            const dropped = await pageUntil(p, () => spotifyPlayerProxy === null, null, 3000);
+            await tap;
+            await pageUntil(p, () => window.__yt.length > 0, null, 5000);
+            await sleep(300);
+            const got = { dropped, yts: (await pageState(p)).yt, ats: await p.evaluate(() => window.__ytAt.slice()) };
+            check('C82j ...but not a song asked for again since (Jump back in), still waiting for the device when Spotify\'s player is let go (Disconnect): it plays as asked, its match from 0:00 (not cued where the play before was)',
+                got.dropped && got.yts.join() === 'ytMatch0001' && got.ats.join() === '0', { got });
+            await ctx.close();
+        }
+        {
+            const { ctx, p, rec } = await open();
+            await deviceReady(p);
+            // Asked again at 1:00; its loading news comes (its length known),
+            // the lock screen pauses it, then Spotify can't play it
+            // (playback_error), with no match: cued at 1:00 on Spotify's
+            // player. Then Shift+→ moves it on 5 s
+            const r = sp(145);
+            await ownTrack(p, rec, r);
+            rec.resolveNone = true;
+            const m = rec.puts.length;
+            await p.evaluate(() => toggleMusic());
+            await until(() => rec.puts.length > m, 3000);
+            await pageUntil(p, () => !spotifyPlayerProxy._loading);
+            await emit(p, st(r.spotify_id, { loading: true, at: 60 }));
+            await p.evaluate(() => window.__ms.pause());
+            await fire(p, 'playback_error', { message: 'stand-in: it could not load' });
+            await until(() => rec.resolves.length >= 1, 3000);
+            await pageUntil(p, () => !!spotifyPlayerProxy && spotifyPlayerProxy._state === 5, null, 3000);
+            const held = await p.evaluate(() => ({ time: ytPlayer.getCurrentTime(), dur: ytPlayer.getDuration(), cuedAt: songCuedAt && songCuedAt.at }));
+            await p.evaluate(() => { if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); });
+            await p.keyboard.press('Shift+ArrowRight');
+            await sleep(200);
+            rec.resolveNone = false;
+            const y0 = (await pageState(p)).yt.length;
+            await p.evaluate(() => toggleMusic());
+            await pageUntil(p, (y0) => window.__yt.length > y0, y0, 3000);
+            const played = await last(p);
+            check('C82k ...cued there with its length known, it shows 1:00, and Shift+→ moves it on 5 s: Play plays its match from 1:05',
+                held.time === 60 && held.dur === 200 && held.cuedAt === 60 && played.yt === 'ytMatch0001' && played.at === 65, { held, played });
+            await ctx.close();
+        }
+        {
+            const { ctx, p, rec } = await open();
+            await deviceReady(p);
+            // Asked for from the start, and Spotify can't take it (503); the
+            // lock screen pauses it while its match is looked up, and there is
+            // none: cued at 0:00 on Spotify's player. The lock screen then
+            // seeks it to 0:30
+            const r = sp(146);
+            rec.resolveGate = gate();
+            rec.resolveNone = true;
+            rec.putStatuses = [503];
+            await play(p, r);
+            await until(() => rec.resolves.length >= 1, 3000);
+            await p.evaluate(() => window.__ms.pause());
+            rec.resolveGate.open();
+            rec.resolveGate = null;
+            await pageUntil(p, () => !!spotifyPlayerProxy && spotifyPlayerProxy._state === 5, null, 3000);
+            await p.evaluate(() => window.__ms.seekto({ action: 'seekto', seekTime: 30 }));
+            const n = rec.puts.length;
+            await p.evaluate(() => toggleMusic());
+            await until(() => rec.puts.length > n, 3000);
+            const again = { put: uriOf(rec.puts[n]), position: (rec.puts[n] || { body: {} }).body.position_ms };
+            check('C82l ...and so it does for a song Spotify gave up on at 0:00: sought to 0:30 from the lock screen, Play asks Spotify for it from 0:30',
+                again.put === 'spotify:track:' + r.spotify_id && again.position === 30000, { again });
+            await ctx.close();
+        }
+        {
+            const { ctx, p, rec } = await open();
+            await deviceReady(p);
+            // A plays on Spotify (its length known: 3:20); then B, another
+            // Spotify track, is cued on Spotify's player (as a playlist
+            // picked does)
+            await stream(p, rec, sp(147), 30);
+            await play(p, sp(148), true);
+            const cued = await p.evaluate(() => ({ state: ytPlayer === spotifyPlayerProxy && ytPlayer.getPlayerState(), dur: ytPlayer.getDuration() }));
+            check('C82m a Spotify track cued on Spotify\'s player after another played there has no length until Spotify plays it, not the other one\'s 3:20',
+                cued.state === 5 && cued.dur === 0, { cued });
             await ctx.close();
         }
     }

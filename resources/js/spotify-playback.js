@@ -471,7 +471,12 @@ async function startSpotifyPlayer() {
         },
         // Cued: whatever played on Spotify stops (the page shows another song now)
         cueVideoById: function() {
+            // Another track: the length of the one before isn't its (none
+            // until Spotify plays it). The track let go of here keeps its own.
+            const same = !!this._track && typeof lastRequestedSong !== 'undefined' && !!lastRequestedSong
+                && lastRequestedSong.spotify_id === this._track;
             this.stopVideo();
+            if (!same) this._duration = 0;
             this._seq = songRequestSeq;
             this._state = 5;
         },

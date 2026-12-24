@@ -2373,9 +2373,9 @@ function dvBarProgress(current, duration) {
 // Click-to-seek on progress bar
 document.getElementById('sleeveProgressBar')?.addEventListener('click', function(e) {
     if (!ytPlayer || !ytPlayer.getDuration) return;
-    // No length yet (a song cued on Spotify's player has none): nowhere to go
+    // No length yet, or none to seek in (a live stream): nowhere to go
     const duration = ytPlayer.getDuration();
-    if (!duration) return;
+    if (!duration || !isFinite(duration)) return;
     const rect = this.getBoundingClientRect();
     const pct = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
     ytPlayer.seekTo(pct * duration, true);
@@ -6812,10 +6812,11 @@ let countedSong = null;
 let spotifyLostAt = null;
 // A song cued to go on from where it was, and that time: Spotify gave up
 // on it (spotifyCouldNotPlay) while a pause was held, or with no YouTube
-// match to go on with. Play goes on from there, on whichever player it
-// picks, while the song is still cued; a seek moves it (Spotify's player
-// holds nothing to seek), and Spotify's player going away keeps it
-// (spotifyEngineLost cues the match there). Any ask after it forgets it.
+// match to go on with, or Spotify's player went away while it was paused
+// (spotifyEngineLost). Play goes on from there, on whichever player it
+// picks, while the song is still cued. While it waits on Spotify's player,
+// a seek moves it, and Spotify's player going away cues its match there
+// (if the lookup fails then, the place is lost). Any ask after it forgets it.
 let songCuedAt = null;
 // playSongSource is waiting (for Spotify's device, or a YouTube match) to
 // start this request (songRequestSeq): YouTube's onReady leaves it be
@@ -6973,12 +6974,16 @@ async function playSongSource(song, cueOnly, opts = {}) {
         // Play asks for it again.
         if (song && song.spotify_id && spotifyPlayerProxy && ytPlayer === spotifyPlayerProxy
             && spotifyPlayerProxy._track === song.spotify_id) {
+            // It shows where it goes on from (opts.at), so a seek by a few
+            // seconds counts from there
+            const at = opts.at > 0 ? opts.at : 0;
             spotifyPlayerProxy.cueVideoById();
+            spotifyPlayerProxy._currentTime = at;
             onPlayerStateChange({ data: 5 });
             // It isn't on YouTube either (no match there): Play picks its
-            // player afresh, and goes on from where it was (opts.at)
+            // player afresh, and goes on from there (a seek moves it)
             spotifyTrackOnYoutube = null;
-            if (opts.at > 0) songCuedAt = { song, at: opts.at };
+            songCuedAt = { song, at };
         }
         // A song Spotify gave up on says so in its row even while paused
         // (it skips only if it was to play)
@@ -7054,6 +7059,11 @@ function spotifyEngineLost(proxy, state, track) {
     if (track && song.spotify_id !== track) return;
     // Only a cue there: so is a song asked for since it (its own request picks its player)
     if (!track && proxy._seq !== songRequestSeq) return;
+    // This song asked for again since, and that ask still waits (for the
+    // device, or for its match): it picks its player, and where it starts,
+    // itself. Not spotifyCouldNotPlay's ask (the song from YouTube this
+    // time): a pause held meanwhile is cued below.
+    if (songRequestWaiting === songRequestSeq && proxy._seq !== songRequestSeq && spotifyTrackOnYoutube !== song) return;
     const play = state === 1 || state === 3;
     // Where it was, as spotifyCouldNotPlay has it: cued to go on from a
     // time (songCuedAt), else a seek held while it started, or where it
@@ -8150,9 +8160,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
             function seekFromTouch(e) {
                 if (!ytPlayer || !ytPlayer.getDuration) return;
-                // No length yet: nowhere to go
+                // No length yet, or none to seek in (a live stream): nowhere to go
                 const duration = ytPlayer.getDuration();
-                if (!duration) return;
+                if (!duration || !isFinite(duration)) return;
                 const rect = progressBar.getBoundingClientRect();
                 const touch = e.touches ? e.touches[0] : e.changedTouches[0];
                 const pct = Math.max(0, Math.min(1, (touch.clientX - rect.left) / rect.width));
@@ -12156,10 +12166,9 @@ if (IS_IOS) {
             document.body.classList.remove('m-scrubbing');
             const ratio = scrubRatio(e);
             try {
-                // No length yet: nowhere to go
-                if (ytPlayer && ytPlayer.seekTo && ytPlayer.getDuration && ytPlayer.getDuration()) {
-                    ytPlayer.seekTo(ratio * ytPlayer.getDuration(), true);
-                }
+                // No length yet, or none to seek in (a live stream): nowhere to go
+                const duration = ytPlayer && ytPlayer.seekTo && ytPlayer.getDuration ? ytPlayer.getDuration() : 0;
+                if (duration && isFinite(duration)) ytPlayer.seekTo(ratio * duration, true);
             } catch (err) {}
             window.__mScrubbing = false;
             lastScrubEnd = performance.now();

@@ -3,7 +3,8 @@
 //  A layout at 844x390, 932x430 and 667x375: both halves on screen, nothing
 //    past the screen's edges, the list scrolls, the dock steps aside
 //  B the right half works: play, previous, next, shuffle and repeat reach
-//    the player; a thumb drag on the progress bar seeks where it's let go
+//    the player; a thumb drag on the progress bar seeks where it's let go,
+//    and nowhere while the song has no length yet
 //  C back to the crate brings the dock back; rotating to portrait and
 //    back leaves nothing stuck
 //  D portrait phones and the desktop don't get any of it
@@ -106,6 +107,15 @@ const LRC = Array.from({ length: 30 }, (_, i) => `[00:${String(i * 2).padStart(2
         const seeks = await p.evaluate(() => window.__calls.filter(c => c.startsWith('seek')));
         const last = seeks.length ? Number(seeks[seeks.length - 1].split(' ')[1]) : -1;
         check('B a thumb drag on the progress bar seeks where it is let go (75% of 200s)', Math.abs(last - 150) <= 4, seeks);
+
+        // The same drag while the song has no length yet (it sought to 0:00)
+        await p.evaluate(() => { window.__calls = []; ytPlayer.getDuration = () => 0; });
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: pt(0.1) });
+        for (const f of [0.3, 0.5, 0.75]) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: pt(f) });
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+        await p.waitForTimeout(400);
+        const none = await p.evaluate(() => window.__calls.filter(c => c.startsWith('seek')));
+        check('B ...and while the song has no length yet, it seeks nowhere', none.length === 0, none);
         check('B errors', p.__errs.length === 0, p.__errs);
         await ctx.close();
     }
