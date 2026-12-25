@@ -2277,6 +2277,15 @@ function formatTime(seconds) {
 
 let mPositionStateTick = 0;
 
+// A place past the song's end (a lyric line of a longer version, or a
+// lock-screen scrubber still holding a longer length) goes to its last
+// second, as the desktop bar's End key does: YouTube's player sends a seek
+// past the end to 0:00, and the very end would finish the song
+function seekPlaceWithin(t) {
+    const d = ytPlayer && ytPlayer.getDuration ? ytPlayer.getDuration() : 0;
+    return d > 0 && isFinite(d) && t > d ? Math.max(0, d - 1) : t;
+}
+
 function updateSleeveProgress(at) {
     // While a finger is scrubbing the bar, the mobile module owns the fill
     // preview — the 100ms tick must not fight it.
@@ -2287,9 +2296,13 @@ function updateSleeveProgress(at) {
     // A seek just sent shows where it went, within the song (a lyric line
     // can be past its end): YouTube's player still reports the old place
     // for a moment
-    const current = typeof at === 'number' && isFinite(at) ? Math.min(Math.max(0, at), duration) : ytPlayer.getCurrentTime();
+    const sought = typeof at === 'number' && isFinite(at);
+    const current = sought ? Math.min(Math.max(0, at), duration) : ytPlayer.getCurrentTime();
 
-    // Lock-screen scrubber position, ~once per second
+    // Lock-screen scrubber position, ~once per second, and at once for a
+    // seek just sent (no tick runs while it is paused or cued), so the
+    // lock screen doesn't jump back to where it was
+    if (sought) mPositionStateTick = 9;
     if (++mPositionStateTick >= 10) {
         mPositionStateTick = 0;
         if ('mediaSession' in navigator && navigator.mediaSession.setPositionState) {
@@ -2324,7 +2337,7 @@ function updateSleeveProgress(at) {
     dvBarProgress(current, duration);
 
     crossfadeOutTick(current, duration);
-    updateActiveLyric();
+    updateActiveLyric(current);
 }
 
 function startSleeveProgress() {
@@ -2733,7 +2746,7 @@ function renderLyrics(lyrics, placeholderText = 'No lyrics available') {
 
         div.addEventListener('click', () => {
             if (ytPlayer && ytPlayer.seekTo) {
-                const to = Math.max(0, line.time - currentLyricsOffset);
+                const to = seekPlaceWithin(Math.max(0, line.time - currentLyricsOffset));
                 ytPlayer.seekTo(to, true);
                 updateSleeveProgress(to);
             }
@@ -2744,9 +2757,11 @@ function renderLyrics(lyrics, placeholderText = 'No lyrics available') {
     updateLyricsControls();
 }
 
-function updateActiveLyric() {
+function updateActiveLyric(at) {
     if (!currentLyrics || !ytPlayer || !ytPlayer.getCurrentTime) return;
-    const time = ytPlayer.getCurrentTime() + currentLyricsOffset;
+    // The place just drawn, if given (updateSleeveProgress): after a seek
+    // YouTube's player still reports the old one for a moment
+    const time = (typeof at === 'number' && isFinite(at) ? at : ytPlayer.getCurrentTime()) + currentLyricsOffset;
     let newIndex = -1;
     for (let i = currentLyrics.length - 1; i >= 0; i--) {
         if (time >= currentLyrics[i].time) {
@@ -3006,12 +3021,13 @@ const arrivedFromSpotifySignIn = new URLSearchParams(window.location.search).get
 
 // Cued on Spotify's player because Spotify gave up on it with no YouTube
 // match to go on with (songCuedAt's noMatch), and Spotify won't take it
-// now (it refused the track, or can't stream): starting it again could
-// only look for the match again, find none, and skip on to the next song
+// now (it refused the track, can't stream, or its device is offline):
+// starting it again could only look for the match again (after waiting
+// for the device), find none, and skip on to the next song
 function spotifyCueCantRestart(song) {
     return !!song && !!spotifyPlayerProxy && ytPlayer === spotifyPlayerProxy && spotifyPlayerProxy.getPlayerState() === 5
         && !!songCuedAt && songCuedAt.song === song && !!songCuedAt.noMatch
-        && (!spotifyMayStream() || (!!song.spotify_id && spotifyTracksFailed.has(song.spotify_id)));
+        && (!spotifyMayStream() || !spotifyDeviceId || (!!song.spotify_id && spotifyTracksFailed.has(song.spotify_id)));
 }
 
 function restartSong() {
@@ -3745,12 +3761,12 @@ function updateMediaSession(song) {
         navigator.mediaSession.setActionHandler('seekto', (details) => {
             try {
                 if (ytPlayer && ytPlayer.seekTo && details.seekTime != null) {
-                    ytPlayer.seekTo(details.seekTime, true);
+                    const to = seekPlaceWithin(details.seekTime);
+                    ytPlayer.seekTo(to, true);
                     // Shown at once, as a tap on the bar is (no tick runs
-                    // while it is paused or cued), and the lock screen is
-                    // told it, so it doesn't jump back to where it was
-                    mPositionStateTick = 9;
-                    updateSleeveProgress(details.seekTime);
+                    // while it is paused or cued), and told back to the
+                    // lock screen (updateSleeveProgress)
+                    updateSleeveProgress(to);
                 }
             } catch (e) {}
         });
@@ -12206,12 +12222,18 @@ if (IS_IOS) {
             scrubbing = false;
             document.body.classList.remove('m-scrubbing');
             const ratio = scrubRatio(e);
+            window.__mScrubbing = false;
             try {
                 // No length yet, or none to seek in (a live stream): nowhere to go
                 const duration = ytPlayer && ytPlayer.seekTo && ytPlayer.getDuration ? ytPlayer.getDuration() : 0;
-                if (duration && isFinite(duration)) ytPlayer.seekTo(ratio * duration, true);
+                if (duration && isFinite(duration)) {
+                    ytPlayer.seekTo(ratio * duration, true);
+                    // Shown everywhere at once (the dock, the lit line, the
+                    // lock screen), as a click on the bar is: the tap's own
+                    // click is swallowed below
+                    updateSleeveProgress(ratio * duration);
+                }
             } catch (err) {}
-            window.__mScrubbing = false;
             lastScrubEnd = performance.now();
         };
         progressBar.addEventListener('pointerup', endScrub);
