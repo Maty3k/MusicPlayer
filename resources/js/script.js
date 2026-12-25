@@ -6974,6 +6974,8 @@ async function playSongSource(song, cueOnly, opts = {}) {
     const request = songRequestSeq;
     if (opts.youtube && song && song.spotify_id) spotifyTrackOnYoutube = song;
     let source = getPlaybackSource(song);
+    // The match lookup below failed, rather than found no match
+    let lookupFailed = false;
     // A Spotify track while Spotify's player is still starting (it starts as
     // the page loads, for an account with Spotify linked): a play gives it a
     // moment, a cue doesn't (Play decides again). If no device comes, stop
@@ -7001,6 +7003,7 @@ async function playSongSource(song, cueOnly, opts = {}) {
         // Looked up once a page: also a match the server wouldn't store
         // (a stored one is on the song by now)
         source = spotifyYoutubeOnce.get(onceKey) || await resolveYoutubeIdForSong(song, remember);
+        if (source === null) { lookupFailed = true; source = ''; }
         if (songRequestWaiting === request) songRequestWaiting = 0;
         // Kept for the page even when it was stored (or the server wouldn't
         // store it): Play after Pause asks whether YouTube's player still
@@ -7034,7 +7037,10 @@ async function playSongSource(song, cueOnly, opts = {}) {
             // It isn't on YouTube either (no match there): Play picks its
             // player afresh, and goes on from there (a seek moves it)
             spotifyTrackOnYoutube = null;
-            songCuedAt = { song, at, noMatch: true };
+            // No match only if the server said so: after a failed lookup,
+            // Back can start it again (spotifyCueCantRestart), as another
+            // lookup may find its match
+            songCuedAt = { song, at, noMatch: !lookupFailed };
         }
         // A song Spotify gave up on says so in its row even while paused
         // (it skips only if it was to play)
@@ -7163,6 +7169,9 @@ function spotifyOnceKey(song) {
 // in-memory one too, so the next play is instant; otherwise (or when the
 // server couldn't tell which stored song it is) the id is used for this play
 // only. Page and server must agree on a song's key: edits check it.
+// It gives '' when the server answered that there's no match, and null when
+// the lookup failed (no answer, an error, a rate limit): another try may
+// find the match.
 async function resolveYoutubeIdForSong(song, remember = true) {
     try {
         const idx = (remember && typeof songsData !== 'undefined') ? songsData.indexOf(song) : -1;
@@ -7177,8 +7186,10 @@ async function resolveYoutubeIdForSong(song, remember = true) {
             if (remember && data.saved) song.youtube_id = data.youtube_id;
             return data.youtube_id;
         }
+        // The server's own answer: no match (or no title to look for)
+        if (data && data.success === false && typeof data.error === 'string' && !data.rateLimited && !data.cancelled) return '';
     } catch (e) {}
-    return '';
+    return null;
 }
 
 function isPlayerReady() {

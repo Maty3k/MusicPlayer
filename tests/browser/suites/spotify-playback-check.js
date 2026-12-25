@@ -2443,12 +2443,12 @@ async function runLinked(b, APP) {
     // C82l); a track cued there has no length but its own, and shows cued
     // (C82m); one from Up next, only cued there, starts again from Spotify
     // on Back, which resumes nothing it held (C82n, C82o), unless Spotify
-    // refused the track (C82r) or its device went offline (C82v); the lock
-    // screen is told the cued time, and a seek from it shows, and is told
-    // back (C82p, C82q); a song only cued there goes on from where it was
-    // sought (C82s), and from its last second if sought past its end
-    // (C82u); and a seek from the lock screen on a paused YouTube song
-    // shows where it went (C82t)
+    // refused the track (C82r) or its device went offline (C82v), with no
+    // match (a failed lookup isn't one: C82w); the lock screen is told the
+    // cued time, and a seek from it shows, and is told back (C82p, C82q);
+    // a song only cued there goes on from where it was sought (C82s), and
+    // from its last second if sought past its end (C82u); and a seek from
+    // the lock screen on a paused YouTube song shows where it went (C82t)
     {
         // The last thing YouTube's player was given, and where it was to start
         const last = (p) => p.evaluate(() => ({ yt: window.__yt[window.__yt.length - 1], at: window.__ytAt[window.__ytAt.length - 1] }));
@@ -2950,6 +2950,52 @@ async function runLinked(b, APP) {
             check('C82v ...or one Spotify couldn\'t take just then, with no match, whose device then went offline: Back goes to the song before, without waiting for the device or skipping on',
                 held.state === 5 && held.at === 60 && !held.barred && !held.device && held.queued && !after.current && lookups === 0
                 && !after.toasts.some(m => /can.t play/.test(m)), { held, after, lookups });
+            await ctx.close();
+        }
+        {
+            const { ctx, p, rec } = await open();
+            await deviceReady(p);
+            // As C82r (Spotify refuses the track), but the match lookup fails
+            // (the connection drops) instead of finding none. Once it's back,
+            // Back starts the song again: another lookup finds its match
+            const r = sp(157);
+            const n0 = rec.puts.length;
+            await p.evaluate((s) => { queueSong(s); advanceFromQueue(); }, r);
+            await until(() => rec.puts.length > n0);
+            await pageUntil(p, () => !!spotifyPlayerProxy && !spotifyPlayerProxy._loading);
+            await emit(p, st(r.spotify_id, { loading: true }));
+            await emit(p, st(r.spotify_id, { at: 60 }));
+            await pageUntil(p, () => !!spotifyPlayerProxy && spotifyPlayerProxy._state === 1);
+            await p.evaluate(() => ytPlayer.pauseVideo());
+            await emit(p, st(r.spotify_id, { paused: true, at: 60 }));
+            await pageUntil(p, () => spotifyPlayerProxy._state === 2);
+            await emit(p, st('Ownpick'.padEnd(22, 'p'), { at: 0, name: 'Something Else' }));
+            await sleep(200);
+            rec.resolveAbort = true;
+            const m = rec.puts.length;
+            await p.evaluate(() => toggleMusic());
+            await until(() => rec.puts.length > m, 3000);
+            await pageUntil(p, () => !spotifyPlayerProxy._loading);
+            await emit(p, st(r.spotify_id, { loading: true, at: 60 }));
+            const r0 = rec.resolves.length;
+            await p.evaluate(() => window.__ms.pause());
+            await fire(p, 'playback_error', { message: 'stand-in: it could not load' });
+            await until(() => rec.resolves.length > r0, 3000);
+            await pageUntil(p, () => !!spotifyPlayerProxy && spotifyPlayerProxy._state === 5, null, 3000);
+            const held = await p.evaluate((id) => ({ state: spotifyPlayerProxy._state, at: ytPlayer.getCurrentTime(), barred: spotifyTracksFailed.has(id),
+                queued: !!(currentRadioSong && currentRadioSong._queued), noMatch: !!(songCuedAt && songCuedAt.noMatch) }), r.spotify_id);
+            rec.resolveAbort = false;
+            const r1 = rec.resolves.length;
+            const t0 = await p.evaluate(() => window.__toasts.length);
+            await p.evaluate(() => prevSong());
+            await until(() => rec.resolves.length > r1, 3000);
+            await pageUntil(p, () => window.__yt[window.__yt.length - 1] === 'ytMatch0001', null, 3000);
+            const after = await p.evaluate(({ id, t0 }) => ({ current: !!currentRadioSong && currentRadioSong.spotify_id === id, toasts: window.__toasts.slice(t0) }), { id: r.spotify_id, t0 });
+            const lookups = rec.resolves.slice(r1).filter(b => JSON.stringify(b).includes(r.spotify_id) || JSON.stringify(b).includes(r.title)).length;
+            const yt = await last(p);
+            check('C82w ...but one whose match lookup failed (the connection dropped) rather than found none: Back starts it again, looks the match up again, and plays it',
+                held.state === 5 && held.at === 60 && held.barred && held.queued && !held.noMatch && after.current && lookups >= 1 && yt.yt === 'ytMatch0001'
+                && !after.toasts.some(m => /can.t play/.test(m)), { held, after, lookups, yt });
             await ctx.close();
         }
         {
