@@ -2760,8 +2760,10 @@ function renderLyrics(lyrics, placeholderText = 'No lyrics available') {
 function updateActiveLyric(at) {
     if (!currentLyrics || !ytPlayer || !ytPlayer.getCurrentTime) return;
     // The place just drawn, if given (updateSleeveProgress): after a seek
-    // YouTube's player still reports the old one for a moment
-    const time = (typeof at === 'number' && isFinite(at) ? at : ytPlayer.getCurrentTime()) + currentLyricsOffset;
+    // YouTube's player still reports the old one for a moment. A
+    // microsecond's leeway: a tap on a line seeks to its time less the
+    // offset, and adding the offset back can come out a hair short of it
+    const time = (typeof at === 'number' && isFinite(at) ? at : ytPlayer.getCurrentTime()) + currentLyricsOffset + 1e-6;
     let newIndex = -1;
     for (let i = currentLyrics.length - 1; i >= 0; i--) {
         if (time >= currentLyrics[i].time) {

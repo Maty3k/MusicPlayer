@@ -7,8 +7,8 @@
 //    and nowhere while the song has no length yet, or none to seek in (a
 //    live stream); a thumb's tap on the bar or a tap on a lyric line of a
 //    paused song shows where it went at once (the dock and the lock screen
-//    too) and lights that line, and a line past the song's end goes to its
-//    last second
+//    too) and lights that line (with a lyric offset too), and a line past
+//    the song's end goes to its last second
 //  C back to the crate brings the dock back; rotating to portrait and
 //    back leaves nothing stuck
 //  D portrait phones and the desktop don't get any of it; the desktop bar
@@ -174,6 +174,16 @@ const LRC = Array.from({ length: 30 }, (_, i) => `[00:${String(i * 2).padStart(2
         const past = await p.evaluate(() => ({ shown: document.getElementById('sleeveTimeElapsed').textContent + ' / ' + document.getElementById('sleeveTimeTotal').textContent,
             seeks: window.__calls.filter(c => c.startsWith('seek')).join() }));
         check("B ...and a lyric line past the song's end goes to its last second, and shows it", past.shown === '0:29 / 0:30' && past.seeks === 'seek 29', past);
+        // With a lyric offset (lyrics early or late), a tap on a line lights
+        // that line: its time less the offset, added back, can come out a
+        // hair short of it (15.51 s with -0.5 s gives 15.509999999999998)
+        await p.evaluate(() => { ytPlayer.getDuration = () => 200; window.__calls = []; currentLyrics[7].time = 15.51; currentLyricsOffset = -0.5; });
+        await p.evaluate(() => document.querySelector('.lyrics-line[data-index="7"]').click());
+        await p.waitForTimeout(100);
+        const offset = await p.evaluate(() => ({ seeks: window.__calls.filter(c => c.startsWith('seek')).join(),
+            lit: Array.from(document.querySelectorAll('.lyrics-line.active')).map(e => e.dataset.index).join() }));
+        await p.evaluate(() => { currentLyricsOffset = 0; });
+        check('B ...and with a lyric offset, a tap on a line lights that line', offset.seeks === 'seek 16' && offset.lit === '7', offset);
         check('B errors', p.__errs.length === 0, p.__errs);
         await ctx.close();
     }
