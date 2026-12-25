@@ -30,6 +30,7 @@ jobs:
           coverage: none
 
       - name: Install dependencies
+        id: install
         run: composer install --no-interaction --prefer-dist --no-progress
 
       - name: Prepare environment
@@ -47,8 +48,21 @@ jobs:
         if: ${{ !cancelled() }}
         run: composer audit --locked --no-interaction
 
+      - name: Check the code style
+        # Pint, in Laravel's style (the repo has no pint.json): run
+        # vendor/bin/pint to format what this finds. After the tests, and
+        # even when they failed, so every run reports all three.
+        id: style
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: vendor/bin/pint --test --output-to-file=pint-report.json --output-format=json
+
       - name: Name the failed tests
         # A job's log needs a GitHub sign-in to read; its annotations don't.
         # Only when the tests failed (not for an audit-only failure).
         if: failure() && steps.tests.outcome != 'success'
         run: python3 .github/scripts/annotate_junit.py junit.xml
+
+      - name: Name the files to format
+        # Beside each file, as annotations, which need no sign-in to read
+        if: failure() && steps.style.outcome == 'failure'
+        run: python3 .github/scripts/annotate_pint.py pint-report.json
