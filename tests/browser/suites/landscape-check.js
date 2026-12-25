@@ -5,7 +5,8 @@
 //  B the right half works: play, previous, next, shuffle and repeat reach
 //    the player; a thumb drag on the progress bar seeks where it's let go,
 //    and nowhere while the song has no length yet, or none to seek in (a
-//    live stream)
+//    live stream); a tap on the bar or a lyric line of a paused song shows
+//    where it went at once, and a line past the song's end shows its end
 //  C back to the crate brings the dock back; rotating to portrait and
 //    back leaves nothing stuck
 //  D portrait phones and the desktop don't get any of it; the desktop bar
@@ -111,7 +112,7 @@ const LRC = Array.from({ length: 30 }, (_, i) => `[00:${String(i * 2).padStart(2
         check('B a thumb drag on the progress bar seeks where it is let go (75% of 200s)', Math.abs(last - 150) <= 4, seeks);
 
         // The same drag while the song has no length yet (it sought to 0:00)
-        await p.evaluate(() => { window.__calls = []; ytPlayer.getDuration = () => 0; });
+        await p.evaluate(() => { window.__calls = []; ytPlayer.getDuration = () => 0; document.getElementById('sleeveProgressFill').style.width = '0%'; });
         await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: pt(0.1) });
         for (const f of [0.3, 0.5, 0.75]) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: pt(f) });
         await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
@@ -129,6 +130,29 @@ const LRC = Array.from({ length: 30 }, (_, i) => `[00:${String(i * 2).padStart(2
         await p.waitForTimeout(200);
         const live = await p.evaluate(() => window.__calls.filter(c => c.startsWith('seek')));
         check('B ...nor for a live stream (no length to seek in): a drag or a tap seeks nowhere', live.length === 0, live);
+
+        // Paused, with a player that reports a seek's place a moment late (as
+        // YouTube's does): a tap on the bar, then on a lyric line, shows
+        // where it went at once
+        await p.evaluate(() => {
+            window.__calls = []; ytPlayer.getDuration = () => 200; ytPlayer._s = 2; onPlayerStateChange({ data: 2 });
+            ytPlayer.seekTo = (t) => { window.__calls.push('seek ' + Math.round(t)); setTimeout(() => { window.__t = t; }, 1500); };
+        });
+        await p.evaluate((x) => document.getElementById('sleeveProgressBar').dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: x })), bar.x + bar.w * 0.5);
+        await p.waitForTimeout(100);
+        const tapped = await p.evaluate(() => document.getElementById('sleeveTimeElapsed').textContent);
+        await p.evaluate(() => document.querySelector('.lyrics-line[data-index="20"]').click());
+        await p.waitForTimeout(100);
+        const lined = await p.evaluate(() => ({ elapsed: document.getElementById('sleeveTimeElapsed').textContent, seeks: window.__calls.filter(c => c.startsWith('seek')) }));
+        check('B ...and paused, a tap on the bar or on a lyric line shows where it went at once, though the player reports it late',
+            // The tap lands at about half the bar: 99.5 s to 100.5 s (seek 100)
+            ['1:39', '1:40'].includes(tapped) && lined.elapsed === '0:40' && lined.seeks.join() === 'seek 100,seek 40', { tapped, lined });
+        // A lyric line past the song's end (lyrics longer than the song)
+        await p.evaluate(() => { ytPlayer.getDuration = () => 30; });
+        await p.evaluate(() => document.querySelector('.lyrics-line[data-index="25"]').click());
+        await p.waitForTimeout(100);
+        const past = await p.evaluate(() => document.getElementById('sleeveTimeElapsed').textContent + ' / ' + document.getElementById('sleeveTimeTotal').textContent);
+        check("B ...and a lyric line past the song's end shows its end, not a place past it", past === '0:30 / 0:30', past);
         check('B errors', p.__errs.length === 0, p.__errs);
         await ctx.close();
     }

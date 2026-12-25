@@ -552,9 +552,13 @@ async function startSpotifyPlayer() {
         },
         seekTo: function(sec) {
             this._currentTime = sec;
-            // Cued to go on from a time (songCuedAt: Spotify gave up on it):
-            // Play goes on from here instead
-            if (this._state === 5 && typeof songCuedAt !== 'undefined' && songCuedAt) songCuedAt.at = sec;
+            // Cued: Play goes on from here (songCuedAt), as this player can't
+            // cue at a time. A time kept since Spotify gave up on it moves;
+            // a song only cued gets one, if no ask came since the cue
+            if (this._state === 5 && typeof songCuedAt !== 'undefined') {
+                if (songCuedAt) songCuedAt.at = sec;
+                else if (this._seq === songRequestSeq && lastRequestedSong && lastRequestedSong.title) songCuedAt = { song: lastRequestedSong, at: sec };
+            }
             // Still starting: it goes there once it starts. Let go of, or
             // ended: Play asks for it there (playVideo).
             if (this._state === 3) { this._holdSeek = sec; return; }
