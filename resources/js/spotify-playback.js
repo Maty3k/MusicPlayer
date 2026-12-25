@@ -530,6 +530,9 @@ async function startSpotifyPlayer() {
                     if (this._loads === loads && this._starting && !this._heldBack && ytPlayer === this && current()) spotifyCouldNotPlay(id, this);
                 }, spotifyStartWaitMs);
             }
+            // Holding no track of the page's (only a cue, or let go of):
+            // what Spotify holds isn't the song, so nothing resumes
+            if (!this._track) return;
             spotifyQuietly(() => player.resume());
         },
         pauseVideo: function() {

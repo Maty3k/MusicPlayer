@@ -2253,6 +2253,9 @@ function onPlayerStateChange(event) {
             playBtn.classList.remove('playing');
         }
         stopSleeveProgress();
+        // The lock screen is told where it stopped, or is cued to go on from
+        // (the tick that tells it, about once a second, is over)
+        mPositionStateTick = 9;
         updateSleeveProgress();
     }
 }
@@ -2997,6 +3000,15 @@ const arrivedFromSpotifySignIn = new URLSearchParams(window.location.search).get
 
 function restartSong() {
     if (!ytPlayer || !ytPlayer.seekTo) return;
+    // Only cued on Spotify's player (it let go of the song, or holds just a
+    // cue): nothing there plays it, so Play asks for it again, from the start
+    if (ytPlayer === spotifyPlayerProxy && ytPlayer.getPlayerState() === 5) {
+        ytPlayer.seekTo(0, true);
+        resetSleeveProgress();
+        clearActiveLyricHighlight();
+        toggleMusic();
+        return;
+    }
     ytPlayer.seekTo(0, true);
     ytPlayer.playVideo();
     resetSleeveProgress();
@@ -3718,6 +3730,9 @@ function updateMediaSession(song) {
             try {
                 if (ytPlayer && ytPlayer.seekTo && details.seekTime != null) {
                     ytPlayer.seekTo(details.seekTime, true);
+                    // Shown at once, as a tap on the bar is: no tick runs
+                    // while it is paused or cued
+                    updateSleeveProgress();
                 }
             } catch (e) {}
         });
@@ -7002,6 +7017,12 @@ async function playSongSource(song, cueOnly, opts = {}) {
         if (ytPlayer && ytPlayer.cueVideoById) {
             if (opts.at > 0) ytPlayer.cueVideoById(source, opts.at);
             else ytPlayer.cueVideoById(source);
+            // Spotify's player says nothing of a cue (YouTube's does): the
+            // page shows it cued, not the song before still playing there
+            if (ytPlayer === spotifyPlayerProxy) {
+                resetSleeveProgress();
+                onPlayerStateChange({ data: 5 });
+            }
         }
         if (opts.at > 0) songCuedAt = { song, at: opts.at };
     } else {
@@ -12798,8 +12819,12 @@ if (IS_IOS) {
         // ---- Seek: click, drag, or the keyboard (arrows ±5s, Page ±30s,
         // Home/End). dvBarProgress draws it; while dragging it draws the drag.
         const seek = $('dvBarSeek');
+        // None to seek in for a live stream (Infinity), as with none yet
         const duration = () => {
-            try { return (ytPlayer && ytPlayer.getDuration && ytPlayer.getDuration()) || 0; } catch (e) { return 0; }
+            try {
+                const d = (ytPlayer && ytPlayer.getDuration && ytPlayer.getDuration()) || 0;
+                return isFinite(d) ? d : 0;
+            } catch (e) { return 0; }
         };
         const position = () => {
             try { return (ytPlayer && ytPlayer.getCurrentTime && ytPlayer.getCurrentTime()) || 0; } catch (e) { return 0; }

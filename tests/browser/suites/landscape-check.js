@@ -4,10 +4,12 @@
 //    past the screen's edges, the list scrolls, the dock steps aside
 //  B the right half works: play, previous, next, shuffle and repeat reach
 //    the player; a thumb drag on the progress bar seeks where it's let go,
-//    and nowhere while the song has no length yet
+//    and nowhere while the song has no length yet, or none to seek in (a
+//    live stream)
 //  C back to the crate brings the dock back; rotating to portrait and
 //    back leaves nothing stuck
-//  D portrait phones and the desktop don't get any of it
+//  D portrait phones and the desktop don't get any of it; the desktop bar
+//    and its keys seek nowhere in a live stream either
 const L = require('../lib');
 const APP = L.APP;
 const results = [];
@@ -114,8 +116,19 @@ const LRC = Array.from({ length: 30 }, (_, i) => `[00:${String(i * 2).padStart(2
         for (const f of [0.3, 0.5, 0.75]) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: pt(f) });
         await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
         await p.waitForTimeout(400);
-        const none = await p.evaluate(() => window.__calls.filter(c => c.startsWith('seek')));
-        check('B ...and while the song has no length yet, it seeks nowhere', none.length === 0, none);
+        const none = await p.evaluate(() => ({ seeks: window.__calls.filter(c => c.startsWith('seek')), fill: parseFloat(document.getElementById('sleeveProgressFill').style.width) }));
+        check('B ...and while the song has no length yet, it seeks nowhere (the drag still shows where it is)', none.seeks.length === 0 && Math.abs(none.fill - 75) <= 4, none);
+
+        // ...nor for a live stream (no length to seek in): a drag, or a tap once the drag is over
+        await p.evaluate(() => { window.__calls = []; ytPlayer.getDuration = () => Infinity; });
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: pt(0.1) });
+        for (const f of [0.3, 0.5, 0.75]) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: pt(f) });
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+        await p.waitForTimeout(600);
+        await p.evaluate((x) => document.getElementById('sleeveProgressBar').dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: x })), bar.x + bar.w * 0.5);
+        await p.waitForTimeout(200);
+        const live = await p.evaluate(() => window.__calls.filter(c => c.startsWith('seek')));
+        check('B ...nor for a live stream (no length to seek in): a drag or a tap seeks nowhere', live.length === 0, live);
         check('B errors', p.__errs.length === 0, p.__errs);
         await ctx.close();
     }
@@ -150,6 +163,14 @@ const LRC = Array.from({ length: 30 }, (_, i) => `[00:${String(i * 2).padStart(2
         const desk = await open({ width: 1440, height: 900 }, { touch: false });
         const d = await layout(desk.p);
         check('D desktop: no split, no phone transport', d.grid !== 'grid' && (!d.transport || d.transport.d === 'none'), { grid: d.grid, transport: d.transport });
+        // The desktop bar: no length to seek in for a live stream, by its keys or Shift+→
+        await desk.p.evaluate(() => { window.__calls = []; ytPlayer.getDuration = () => Infinity; if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); });
+        await desk.p.keyboard.press('Shift+ArrowRight');
+        const hasBar = await desk.p.evaluate(() => { const s = document.getElementById('dvBarSeek'); if (!s) return false; s.focus(); return document.activeElement === s; });
+        if (hasBar) await desk.p.keyboard.press('ArrowRight');
+        await desk.p.waitForTimeout(300);
+        const deskSeeks = await desk.p.evaluate(() => window.__calls.filter(c => c.startsWith('seek')));
+        check('D desktop: a live stream (no length to seek in) is sought nowhere by the bar\'s keys or Shift+→', hasBar && deskSeeks.length === 0, { hasBar, deskSeeks });
         check('D errors', port.p.__errs.length === 0 && desk.p.__errs.length === 0, [...port.p.__errs, ...desk.p.__errs]);
         await desk.ctx.close();
     }

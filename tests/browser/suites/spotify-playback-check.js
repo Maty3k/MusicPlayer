@@ -2440,7 +2440,10 @@ async function runLinked(b, APP) {
     // from there. So does a song whose Spotify player is let go (C82e to
     // C82g, C82i), but not over a newer ask of it (C82j); a seek on a song
     // cued on Spotify's player moves where Play goes on from (C82h, C82k,
-    // C82l); and a track cued there has no length but its own (C82m)
+    // C82l); a track cued there has no length but its own, and shows cued
+    // (C82m); one from Up next, only cued there, starts again from Spotify
+    // on Back, which resumes nothing it held (C82n, C82o); and the lock
+    // screen is told the cued time, and a seek from it shows (C82p, C82q)
     {
         // The last thing YouTube's player was given, and where it was to start
         const last = (p) => p.evaluate(() => ({ yt: window.__yt[window.__yt.length - 1], at: window.__ytAt[window.__ytAt.length - 1] }));
@@ -2776,9 +2779,119 @@ async function runLinked(b, APP) {
             // picked does)
             await stream(p, rec, sp(147), 30);
             await play(p, sp(148), true);
-            const cued = await p.evaluate(() => ({ state: ytPlayer === spotifyPlayerProxy && ytPlayer.getPlayerState(), dur: ytPlayer.getDuration() }));
-            check('C82m a Spotify track cued on Spotify\'s player after another played there has no length until Spotify plays it, not the other one\'s 3:20',
-                cued.state === 5 && cued.dur === 0, { cued });
+            await sleep(300);
+            const cued = await p.evaluate(() => ({ state: ytPlayer === spotifyPlayerProxy && ytPlayer.getPlayerState(), dur: ytPlayer.getDuration(),
+                sleeve: document.getElementById('sleeveTimeElapsed').textContent + ' / ' + document.getElementById('sleeveTimeTotal').textContent }));
+            const playing = await btnPlaying(p);
+            check('C82m a Spotify track cued on Spotify\'s player after another played there has no length until Spotify plays it, not the other one\'s 3:20; the page shows it cued at 0:00 (not the other one still playing at 0:30)',
+                cued.state === 5 && cued.dur === 0 && cued.sleeve === '0:00 / 0:00' && !playing, { cued, playing });
+            await ctx.close();
+        }
+        {
+            const { ctx, p, rec } = await open();
+            await deviceReady(p);
+            // A Spotify song from Up next plays, and is paused at 1:00 while
+            // Spotify goes on to a track of its own. Play asks for it again,
+            // Spotify can't take it (503), the lock screen pauses it during
+            // the lookup, and there is no match: cued at 1:00 on Spotify's
+            // player. Then Back, a few seconds into a song from Up next,
+            // starts it again
+            const r = sp(149);
+            const n0 = rec.puts.length;
+            await p.evaluate((s) => { queueSong(s); advanceFromQueue(); }, r);
+            await until(() => rec.puts.length > n0);
+            await pageUntil(p, () => !!spotifyPlayerProxy && !spotifyPlayerProxy._loading);
+            await emit(p, st(r.spotify_id, { loading: true }));
+            await emit(p, st(r.spotify_id, { at: 60 }));
+            await pageUntil(p, () => !!spotifyPlayerProxy && spotifyPlayerProxy._state === 1);
+            await p.evaluate(() => ytPlayer.pauseVideo());
+            await emit(p, st(r.spotify_id, { paused: true, at: 60 }));
+            await pageUntil(p, () => spotifyPlayerProxy._state === 2);
+            await emit(p, st('Ownpick'.padEnd(22, 'p'), { at: 0, name: 'Something Else' }));
+            await sleep(200);
+            const r0 = rec.resolves.length;
+            rec.resolveGate = gate();
+            rec.resolveNone = true;
+            rec.putStatuses = [503];
+            await p.evaluate(() => toggleMusic());
+            await until(() => rec.resolves.length > r0, 3000);
+            await p.evaluate(() => window.__ms.pause());
+            rec.resolveGate.open();
+            rec.resolveGate = null;
+            await pageUntil(p, () => !!spotifyPlayerProxy && spotifyPlayerProxy._state === 5, null, 3000);
+            const held = await p.evaluate(() => ({ at: ytPlayer.getCurrentTime(), queued: !!(currentRadioSong && currentRadioSong._queued) }));
+            const c0 = await p.evaluate(() => window.__sdk.calls.length);
+            const n = rec.puts.length;
+            await p.evaluate(() => prevSong());
+            await until(() => rec.puts.length > n, 3000);
+            await sleep(200);
+            const calls = await p.evaluate((c0) => window.__sdk.calls.slice(c0), c0);
+            const again = { put: uriOf(rec.puts[n]), position: (rec.puts[n] || { body: {} }).body.position_ms, calls,
+                still: await p.evaluate((id) => !!currentRadioSong && currentRadioSong.spotify_id === id, r.spotify_id) };
+            check('C82n a song from Up next that Spotify gave up on at 1:00, with no match (cued there at 1:00): Back starts it again, asking Spotify for it from the start, and resumes nothing Spotify held',
+                held.at === 60 && held.queued && again.put === 'spotify:track:' + r.spotify_id && !again.position && !calls.includes('resume') && again.still, { held, again });
+            await ctx.close();
+        }
+        {
+            const { ctx, p, rec } = await open();
+            await deviceReady(p);
+            // As C82c: cued at 1:00 on Spotify's player. Then Spotify's
+            // player itself is told to play
+            const r = sp(150);
+            await ownTrack(p, rec, r);
+            const r0 = rec.resolves.length;
+            rec.resolveGate = gate();
+            rec.resolveNone = true;
+            rec.putStatuses = [503];
+            await p.evaluate(() => toggleMusic());
+            await until(() => rec.resolves.length > r0, 3000);
+            await p.evaluate(() => window.__ms.pause());
+            rec.resolveGate.open();
+            rec.resolveGate = null;
+            await pageUntil(p, () => !!spotifyPlayerProxy && spotifyPlayerProxy._state === 5, null, 3000);
+            const shown = await p.evaluate(() => ytPlayer.getCurrentTime());
+            const c0 = await p.evaluate(() => window.__sdk.calls.length);
+            await p.evaluate(() => ytPlayer.playVideo());
+            await sleep(300);
+            const calls = await p.evaluate((c0) => window.__sdk.calls.slice(c0), c0);
+            check('C82o ...and Spotify\'s player, told to play while it holds only that cue, resumes nothing: what Spotify holds isn\'t the song',
+                shown === 60 && !calls.includes('resume'), { shown, calls });
+            await ctx.close();
+        }
+        {
+            const { ctx, p, rec } = await open();
+            await deviceReady(p);
+            // Asked again at 1:00 (its length known from the loading news),
+            // sought to 1:40 while it starts, paused from the lock screen,
+            // then Spotify can't play it (playback_error), with no match:
+            // cued at 1:40 on Spotify's player
+            const r = sp(151);
+            await ownTrack(p, rec, r);
+            await p.evaluate(() => { window.__pos = []; navigator.mediaSession.setPositionState = (s) => { window.__pos.push(s); }; });
+            rec.resolveNone = true;
+            const m = rec.puts.length;
+            await p.evaluate(() => toggleMusic());
+            await until(() => rec.puts.length > m, 3000);
+            await pageUntil(p, () => !spotifyPlayerProxy._loading);
+            await emit(p, st(r.spotify_id, { loading: true, at: 60 }));
+            // The lock screen's ~1 s tick starts over here, so only a stop tells it
+            await p.evaluate(() => { ytPlayer.seekTo(100, true); mPositionStateTick = 0; });
+            const r0 = rec.resolves.length;
+            await p.evaluate(() => window.__ms.pause());
+            await fire(p, 'playback_error', { message: 'stand-in: it could not load' });
+            await until(() => rec.resolves.length > r0, 3000);
+            await pageUntil(p, () => !!spotifyPlayerProxy && spotifyPlayerProxy._state === 5, null, 3000);
+            const told = await p.evaluate(() => ({ time: ytPlayer.getCurrentTime(), last: window.__pos[window.__pos.length - 1] || null,
+                sleeve: document.getElementById('sleeveTimeElapsed').textContent + ' / ' + document.getElementById('sleeveTimeTotal').textContent }));
+            check('C82p ...cued at 1:40 on Spotify\'s player (sought there while it started): the lock screen is told 1:40 of 3:20, as the page shows',
+                told.time === 100 && !!told.last && told.last.position === 100 && told.last.duration === 200 && told.sleeve === '1:40 / 3:20', { told });
+            // Then the lock screen seeks it to 2:30
+            await p.evaluate(() => window.__ms.seekto({ action: 'seekto', seekTime: 150 }));
+            await sleep(200);
+            const sought = await p.evaluate(() => ({ cuedAt: songCuedAt && songCuedAt.at,
+                sleeve: document.getElementById('sleeveTimeElapsed').textContent + ' / ' + document.getElementById('sleeveTimeTotal').textContent }));
+            check('C82q ...and a seek from the lock screen to 2:30 shows on the page at once (no tick runs while it is cued)',
+                sought.cuedAt === 150 && sought.sleeve === '2:30 / 3:20', { sought });
             await ctx.close();
         }
     }
