@@ -54,9 +54,10 @@ class SpotifyLibraryController extends Controller
             if ($spotifyUserId === null) {
                 return ['success' => false, 'error' => 'Paste a Spotify profile link (open.spotify.com/user/…)'];
             }
-            $token = $this->spotify->anyToken($user);
+            $token = $this->spotify->anyToken($user, $failure);
             if ($token === null) {
-                return ['success' => false, 'error' => $this->appTokenProblem()];
+                return ['success' => false, 'error' => $failure === 'keys' ? $this->spotify->keysProblem()
+                    : 'Spotify couldn’t read that profile just now. Try again in a moment.'];
             }
             $plan = $this->importer->planPublicProfile($spotifyUserId, $token);
             if ($plan === null) {
@@ -71,9 +72,11 @@ class SpotifyLibraryController extends Controller
 
         $token = $this->spotify->userToken($user, $failure);
         if ($token === null) {
-            return ['success' => false, 'error' => $failure === 'failed' || $failure === 'busy'
-                ? 'Spotify couldn’t read your library just now. Try again in a moment.'
-                : 'Connect Spotify first, or paste a public profile link'];
+            return ['success' => false, 'error' => match (true) {
+                $failure === 'keys' => $this->spotify->keysProblem(),
+                $failure === 'failed' || $failure === 'busy' => 'Spotify couldn’t read your library just now. Try again in a moment.',
+                default => 'Connect Spotify first, or paste a public profile link',
+            }];
         }
         $plan = $this->importer->plan($token);
         if ($plan === null) {
@@ -99,17 +102,22 @@ class SpotifyLibraryController extends Controller
 
         // Liked Songs are only readable through the user's own token; public
         // playlists can also be read with the app's credentials.
-        // No token of the user's own: connecting again helps only when there
-        // is none or Spotify won't refresh it (SpotifyApi::userToken says);
+        // No token: the page shows the sentence for the source, in its status
+        // line and in a toast after the reload. It names the server's keys
+        // when they are missing or refused, says to connect again only for
+        // Liked Songs with no token of the user's own or one Spotify won't
+        // refresh (SpotifyApi::userToken says), and else to try again:
         // Spotify failing or busy just then passes.
-        $token = $kind === 'liked' ? $this->spotify->userToken($user, $failure) : $this->spotify->anyToken($user);
+        $token = $kind === 'liked' ? $this->spotify->userToken($user, $failure) : $this->spotify->anyToken($user, $failure);
         if ($token === null) {
             return [
                 'success' => false,
-                'error' => $kind !== 'liked' ? $this->appTokenProblem()
-                    : ($failure === 'failed' || $failure === 'busy'
-                        ? 'Spotify couldn’t read your Liked Songs just now. Try again in a moment.'
-                        : 'Connect Spotify first'),
+                'error' => match (true) {
+                    $failure === 'keys' => $this->spotify->keysProblem(),
+                    $kind !== 'liked' => 'Spotify couldn’t read that playlist just now. Try again in a moment.',
+                    $failure === 'failed' || $failure === 'busy' => 'Spotify couldn’t read your Liked Songs just now. Try again in a moment.',
+                    default => 'Connect Spotify first',
+                },
             ];
         }
 
@@ -125,23 +133,13 @@ class SpotifyLibraryController extends Controller
         if ($result === null) {
             return ['success' => false, 'error' => 'Could not read that playlist from Spotify'];
         }
-        // A ceiling was reached: what fitted is saved, and the page lists the
-        // source with the sentence instead of carrying on.
+        // A ceiling was reached: what fitted is saved, and the page stops
+        // this source there and shows the sentence for it, in its status
+        // line and in a toast after the reload.
         if (isset($result['error'])) {
             return ['success' => false] + $result;
         }
 
         return ['success' => true] + $result;
-    }
-
-    /**
-     * Why the server could not get an app token: missing keys, or Spotify
-     * turned the keys down (the log has Spotify's reason).
-     */
-    private function appTokenProblem(): string
-    {
-        return $this->spotify->configured()
-            ? 'Spotify rejected this server\'s credentials (see the log). Check SPOTIFY_CLIENT_ID and SPOTIFY_CLIENT_SECRET.'
-            : 'Spotify is not set up on this server yet: add SPOTIFY_CLIENT_ID and SPOTIFY_CLIENT_SECRET to its environment.';
     }
 }

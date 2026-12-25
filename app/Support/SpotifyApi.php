@@ -113,13 +113,27 @@ class SpotifyApi
     }
 
     /**
+     * What to say when the server's own keys got no token (a failure of
+     * 'keys'): missing keys, or Spotify turned the keys down (the log has
+     * Spotify's reason).
+     */
+    public function keysProblem(): string
+    {
+        return $this->configured()
+            ? 'Spotify rejected this server\'s credentials (see the log). Check SPOTIFY_CLIENT_ID and SPOTIFY_CLIENT_SECRET.'
+            : 'Spotify is not set up on this server yet: add SPOTIFY_CLIENT_ID and SPOTIFY_CLIENT_SECRET to its environment.';
+    }
+
+    /**
      * Valid (refreshed-if-needed) access token for the user, or null.
      * $failure says why a stored token couldn't be refreshed: 'refused' when
      * Spotify won't refresh it (access taken back under the Spotify
      * account's Apps, or no refresh token kept), so only connecting again
-     * helps; 'busy' when it asked for fewer requests (429); 'failed' when it
-     * couldn't just then (unreachable, a 5xx). Null otherwise, also when no
-     * token is stored.
+     * helps; 'keys' when the server's own keys are missing or Spotify
+     * refused them, so only setting them right does; 'busy' when it asked
+     * for fewer requests (429); 'failed' when it couldn't just then
+     * (unreachable, a 5xx, an answer without a token). Null otherwise, also
+     * when no token is stored.
      */
     public function userToken(User $user, ?string &$failure = null): ?string
     {
@@ -137,21 +151,32 @@ class SpotifyApi
     }
 
     /**
-     * App-level client-credentials token (public playlist imports).
+     * App-level client-credentials token (public playlist imports), or null.
+     * $failure says why there is none, as for userToken: 'keys', 'busy' or
+     * 'failed' ('refused' only if Spotify answered invalid_grant, which it
+     * sends for a refresh token, not for this grant).
      */
-    public function clientToken(): ?string
+    public function clientToken(?string &$failure = null): ?string
     {
-        $data = $this->accountsPost(['grant_type' => 'client_credentials']);
+        $failure = null;
+        $data = $this->accountsPost(['grant_type' => 'client_credentials'], $status, $error);
+        if (! empty($data['access_token'])) {
+            return $data['access_token'];
+        }
+        $failure = $this->tokenFailure($status, $error);
 
-        return $data['access_token'] ?? null;
+        return null;
     }
 
     /**
-     * The user's OAuth token if connected, else a client-credentials token.
+     * The user's OAuth token if connected, else a client-credentials token;
+     * $failure says why there is neither (clientToken's).
      */
-    public function anyToken(User $user): ?string
+    public function anyToken(User $user, ?string &$failure = null): ?string
     {
-        return $this->userToken($user) ?? $this->clientToken();
+        $failure = null;
+
+        return $this->userToken($user) ?? $this->clientToken($failure);
     }
 
     /**
@@ -284,11 +309,27 @@ class SpotifyApi
             return $stored;
         }
 
-        // invalid_grant: Spotify won't take this refresh token again. Anything
-        // else may pass: a 429, Spotify unreachable or failing, or the app's
-        // own keys refused (invalid_client, which the log above names).
-        $failure = $error === 'invalid_grant' ? 'refused' : ($status === 429 ? 'busy' : 'failed');
+        $failure = $this->tokenFailure($status, $error);
 
         return null;
+    }
+
+    /**
+     * Why Spotify's token endpoint gave no token, from accountsPost's $status
+     * and $error: 'keys' when the server has no keys to ask with, or Spotify
+     * refused them (invalid_client, with a 400 or a 401, or
+     * unauthorized_client: keys it won't let ask this way; the log names
+     * which); 'refused' when Spotify won't take the grant again
+     * (invalid_grant: a refresh token it won't refresh); 'busy' for a 429;
+     * 'failed' for anything else, which may pass: Spotify unreachable or
+     * failing, or an answer without a token.
+     */
+    private function tokenFailure(?int $status, string $error): string
+    {
+        if (! $this->configured() || $error === 'invalid_client' || $error === 'unauthorized_client') {
+            return 'keys';
+        }
+
+        return $error === 'invalid_grant' ? 'refused' : ($status === 429 ? 'busy' : 'failed');
     }
 }

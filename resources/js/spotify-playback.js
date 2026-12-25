@@ -52,8 +52,8 @@
 // showPlayBlockedHint, spotifyCouldNotPlay, escapeHtml, safeUrl) are
 // reached only later: once the SDK is ready, when the connection is
 // checked, or when you act (so are spotifyEngineLost, showBulkToast, the
-// song asked for, lastRequestedSong, and the song request count,
-// songRequestSeq). script.js reads its state
+// song asked for, lastRequestedSong, the song request count,
+// songRequestSeq, and the time a cued song goes on from, songCuedAt). script.js reads its state
 // (spotifyPlayerProxy, spotifyDeviceId, spotifyConnected, spotifySdkGaveUp,
 // spotifyYoutubeOnce, spotifyTracksFailed, spotifyTrackOnYoutube) and calls
 // its functions only in functions that run later too. It calls checkSpotifyStatus() when
@@ -471,7 +471,12 @@ async function startSpotifyPlayer() {
         },
         // Cued: whatever played on Spotify stops (the page shows another song now)
         cueVideoById: function() {
+            // Another track: the length of the one before isn't its (none
+            // until Spotify plays it). The track let go of here keeps its own.
+            const same = !!this._track && typeof lastRequestedSong !== 'undefined' && !!lastRequestedSong
+                && lastRequestedSong.spotify_id === this._track;
             this.stopVideo();
+            if (!same) this._duration = 0;
             this._seq = songRequestSeq;
             this._state = 5;
         },
@@ -525,6 +530,9 @@ async function startSpotifyPlayer() {
                     if (this._loads === loads && this._starting && !this._heldBack && ytPlayer === this && current()) spotifyCouldNotPlay(id, this);
                 }, spotifyStartWaitMs);
             }
+            // Holding no track of the page's (only a cue, or let go of):
+            // what Spotify holds isn't the song, so nothing resumes
+            if (!this._track) return;
             spotifyQuietly(() => player.resume());
         },
         pauseVideo: function() {
@@ -544,6 +552,13 @@ async function startSpotifyPlayer() {
         },
         seekTo: function(sec) {
             this._currentTime = sec;
+            // Cued: Play goes on from here (songCuedAt), as this player can't
+            // cue at a time. A time kept since Spotify gave up on it moves;
+            // a song only cued gets one, if no ask came since the cue
+            if (this._state === 5 && typeof songCuedAt !== 'undefined') {
+                if (songCuedAt) songCuedAt.at = sec;
+                else if (this._seq === songRequestSeq && lastRequestedSong && lastRequestedSong.title) songCuedAt = { song: lastRequestedSong, at: sec };
+            }
             // Still starting: it goes there once it starts. Let go of, or
             // ended: Play asks for it there (playVideo).
             if (this._state === 3) { this._holdSeek = sec; return; }
@@ -727,9 +742,11 @@ function spotifyStateChanged(proxy, state) {
 // The browser held the sound back before any news of this load (a copy
 // Spotify swapped in without saying so counts only once it plays): it shows
 // paused, so Play resumes it. Not a load given up (its song gone to
-// YouTube): a late start held back there says nothing of the song.
+// YouTube, whatever gave it up): a late start held back there says nothing
+// of the song, and a pause held meanwhile still holds.
 function spotifyShowHeldBack(proxy) {
     if (!proxy._heldBack || !proxy._starting || proxy._state !== 3 || !proxy._track || proxy._uri || proxy._loading) return;
+    if (spotifyTrackOnYoutube && spotifyTrackOnYoutube.spotify_id === proxy._track) return;
     proxy._hold = false;
     proxy._state = 2;
     if (ytPlayer === proxy) onPlayerStateChange({ data: 2 });
