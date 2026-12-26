@@ -20,6 +20,9 @@ use Illuminate\Support\Facades\Cache;
  */
 class SpotifyLibraryController extends Controller
 {
+    /** The longest wait for Spotify (seconds) the page sits out on its own before it asks again. */
+    private const LONGEST_RETRY = 60;
+
     public function __construct(
         private SpotifyApi $spotify,
         private SpotifyLibraryImporter $importer,
@@ -36,11 +39,13 @@ class SpotifyLibraryController extends Controller
                 default => ['success' => false, 'error' => 'Invalid action'],
             };
         } catch (SpotifyRateLimited $e) {
-            $payload = [
-                'success' => false,
-                'error' => 'Spotify asked us to slow down',
-                'retry_after' => $e->retryAfter,
-            ];
+            // A short wait the page sits out before it asks again
+            // (retry_after). A long one, or the app's quota used up, it
+            // doesn't (limited): Spotify asks apps not to retry those on
+            // their own, so the import stops there and says when to try
+            // again.
+            $payload = ['success' => false, 'error' => $e->getMessage()]
+                + ($e->quota || $e->retryAfter > self::LONGEST_RETRY ? ['limited' => true] : ['retry_after' => $e->retryAfter]);
         }
 
         return response()->json($payload);
