@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\User;
 use App\Support\SpotifyApi;
+use App\Support\SpotifyConnectionEnded;
 use App\Support\SpotifyRateLimited;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -47,26 +48,45 @@ class SpotifyController extends Controller
             return response()->json(['error' => 'Not authenticated'], 401);
         }
 
-        return match ($action) {
-            'login' => $this->login($request),
-            'callback' => $this->callback($request),
-            'token' => $this->token($request),
-            'status' => $this->status($request),
-            'playlists' => $this->playlists($request),
-            default => response()->json(['error' => 'Unknown action']),
-        };
+        try {
+            return match ($action) {
+                'login' => $this->login($request),
+                'callback' => $this->callback($request),
+                'token' => $this->token($request),
+                'status' => $this->status($request),
+                'playlists' => $this->playlists($request),
+                default => response()->json(['error' => 'Unknown action']),
+            };
+        } catch (SpotifyConnectionEnded $e) {
+            return self::ended($e);
+        }
     }
 
     public function handlePost(Request $request): JsonResponse
     {
-        return match ($request->input('action', '')) {
-            // Disconnecting changes something, so it is a POST: as a GET, any
-            // image or link pointing at it would disconnect whoever opened it.
-            'logout' => $this->logout($request),
-            'import_url' => $this->importUrl($request),
-            'playlist_tracks' => $this->playlistTracks($request),
-            default => response()->json(['error' => 'Unknown action']),
-        };
+        try {
+            return match ($request->input('action', '')) {
+                // Disconnecting changes something, so it is a POST: as a GET,
+                // any image or link pointing at it would disconnect whoever
+                // opened it.
+                'logout' => $this->logout($request),
+                'import_url' => $this->importUrl($request),
+                'playlist_tracks' => $this->playlistTracks($request),
+                default => response()->json(['error' => 'Unknown action']),
+            };
+        } catch (SpotifyConnectionEnded $e) {
+            return self::ended($e);
+        }
+    }
+
+    /**
+     * A read whose token Spotify turned down and then wouldn't refresh: the
+     * connection has ended (SpotifyApi::send()), said as a read's failure,
+     * as "Your playlists" says one with no token to read with.
+     */
+    private static function ended(SpotifyConnectionEnded $e): JsonResponse
+    {
+        return response()->json(['success' => false, 'error' => $e->getMessage(), 'refused' => true, 'ended' => true]);
     }
 
     // ============================================================
@@ -239,12 +259,14 @@ class SpotifyController extends Controller
     // ============================================================
     private function token(Request $request): JsonResponse
     {
-        $token = $this->spotify->userToken($request->user());
+        $token = $this->spotify->userToken($request->user(), $failure);
         if ($token !== null) {
             return response()->json(['access_token' => $token]);
         }
 
-        return response()->json(['error' => 'Not authenticated'], 401);
+        // The connection just ended (Spotify won't refresh the token): the
+        // page says so when a Spotify song next starts
+        return response()->json(['error' => 'Not authenticated'] + ($failure === 'refused' ? ['ended' => true] : []), 401);
     }
 
     // ============================================================
@@ -259,19 +281,19 @@ class SpotifyController extends Controller
         $user = $request->user();
         $token = $this->spotify->userToken($user, $failure);
         if ($token === null) {
-            // A link the server doesn't know stays unknown. Spotify won't
-            // refresh its token (access taken back under the Spotify
-            // account's Apps): its pages stop asking for a day; Spotify asked
-            // for fewer requests: for an hour. Spotify couldn't just then
-            // (unreachable, a 5xx), or the server's keys are missing or
-            // refused (which can be put right at any time): the next page
-            // asks again.
-            if ($user->spotifyLinkUnknown()) {
-                if ($failure === 'refused') {
-                    $user->noteAskSpotifyLater(24 * 60);
-                } elseif ($failure === 'busy') {
-                    $user->noteAskSpotifyLater(60);
-                }
+            // Spotify won't refresh its token any more: the connection has
+            // ended (SpotifyApi::userToken drops it), and Settings says so
+            // beside Connect. A link the server doesn't know stays unknown:
+            // Spotify asked for fewer requests, so its pages ask again in an
+            // hour; Spotify couldn't just then (unreachable, a 5xx), or the
+            // server's keys are missing or refused (which can be put right
+            // at any time): the next page asks again.
+            if ($failure === 'refused') {
+                return response()->json(['configured' => true, 'connected' => false,
+                    'note' => SpotifyApi::ENDED.' Connect again to use Spotify here.']);
+            }
+            if ($failure === 'busy' && $user->spotifyLinkUnknown()) {
+                $user->noteAskSpotifyLater(60);
             }
 
             return response()->json(['configured' => true, 'connected' => false]);
@@ -296,6 +318,10 @@ class SpotifyController extends Controller
                 'user' => ['name' => '', 'image' => '', 'premium' => false],
                 'note' => $e->getMessage(),
             ]);
+        } catch (SpotifyConnectionEnded) {
+            // Spotify turned the token down, and then wouldn't refresh it
+            return response()->json(['configured' => true, 'connected' => false,
+                'note' => SpotifyApi::ENDED.' Connect again to use Spotify here.']);
         }
         if ($profile) {
             $this->learnSpotifyAccount($user, $profile);
@@ -367,7 +393,10 @@ class SpotifyController extends Controller
             // helps. The server's keys missing or refused: only setting them
             // right does, which the page says in the server's words (keys).
             // Spotify failing or busy just then: trying again does.
-            if ($failure === null || $failure === 'refused') {
+            if ($failure === 'refused') {
+                return self::ended(new SpotifyConnectionEnded);
+            }
+            if ($failure === null) {
                 return response()->json(['success' => false, 'error' => 'Not connected', 'refused' => true]);
             }
             if ($failure === 'keys') {
@@ -557,9 +586,11 @@ class SpotifyController extends Controller
      */
     private function noTokenReason(?string $failure): string
     {
-        return $failure === 'keys'
-            ? $this->spotify->keysProblem()
-            : 'Spotify couldn’t read that playlist just now. Try again in a moment.';
+        return match ($failure) {
+            'keys' => $this->spotify->keysProblem(),
+            'refused' => (new SpotifyConnectionEnded)->getMessage(),
+            default => 'Spotify couldn’t read that playlist just now. Try again in a moment.',
+        };
     }
 
     private function extractPlaylistId(string $url): string

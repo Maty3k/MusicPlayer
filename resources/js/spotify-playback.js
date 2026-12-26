@@ -83,6 +83,9 @@ let spotifyRefused = false;
 // Spotify turned this page's token away (authentication_error): the page
 // says to connect again when a Spotify track next starts, not before
 let spotifyRefusedUntold = false;
+// The server said the connection has ended (getSpotifyToken): said in its
+// own words, as above
+let spotifyEndedUntold = false;
 // Spotify's limits (a 429): no play requests until Spotify says to try
 // again, or for the rest of the page once the app's quota is used up
 // (QUOTA_EXCEEDED). Meanwhile Spotify tracks play their YouTube match.
@@ -146,16 +149,20 @@ function songPlaysOnSpotify(song) {
 // A song starts on the player its source picked (called as it loads)
 function noteSpotifyTrackStart(song, source) {
     spotifyTrackOnYoutube = song && song.spotify_id && source !== song.spotify_id ? song : null;
-    // Spotify turned this page's token away: said now, as a Spotify track
-    // starts (from YouTube)
-    if (spotifyRefusedUntold && song && song.spotify_id && !song.mp3_url) spotifySayRefused();
+    // Spotify turned this page's token away, or the connection has ended:
+    // said now, as a Spotify track starts (from YouTube)
+    if ((spotifyRefusedUntold || spotifyEndedUntold) && song && song.spotify_id && !song.mp3_url) spotifySayRefused();
 }
 
 // Spotify takes no play requests from this page: what to do about it
 function spotifySayRefused() {
+    const ended = spotifyEndedUntold;
     spotifyRefusedUntold = false;
+    spotifyEndedUntold = false;
     if (typeof showBulkToast === 'function') {
-        showBulkToast('Spotify wouldn’t play songs here, so they play from YouTube. To play them through Spotify, disconnect Spotify in Settings → Account and connect it again.');
+        showBulkToast(ended
+            ? 'Your Spotify connection has ended, so Spotify songs play from YouTube. Spotify ends it six months after you connect, or when its access is taken back: connect Spotify again in Settings → Account.'
+            : 'Spotify wouldn’t play songs here, so they play from YouTube. To play them through Spotify, disconnect Spotify in Settings → Account and connect it again.');
     }
 }
 
@@ -809,6 +816,12 @@ async function getSpotifyToken() {
     try {
         const r = await fetch('/spotify?action=token');
         const d = await r.json();
+        // The connection has ended (Spotify won't refresh its token, and the
+        // server dropped it): said when a Spotify track next starts
+        if (d.ended) {
+            spotifyRefused = true;
+            spotifyEndedUntold = true;
+        }
         return d.access_token || null;
     } catch(e) { return null; }
 }
@@ -855,18 +868,20 @@ async function checkSpotifyStatus() {
             const avatar = avatarUrl ? `<img class="spotify-user-avatar" src="${escapeHtml(avatarUrl)}" alt="">` : '<div class="spotify-user-avatar"></div>';
             const badge = spotifyPremium === true ? '<span class="spotify-user-badge">PREMIUM</span>' : '';
             info.innerHTML = `${avatar}<span class="spotify-user-name">${escapeHtml(data.user?.name || 'Connected')}</span>${badge}`;
-            // Why the account's name and picture aren't shown (Spotify's
-            // limit for this app used up, or Spotify busy), and when to try
-            // again; nothing once Spotify answers
-            const note = document.getElementById('spotifyStatusNote');
-            if (note) {
-                note.textContent = data.note || '';
-                note.hidden = !data.note;
-            }
         } else {
             notConfigured.style.display = 'none';
             notConnected.style.display = '';
             connected.style.display = 'none';
+        }
+        // What the server adds: connected, why the account's name and
+        // picture aren't shown (Spotify's limit for this app used up, or
+        // Spotify busy) and when to try again; not connected, that the
+        // connection has ended. Nothing once there's nothing to add.
+        const note = document.getElementById('spotifyStatusNote');
+        if (note) {
+            const said = data.configured && data.note ? data.note : '';
+            note.textContent = said;
+            note.hidden = !said;
         }
     } catch(e) {}
 }

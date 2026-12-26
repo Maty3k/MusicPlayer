@@ -35,6 +35,26 @@ class SpotifyApi
     private const LONGEST_WAIT = 86400;
 
     /**
+     * What to say when Spotify won't refresh an account's token any more
+     * (userToken's 'refused'): the connection is gone.
+     */
+    public const ENDED = 'Your Spotify connection has ended: Spotify ends it six months after you connect, or when its access is taken back.';
+
+    /**
+     * How to get a new token for each one this request handed out
+     * (userToken, clientToken), for send()'s one more try after a 401, and
+     * what each was renewed as, so later reads with the old one use the new
+     * one. The instance is shared within a request (AppServiceProvider), so
+     * the library importer's reads find the controller's tokens here.
+     *
+     * @var array<string, \Closure(): ?string>
+     */
+    private array $renewals = [];
+
+    /** @var array<string, string> */
+    private array $renewed = [];
+
+    /**
      * A playlist's songs. Spotify's February 2026 Web API changes removed
      * GET /playlists/{id}/tracks for apps like this one (its Personal tier):
      * /items replaced it, and each entry's song moved from "track" to "item"
@@ -133,13 +153,15 @@ class SpotifyApi
     /**
      * Valid (refreshed-if-needed) access token for the user, or null.
      * $failure says why a stored token couldn't be refreshed: 'refused' when
-     * Spotify won't refresh it (access taken back under the Spotify
-     * account's Apps, or no refresh token kept), so only connecting again
-     * helps; 'keys' when the server's own keys are missing or Spotify
-     * refused them, so only setting them right does; 'busy' when it asked
-     * for fewer requests (429); 'failed' when it couldn't just then
-     * (unreachable, a 5xx, an answer without a token). Null otherwise, also
-     * when no token is stored.
+     * Spotify won't refresh it (six months after the account connected, or
+     * access taken back under the Spotify account's Apps, or no refresh
+     * token kept), so only connecting again helps, and the connection is
+     * dropped (endConnection); 'keys' when the server's own keys are
+     * missing or Spotify refused them, so only setting them right does;
+     * 'busy' when it asked for fewer requests (429); 'failed' when it
+     * couldn't just then (unreachable, a 5xx, an answer without a token).
+     * Null otherwise, also when no token is stored. A read with the token
+     * that Spotify answers 401 refreshes it and tries once more (send()).
      */
     public function userToken(User $user, ?string &$failure = null): ?string
     {
@@ -150,10 +172,53 @@ class SpotifyApi
         }
 
         if ($stored->expires_at === null || $stored->expires_at->lt(now()->addSeconds(60))) {
-            $stored = $this->refreshAccessToken($stored, $failure);
+            $stored = $this->refreshFor($user, $stored, $failure);
         }
 
-        return $stored?->access_token ?: null;
+        $token = $stored?->access_token ?: null;
+        if ($token !== null) {
+            // After a 401 (send()): refreshed, or, when Spotify won't, the
+            // connection has ended, which the read says
+            $this->renewals[$token] = function () use ($user, $stored): ?string {
+                $fresh = $this->refreshFor($user, $stored, $failure);
+                if ($failure === 'refused') {
+                    throw new SpotifyConnectionEnded;
+                }
+
+                return $fresh?->access_token ?: null;
+            };
+        }
+
+        return $token;
+    }
+
+    /**
+     * Refresh the user's token; one Spotify won't refresh any more ends the
+     * connection (endConnection). $failure as for userToken.
+     */
+    private function refreshFor(User $user, SpotifyToken $stored, ?string &$failure = null): ?SpotifyToken
+    {
+        $fresh = $this->refreshAccessToken($stored, $failure);
+        if ($failure === 'refused') {
+            $this->endConnection($user);
+        }
+
+        return $fresh;
+    }
+
+    /**
+     * Spotify won't refresh the account's token (invalid_grant: its six
+     * months since connecting are up, or access was taken back), or there's
+     * no refresh token to ask with: as Spotify asks, the stored token goes,
+     * as Disconnect takes it, and only connecting again brings Spotify back.
+     * The Spotify account it signs in with (spotify_user_id) stays.
+     */
+    private function endConnection(User $user): void
+    {
+        $user->spotifyToken()->delete();
+        $user->setRelation('spotifyToken', null);
+        $user->forgetSpotifyLink();
+        Log::info('Spotify connection ended: Spotify won\'t refresh its token', ['user' => $user->getKey()]);
     }
 
     /**
@@ -167,6 +232,8 @@ class SpotifyApi
         $failure = null;
         $data = $this->accountsPost(['grant_type' => 'client_credentials'], $status, $error);
         if (! empty($data['access_token'])) {
+            $this->renewals[$data['access_token']] = fn () => $this->clientToken();
+
             return $data['access_token'];
         }
         $failure = $this->tokenFailure($status, $error);
@@ -176,13 +243,20 @@ class SpotifyApi
 
     /**
      * The user's OAuth token if connected, else a client-credentials token;
-     * $failure says why there is neither (clientToken's).
+     * $failure says why there is neither (clientToken's), or 'refused' when
+     * the user's connection just ended (userToken): said once, rather than
+     * read quietly with the app's token, which Spotify may not let read
+     * what the account could. After that the account reads as one never
+     * connected.
      */
     public function anyToken(User $user, ?string &$failure = null): ?string
     {
-        $failure = null;
+        $token = $this->userToken($user, $failure);
+        if ($token !== null || $failure === 'refused') {
+            return $token;
+        }
 
-        return $this->userToken($user) ?? $this->clientToken($failure);
+        return $this->clientToken($failure);
     }
 
     /**
@@ -307,9 +381,23 @@ class SpotifyApi
             throw new SpotifyRateLimited($left, (bool) ($waiting['quota'] ?? false));
         }
 
-        try {
-            $response = Http::withToken($token)->timeout(15)->get($url, $query);
-        } catch (ConnectionException) {
+        // A token renewed after a 401 (below): its new one
+        $token = $this->renewed[$token] ?? $token;
+        $response = $this->fetch($url, $token, $query);
+        // A 401: as Spotify asks, a new token (the user's refreshed, or a new
+        // one of the app's) and one more try; another 401 is the answer.
+        // Each token is renewed once. A user's token Spotify won't refresh
+        // ends the connection: SpotifyConnectionEnded.
+        if ($response?->status() === 401 && ($renew = $this->renewals[$token] ?? null) !== null) {
+            unset($this->renewals[$token]);
+            $fresh = $renew();
+            if ($fresh !== null) {
+                unset($this->renewals[$fresh]);
+                $this->renewed[$token] = $fresh;
+                $response = $this->fetch($url, $fresh, $query);
+            }
+        }
+        if ($response === null) {
             return null;
         }
         $status = $response->status();
@@ -328,6 +416,16 @@ class SpotifyApi
         }
 
         throw new SpotifyRateLimited($wait, $quota);
+    }
+
+    /** One GET; null when Spotify couldn't be reached. */
+    private function fetch(string $url, string $token, array $query): ?Response
+    {
+        try {
+            return Http::withToken($token)->timeout(15)->get($url, $query);
+        } catch (ConnectionException) {
+            return null;
+        }
     }
 
     /**
