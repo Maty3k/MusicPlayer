@@ -91,10 +91,9 @@ Last reviewed: 2026-12-21.
       - [x] Refresh tokens expire 6 months after sign-in. On `invalid_grant`,
         drop the stored token and say so where it shows (2026-12-26, see
         Done).
-      - [ ] Link accounts by `account_id` from `/v1/me` rather than `id`:
+      - [x] Link accounts by `account_id` from `/v1/me` rather than `id`:
         Spotify says the user id is not for account linking and the
-        account id never changes. Accounts made by "Continue with Spotify"
-        are found only by `spotify_user_id`.
+        account id never changes (2026-12-26, see Done).
       - [ ] `/v1/me` no longer has `email` or `product` on the Personal tier
         (unless Spotify's postponement for apps made before 11 February
         2026 covers them), so `user-read-email` and `user-read-private`
@@ -102,7 +101,12 @@ Last reviewed: 2026-12-21.
         for everyone. The player page doesn't rely on it: Spotify's player
         starts for a linked account, and its `ready` or `account_error`
         decides Premium. Drop the two scopes once it's clear the SDK
-        doesn't need them.
+        doesn't need them. Spotify's Personal-tier scopes page lists only
+        `streaming` and `app-remote-control` as SDK scopes, and says
+        Personal apps never receive the data the two give; the SDK's own
+        pages list no scopes. Settle it live: connect a Premium account
+        with the two left out of `SpotifyController`'s scopes, and play a
+        song.
 
 ## Later: make it easier to change
 
@@ -209,6 +213,15 @@ Last reviewed: 2026-12-21.
 
 ## Done
 
+- 2026-12-26: "Continue with Spotify" finds an account by `/v1/me`'s
+  `account_id`, which Spotify says never changes and is the one to link
+  accounts by, rather than by the user id (`users.spotify_account_id`,
+  kept with `spotify_user_id`). An account linked before is found by its
+  user id once more and keeps the account id from then on, so a Spotify
+  user id that changes later still finds it. One linked with another
+  account id is another Spotify account's, whatever its user id: never
+  signed in to on the user id alone. When Spotify gives no account id, the
+  user id decides, as before.
 - 2026-12-26: Import everything reads only what changed. Each playlist it
   imports in full keeps what it was imported from: Spotify's version of
   it (`snapshot_id`, read with its name just before its first page) and

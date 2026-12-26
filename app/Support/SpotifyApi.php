@@ -211,7 +211,7 @@ class SpotifyApi
      * months since connecting are up, or access was taken back), or there's
      * no refresh token to ask with: as Spotify asks, the stored token goes,
      * as Disconnect takes it, and only connecting again brings Spotify back.
-     * The Spotify account it signs in with (spotify_user_id) stays.
+     * The Spotify account it signs in with (User::signsInWithSpotify) stays.
      */
     private function endConnection(User $user): void
     {
