@@ -13,7 +13,7 @@ use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Facades\Cache;
 
-#[Fillable(['name', 'email', 'password', 'member_number', 'spotify_user_id', 'active_playlist_slug', 'recently_played'])]
+#[Fillable(['name', 'email', 'password', 'member_number', 'spotify_user_id', 'spotify_account_id', 'active_playlist_slug', 'recently_played'])]
 #[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable implements MustVerifyEmail
 {
@@ -44,8 +44,18 @@ class User extends Authenticatable implements MustVerifyEmail
     public function hasVerifiedEmail(): bool
     {
         return $this->member_number !== null
-            || $this->spotify_user_id !== null
+            || $this->signsInWithSpotify()
             || $this->email_verified_at !== null;
+    }
+
+    /**
+     * "Continue with Spotify" signs in to this account: it is linked to a
+     * Spotify account, by the id Spotify says never changes
+     * (spotify_account_id), its user id (spotify_user_id), or both.
+     */
+    public function signsInWithSpotify(): bool
+    {
+        return ! blank($this->spotify_account_id) || ! blank($this->spotify_user_id);
     }
 
     /** Club-card presentation of the member number: 42 → "#0042". */
@@ -102,7 +112,7 @@ class User extends Authenticatable implements MustVerifyEmail
      * Spotify is linked to this account on this server, for playing through
      * it: a stored token, whether or not Spotify still takes it, for a
      * Spotify account the server knows. That is the one it was linked with
-     * (spotify_user_id, set by connecting or by "Continue with Spotify"), or
+     * (signsInWithSpotify, set by connecting or by "Continue with Spotify"), or
      * the one Spotify said the token is for (rememberSpotifyAccount: a
      * connection from before the server kept the account, or one whose
      * Spotify account another account here signs in with). Only the player
@@ -117,7 +127,7 @@ class User extends Authenticatable implements MustVerifyEmail
      * sign-in couldn't read it (an account Spotify's Personal tier turns
      * away, connected before the callback refused those). No query without
      * Spotify on the server; one for the token, and a cache read only for a
-     * token with no spotify_user_id.
+     * token with no Spotify account linked.
      */
     public function hasLinkedSpotify(): bool
     {
@@ -125,19 +135,19 @@ class User extends Authenticatable implements MustVerifyEmail
             return false;
         }
 
-        return ! blank($this->spotify_user_id) || (string) Cache::get($this->spotifyLinkKey(), '') !== '';
+        return $this->signsInWithSpotify() || (string) Cache::get($this->spotifyLinkKey(), '') !== '';
     }
 
     /**
      * A Spotify connection the server doesn't know the Spotify account of
-     * yet: a token with no spotify_user_id, and nothing learned or noted. Its
+     * yet: a token with no Spotify account linked, and nothing learned or noted. Its
      * page asks Spotify's status as it loads, which learns the account
      * (SpotifyController::status), and meanwhile a YouTube match isn't
      * stored on its Spotify tracks (SpotifyResolveController).
      */
     public function spotifyLinkUnknown(): bool
     {
-        if (empty(config('services.spotify.client_id')) || ! blank($this->spotify_user_id) || ! $this->hasSpotifyToken()) {
+        if (empty(config('services.spotify.client_id')) || $this->signsInWithSpotify() || ! $this->hasSpotifyToken()) {
             return false;
         }
 
@@ -156,9 +166,9 @@ class User extends Authenticatable implements MustVerifyEmail
     /**
      * Spotify said which Spotify account this account's token is for: a link
      * for playing through Spotify (hasLinkedSpotify), for a month, after
-     * which the page asks again. Never a sign-in: spotify_user_id, which
-     * "Continue with Spotify" signs in by, is set only by connecting or
-     * signing in with Spotify.
+     * which the page asks again. Never a sign-in: the ids "Continue with
+     * Spotify" signs in by (signsInWithSpotify) are set only by connecting
+     * or signing in with Spotify.
      */
     public function rememberSpotifyAccount(string $spotifyUserId): void
     {
@@ -195,7 +205,7 @@ class User extends Authenticatable implements MustVerifyEmail
         Cache::forget('spotify-ask-later:'.$this->getKey());
     }
 
-    /** The Spotify account learned for a token with no spotify_user_id, or '' for one that isn't a link */
+    /** The Spotify account learned for a token with no Spotify account linked, or '' for one that isn't a link */
     private function spotifyLinkKey(): string
     {
         return 'spotify-link:'.$this->getKey();
