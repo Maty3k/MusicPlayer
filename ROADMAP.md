@@ -86,14 +86,11 @@ Last reviewed: 2026-12-21.
       - [ ] Spend less of that quota: keep each mirror's `snapshot_id` (the
         playlist's version, in `/me/playlists`) and skip re-reading
         playlists that haven't changed.
-      - [ ] A 401: refresh the token (or fetch a new app token) and try once
-        more, as Spotify asks; today a revoked token reads as not connected
-        in Settings and as a refusal in imports.
-      - [ ] Refresh tokens expire 6 months after sign-in. On `invalid_grant`,
-        drop the stored token and say so where an import fails: today
-        `userToken()` gives null (Settings then offers Connect) and playlist
-        reads quietly fall back to the app's own token, which Spotify may
-        not let read a playlist's songs (below).
+      - [x] A 401: refresh the token (or fetch a new app token) and try once
+        more, as Spotify asks (2026-12-26, see Done).
+      - [x] Refresh tokens expire 6 months after sign-in. On `invalid_grant`,
+        drop the stored token and say so where it shows (2026-12-26, see
+        Done).
       - [ ] Link accounts by `account_id` from `/v1/me` rather than `id`:
         Spotify says the user id is not for account linking and the
         account id never changes. Accounts made by "Continue with Spotify"
@@ -212,6 +209,20 @@ Last reviewed: 2026-12-21.
 
 ## Done
 
+- 2026-12-26: Spotify's tokens, as its docs ask. A read Spotify answers 401
+  gets a new token (the account's refreshed, or a new one of the app's) and
+  one more try; another 401 is the answer, and the reads after it use the
+  new token. A refresh Spotify refuses (`invalid_grant`: six months after
+  the account connected, or access taken back), or a token kept without a
+  refresh token, ends the connection: the stored token goes, as Disconnect
+  takes it (the Spotify account "Continue with Spotify" signs in with
+  stays), so pages stop starting Spotify's player and asking for a token
+  that can't come. Where it shows, it is said once: beside Connect in
+  Settings, in "Your playlists", in a pasted link or a playlist's songs
+  (rather than reading them quietly with the app's own token, which Spotify
+  may not let read them), in Import everything (which stops there), and by
+  the player page as a Spotify song next starts. After that the account
+  reads as one never connected.
 - 2026-12-26: Spotify's 429s are waited out, and said. A 429 (the app's
   quota used up, `"reason": "QUOTA_EXCEEDED"`, or a moment's rate limit)
   stops every read of the endpoint that answered (`/me`, `/me/playlists`,

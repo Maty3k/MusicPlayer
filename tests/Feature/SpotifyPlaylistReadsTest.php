@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\User;
+use App\Support\SpotifyApi;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Request;
@@ -254,8 +255,11 @@ class SpotifyPlaylistReadsTest extends TestCase
         // A token Spotify turns down (401) is a refusal, as its 403 is:
         // connecting again may help. A failure, a busy Spotify, or none in
         // time (0) isn't.
+        // (A 401 refreshes the token and asks once more: Spotify still says
+        // no here)
         $status = 0;
         Http::fake([
+            'accounts.spotify.com/*' => Http::response(['access_token' => 'fresh-token', 'expires_in' => 3600]),
             'api.spotify.com/v1/me/playlists*' => function () use (&$status) {
                 if ($status === 0) {
                     throw new ConnectionException('cURL error 28: Operation timed out');
@@ -279,6 +283,8 @@ class SpotifyPlaylistReadsTest extends TestCase
         // under the Spotify account's Apps) is a refusal, as no token at all
         // is; its token service failing, busy or slow just then isn't
         $notConnected = ['success' => false, 'error' => 'Not connected', 'refused' => true];
+        // Spotify won't refresh it: the connection has ended, and is said to
+        $ended = ['success' => false, 'error' => SpotifyApi::ENDED.' Connect Spotify again in Settings → Account.', 'refused' => true, 'ended' => true];
         $failed = ['success' => false, 'error' => 'Could not read your Spotify playlists.', 'refused' => false];
         $keys = ['success' => false, 'error' => 'Spotify rejected this server\'s credentials (see the log). Check SPOTIFY_CLIENT_ID and SPOTIFY_CLIENT_SECRET.', 'refused' => false, 'keys' => true];
         $answer = null;
@@ -286,7 +292,7 @@ class SpotifyPlaylistReadsTest extends TestCase
             return $answer();
         }]);
         $cases = [
-            'invalid_grant' => [fn () => Http::response(['error' => 'invalid_grant', 'error_description' => 'Refresh token revoked'], 400), $notConnected],
+            'invalid_grant' => [fn () => Http::response(['error' => 'invalid_grant', 'error_description' => 'Refresh token revoked'], 400), $ended],
             '503' => [fn () => Http::response('upstream connect error', 503), $failed],
             '429' => [fn () => Http::response('', 429), $failed],
             'timeout' => [fn () => throw new ConnectionException('cURL error 28: Operation timed out'), $failed],
@@ -319,7 +325,7 @@ class SpotifyPlaylistReadsTest extends TestCase
         $user = $this->connectedUser();
         // Through the model, as the callback stores it: the column is encrypted
         $user->spotifyToken->update(['expires_at' => now()->subMinutes(5), 'refresh_token' => '']);
-        $this->actingAs($user)->getJson('/spotify?action=playlists')->assertOk()->assertExactJson($notConnected);
+        $this->actingAs($user)->getJson('/spotify?action=playlists')->assertOk()->assertExactJson($ended);
         $this->assertSame(0, $asked);
 
         // The secret unset while the client id is set: Spotify isn't asked,
@@ -422,6 +428,8 @@ class SpotifyPlaylistReadsTest extends TestCase
     public function test_a_row_spotify_wont_read_says_so_instead_of_showing_no_songs(): void
     {
         Http::fake([
+            // A 401 refreshes the token and asks once more
+            'accounts.spotify.com/*' => Http::response(['access_token' => 'fresh-token', 'expires_in' => 3600]),
             'api.spotify.com/v1/playlists/PL404/items*' => Http::response(['error' => ['status' => 404, 'message' => 'Not found.']], 404),
             'api.spotify.com/v1/playlists/PL401/items*' => Http::response(['error' => ['status' => 401, 'message' => 'The access token expired']], 401),
             'api.spotify.com/v1/playlists/PLS/items*' => Http::response(['items' => [['is_local' => false, 'item' => 'spotify:track:t1']], 'total' => 1, 'next' => null]),

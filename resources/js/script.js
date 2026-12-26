@@ -7250,16 +7250,16 @@ function showSpotifyImportModal(opts) {
         fetch('/spotify?action=playlists')
             .then(r => r.json())
             .then(data => {
-                // Spotify turned the link down (no token it will take), the
-                // server's keys are missing or refused, Spotify's limit
-                // for this app is used up or it asked for fewer requests
-                // (the server says so, and when to try again), or Spotify
-                // couldn't list them just then
+                // The connection has ended, the server's keys are missing or
+                // refused, Spotify's limit for this app is used up or it
+                // asked for fewer requests (the server says so, and what
+                // to do), Spotify turned the link down (no token it will
+                // take), or it couldn't list them just then
                 if (!data.success) {
-                    list.innerHTML = data.refused || data.error === 'Not connected'
-                        ? '<p class="settings-hint">Could not read your Spotify playlists. If this keeps happening, connect Spotify again in Settings → Account.</p>'
-                        : (data.keys || data.limited) && data.error
-                            ? `<p class="settings-hint">${escapeHtml(data.error)}</p>`
+                    list.innerHTML = (data.ended || data.keys || data.limited) && data.error
+                        ? `<p class="settings-hint">${escapeHtml(data.error)}</p>`
+                        : data.refused || data.error === 'Not connected'
+                            ? '<p class="settings-hint">Could not read your Spotify playlists. If this keeps happening, connect Spotify again in Settings → Account.</p>'
                             : '<p class="settings-hint">Spotify couldn’t list your playlists just now. Try again in a moment.</p>';
                     return;
                 }
@@ -7358,10 +7358,10 @@ async function runSpotifyLibraryImport(planBody, btn, status) {
                     // times. Never a long one: the server says those as
                     // limited.
                     if (res.retry_after > 0 && res.retry_after <= 60 && waits++ < 5) { await sleep(res.retry_after * 1000); continue; }
-                    // Spotify's limit for this app used up, or a long wait:
-                    // the sources left would meet it too, so none is asked
-                    // for, and each is named with it
-                    if (res.limited) {
+                    // Spotify's limit for this app used up, a long wait, or
+                    // the connection ended: the sources left would meet it
+                    // too, so none is asked for, and each is named with it
+                    if (res.limited || res.ended) {
                         for (let j = i; j < sources.length; j++) failed.push({ name: sources[j].name, why: res.error || '' });
                         break sourcesLoop;
                     }

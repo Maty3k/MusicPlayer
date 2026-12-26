@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\User;
 use App\Models\YoutubeMatch;
+use App\Support\SpotifyApi;
 use Closure;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\ConnectionException;
@@ -179,12 +180,20 @@ class SpotifyLibraryImportTest extends TestCase
                 ->assertExactJson(['success' => false, 'error' => 'Spotify couldn’t read your Liked Songs just now. Try again in a moment.']);
         }
 
+        // Spotify refusing the refresh ends the connection: said once, then
+        // the account reads as one never connected
         $answer = fn () => Http::response(['error' => 'invalid_grant', 'error_description' => 'Refresh token revoked'], 400);
+        $ended = SpotifyApi::ENDED.' Connect Spotify again in Settings → Account.';
         $user = $this->connectedUser(expired: true);
         $this->actingAs($user)->postJson('/spotify-library', ['action' => 'plan'])->assertOk()
-            ->assertExactJson(['success' => false, 'error' => 'Connect Spotify first, or paste a public profile link']);
+            ->assertExactJson(['success' => false, 'error' => $ended, 'ended' => true]);
         $this->actingAs($user)->postJson('/spotify-library', ['action' => 'import', 'kind' => 'liked', 'offset' => 0])->assertOk()
             ->assertExactJson(['success' => false, 'error' => 'Connect Spotify first']);
+        $user = $this->connectedUser(expired: true);
+        $this->actingAs($user)->postJson('/spotify-library', ['action' => 'import', 'kind' => 'liked', 'offset' => 0])->assertOk()
+            ->assertExactJson(['success' => false, 'error' => $ended, 'ended' => true]);
+        $this->actingAs($user)->postJson('/spotify-library', ['action' => 'plan'])->assertOk()
+            ->assertExactJson(['success' => false, 'error' => 'Connect Spotify first, or paste a public profile link']);
     }
 
     public function test_plan_omits_liked_songs_when_there_are_none(): void

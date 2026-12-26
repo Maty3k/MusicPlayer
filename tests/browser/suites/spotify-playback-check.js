@@ -430,6 +430,8 @@ async function openPage(b, APP, sink, o = {}) {
     });
     await p.route('**/spotify?action=token', async r => {
         rec.tokens++;
+        // The server dropped the connection: Spotify won't refresh its token
+        if (o.tokenEnded) return r.fulfill({ status: 401, contentType: 'application/json', body: JSON.stringify({ error: 'Not authenticated', ended: true }) });
         if (o.tokenGate) await o.tokenGate;
         const held = rec.tokenGate;
         if (held) await held;
@@ -3203,6 +3205,73 @@ async function runLinked(b, APP) {
         check('C85c Import everything: a wait over a minute isn\'t sat out, and Spotify\'s limit stops the import there, the sources left named with it and none of them asked for',
             status.startsWith(said) && took < 4000 && asked.join() === 'liked:,playlist:pl1,playlist:pl2' && back, { status, took, asked, back });
         await ctx.close();
+    }
+
+    // ---- C86: the connection has ended (Spotify won't refresh its token,
+    // and the server dropped it), as the server says it
+    {
+        const ended = 'Your Spotify connection has ended: Spotify ends it six months after you connect, or when its access is taken back.';
+        const { ctx, p, rec } = await open();
+        rec.statusAnswer = { configured: true, connected: false, note: ended + ' Connect again to use Spotify here.' };
+        await p.evaluate(() => showSettingsModal());
+        await pageUntil(p, () => document.getElementById('spotifyStatusNote')?.hidden === false);
+        const settings = await p.evaluate(() => {
+            const note = document.getElementById('spotifyStatusNote');
+            return { connect: document.getElementById('spotifyNotConnected').style.display !== 'none',
+                connected: document.getElementById('spotifyConnected').style.display !== 'none',
+                note: note && !note.hidden ? note.textContent : null };
+        });
+        await p.evaluate(() => hideSettingsModal());
+        rec.statusAnswer = LINKED_STATUS;
+        await p.evaluate(() => showSettingsModal());
+        await pageUntil(p, () => /Test Listener/.test(document.getElementById('spotifyUserInfo').textContent));
+        const after = await p.evaluate(() => document.getElementById('spotifyStatusNote')?.hidden === true);
+        await p.evaluate(() => hideSettingsModal());
+        check('C86 Settings, when the connection has ended: Connect, with the server\'s sentence saying why beside it; gone once connected',
+            settings.connect && !settings.connected && settings.note === ended + ' Connect again to use Spotify here.' && after, { settings, after });
+
+        const again = ended + ' Connect Spotify again in Settings → Account.';
+        rec.playlists = { success: false, error: again, refused: true, ended: true };
+        await p.evaluate(() => showSpotifyImportModal());
+        await pageUntil(p, () => /has ended/.test(document.getElementById('spotifyPlaylistsList').textContent));
+        const list = await p.evaluate(() => document.getElementById('spotifyPlaylistsList').textContent.trim());
+        await p.evaluate(() => hideSpotifyImportModal());
+        check('C86b "Your playlists", when the connection has ended: the server\'s sentence, not "could not read"', list === again, { list });
+
+        const asked = [];
+        await p.route('**/spotify-library', (r) => {
+            const body = JSON.parse(r.request().postData() || '{}');
+            if (body.action !== 'plan') asked.push(body.kind + ':' + body.id);
+            const answer = body.action === 'plan'
+                ? { success: true, sources: [{ kind: 'liked', id: '', name: 'Liked Songs', total: 2 }, { kind: 'playlist', id: 'pl1', name: 'Road Trip', total: 2 },
+                    { kind: 'playlist', id: 'pl2', name: 'Chill', total: 5 }], skipped: 0 }
+                : { success: false, error: again, ended: true };
+            return r.fulfill({ contentType: 'application/json', body: JSON.stringify(answer) });
+        });
+        const reloaded = p.waitForEvent('load', { timeout: 15000 }).then(() => true, () => false);
+        await p.evaluate(() => { showSpotifyImportModal(); importEntireSpotifyLibrary(); });
+        await pageUntil(p, () => /Reloading/.test(document.getElementById('spotifyImportAllStatus').textContent), null, 5000);
+        const status = await p.evaluate(() => document.getElementById('spotifyImportAllStatus').textContent).catch(() => '');
+        const back = await reloaded;
+        const said = 'Imported 0 songs into 0 playlists · could not read: Liked Songs, Road Trip, Chill (' + again + ')';
+        check('C86c Import everything, when the connection has ended: it stops at the first source, naming the ones left with the server\'s sentence, none of them asked for',
+            status.startsWith(said) && asked.join() === 'liked:' && back, { status, asked, back });
+        await ctx.close();
+
+        // The page's own Spotify player, as it loads: the server says the
+        // connection has ended, so Spotify songs play from YouTube, and the
+        // first one to start says why
+        const o2 = await open({ tokenEnded: true });
+        await pageUntil(o2.p, () => spotifySdkGaveUp === true);
+        const r = sp(170);
+        await play(o2.p, r);
+        await pageUntil(o2.p, () => [...document.querySelectorAll('.m-toast')].some(t => /connection has ended/.test(t.textContent)));
+        const told = await o2.p.evaluate(() => [...document.querySelectorAll('.m-toast')].map(t => t.textContent).join(' | '));
+        const s = await pageState(o2.p);
+        check('C86d the player, when the server says the connection has ended: no Spotify player, the song plays from YouTube, and the page says the connection has ended and to connect again',
+            /Your Spotify connection has ended, so Spotify songs play from YouTube/.test(told) && /connect Spotify again in Settings → Account/.test(told)
+            && !s.proxy && s.onYoutube && o2.rec.puts.length === 0 && o2.rec.tokens >= 1, { told, s, puts: o2.rec.puts.length, tokens: o2.rec.tokens });
+        await o2.ctx.close();
     }
 
     check('C18 no page errors and no error reports', sink.errs.length === 0 && sink.reports.length === 0, sink);
