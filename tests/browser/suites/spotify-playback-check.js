@@ -3274,6 +3274,60 @@ async function runLinked(b, APP) {
         await o2.ctx.close();
     }
 
+    // ---- C87: Import everything leaves the playlists the server marks
+    // unchanged since their last import as they are
+    {
+        // A run of it against the plan and answers given: what it asked
+        // for, what its status line said along the way, and the reload
+        const run = async (plan, answer) => {
+            const { ctx, p } = await open();
+            const asked = [];
+            await p.route('**/spotify-library', (r) => {
+                const body = JSON.parse(r.request().postData() || '{}');
+                if (body.action !== 'plan') asked.push(body.kind + ':' + body.id);
+                const reply = body.action === 'plan' ? { success: true, sources: plan, skipped: 0 } : answer(body);
+                return r.fulfill({ contentType: 'application/json', body: JSON.stringify(reply) });
+            });
+            const reloaded = p.waitForEvent('load', { timeout: 15000 }).then(() => true, () => false);
+            await p.evaluate(() => {
+                const status = document.getElementById('spotifyImportAllStatus');
+                window.__said = [];
+                new MutationObserver(() => window.__said.push(status.textContent)).observe(status, { childList: true, characterData: true, subtree: true });
+                showSpotifyImportModal();
+                importEntireSpotifyLibrary();
+            });
+            await pageUntil(p, () => /Reloading/.test(document.getElementById('spotifyImportAllStatus').textContent), null, 5000);
+            const said = await p.evaluate(() => window.__said.slice()).catch(() => []);
+            const back = await reloaded;
+            await ctx.close();
+            return { asked, said, last: said[said.length - 1] || '', back };
+        };
+        const songs = { liked: 2, pl2: 5 };
+        const a = await run([
+            { kind: 'liked', id: '', name: 'Liked Songs', total: 2 },
+            { kind: 'playlist', id: 'pl1', name: 'Road Trip', total: 3, unchanged: true },
+            { kind: 'playlist', id: 'pl2', name: 'Chill', total: 5 },
+            { kind: 'playlist', id: 'pl3', name: 'Focus', total: 4, unchanged: true },
+        ], (body) => {
+            const n = songs[body.kind === 'liked' ? 'liked' : body.id];
+            return { success: true, done: true, next_offset: n, imported: n, slug: 'spotify-' + (body.id || 'liked') };
+        });
+        check('C87 Import everything: the playlists marked unchanged since their last import aren\'t asked for, the count goes over the ones read, and the summary says how many were left as they are',
+            a.asked.join() === 'liked:,playlist:pl2' && a.said.some(t => t.startsWith('Importing 1/2: Liked Songs')) && a.said.some(t => t.startsWith('Importing 2/2: Chill'))
+            && a.last.startsWith('Imported 7 songs into 2 playlists \u00b7 2 unchanged since the last import.') && a.back, a);
+
+        const ended = 'Your Spotify connection has ended.';
+        const b = await run([
+            { kind: 'playlist', id: 'pl1', name: 'Road Trip', total: 3, unchanged: true },
+            { kind: 'playlist', id: 'pl2', name: 'Chill', total: 5 },
+            { kind: 'playlist', id: 'pl3', name: 'Focus', total: 4, unchanged: true },
+            { kind: 'playlist', id: 'pl4', name: 'Gym', total: 6 },
+        ], () => ({ success: false, error: ended, ended: true }));
+        check('C87b ...and when it stops partway (the connection ended), the ones left as they are aren\'t named among those not read',
+            b.asked.join() === 'playlist:pl2'
+            && b.last.startsWith('Imported 0 songs into 0 playlists \u00b7 2 unchanged since the last import \u00b7 could not read: Chill, Gym (' + ended + ').') && b.back, b);
+    }
+
     check('C18 no page errors and no error reports', sink.errs.length === 0 && sink.reports.length === 0, sink);
 }
 

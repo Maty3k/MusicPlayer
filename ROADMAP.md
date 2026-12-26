@@ -83,9 +83,9 @@ Last reviewed: 2026-12-21.
         everyone using the app) or a moment's rate limit: the endpoint that
         answered isn't asked again until the Retry-After has passed, and
         every read says why and when to try again (2026-12-26, see Done).
-      - [ ] Spend less of that quota: keep each mirror's `snapshot_id` (the
+      - [x] Spend less of that quota: keep each mirror's `snapshot_id` (the
         playlist's version, in `/me/playlists`) and skip re-reading
-        playlists that haven't changed.
+        playlists that haven't changed (2026-12-26, see Done).
       - [x] A 401: refresh the token (or fetch a new app token) and try once
         more, as Spotify asks (2026-12-26, see Done).
       - [x] Refresh tokens expire 6 months after sign-in. On `invalid_grant`,
@@ -209,6 +209,18 @@ Last reviewed: 2026-12-21.
 
 ## Done
 
+- 2026-12-26: Import everything reads only what changed. Each playlist it
+  imports in full keeps what it was imported from: Spotify's version of
+  it (`snapshot_id`, read with its name just before its first page) and
+  the tracks the import left in the mirror, as one fingerprint
+  (`playlists.spotify_synced`). The next plan marks a playlist unchanged
+  when Spotify lists it at that version and the mirror still holds those
+  tracks, and the page leaves it as it is ("3 unchanged since the last
+  import"), sparing Spotify's limit for this app. A mirror changed in the
+  app (a song taken out, moved or added) is read again, as before, and so
+  is one whose import was cut short or begun again and left. Liked Songs
+  has no version, and is always read. An unchanged mirror takes its name
+  from Spotify, as an import would give it.
 - 2026-12-26: Spotify's tokens, as its docs ask. A read Spotify answers 401
   gets a new token (the account's refreshed, or a new one of the app's) and
   one more try; another 401 is the answer, and the reads after it use the

@@ -72,7 +72,7 @@ class SpotifyLibraryController extends Controller
                     default => 'Spotify couldn’t read that profile just now. Try again in a moment.',
                 }] + ($failure === 'refused' ? ['ended' => true] : []);
             }
-            $plan = $this->importer->planPublicProfile($spotifyUserId, $token);
+            $plan = $this->importer->planPublicProfile($user, $spotifyUserId, $token);
             if ($plan === null) {
                 // Spotify's February 2026 changes removed listing another
                 // user's playlists for apps on its Personal tier, so this may
@@ -92,7 +92,7 @@ class SpotifyLibraryController extends Controller
                 default => 'Connect Spotify first, or paste a public profile link',
             }] + ($failure === 'refused' ? ['ended' => true] : []);
         }
-        $plan = $this->importer->plan($token);
+        $plan = $this->importer->plan($user, $token);
         if ($plan === null) {
             return ['success' => false, 'error' => 'Could not read your Spotify library'];
         }

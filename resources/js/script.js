@@ -7341,16 +7341,21 @@ async function runSpotifyLibraryImport(planBody, btn, status) {
             ? ` Skipped ${skipped} Spotify-made playlist${skipped === 1 ? '' : 's'} this app can\u2019t read.`
             : '';
         if (sources.length === 0) throw new Error('Nothing to import: no playlists found.' + skippedNote);
+        // The playlists the server marks unchanged since they were last
+        // imported in full (at Spotify, and here) aren't read again: that
+        // spares Spotify's limit for this app
+        const toRead = sources.filter(s => !s.unchanged);
+        const unchanged = sources.length - toRead.length;
 
         let imported = 0;
         // Each source not read, and the server's sentence saying why (if any)
         const failed = [];
         sourcesLoop:
-        for (let i = 0; i < sources.length; i++) {
-            const src = sources[i];
+        for (let i = 0; i < toRead.length; i++) {
+            const src = toRead[i];
             let offset = 0, done = false, waits = 0;
             while (!done) {
-                say(`Importing ${i + 1}/${sources.length}: ${src.name} (${Math.min(offset, src.total)}/${src.total})\u2026`);
+                say(`Importing ${i + 1}/${toRead.length}: ${src.name} (${Math.min(offset, src.total)}/${src.total})\u2026`);
                 const res = await post({ action: 'import', kind: src.kind, id: src.id, offset });
                 if (!res.success) {
                     // A short wait (Spotify, or this server, asking for
@@ -7362,7 +7367,7 @@ async function runSpotifyLibraryImport(planBody, btn, status) {
                     // the connection ended: the sources left would meet it
                     // too, so none is asked for, and each is named with it
                     if (res.limited || res.ended) {
-                        for (let j = i; j < sources.length; j++) failed.push({ name: sources[j].name, why: res.error || '' });
+                        for (let j = i; j < toRead.length; j++) failed.push({ name: toRead[j].name, why: res.error || '' });
                         break sourcesLoop;
                     }
                     // Why, as the server says it (try again, connect again,
@@ -7385,8 +7390,9 @@ async function runSpotifyLibraryImport(planBody, btn, status) {
             else reasons.push({ why: f.why, names: [f.name] });
         }
         const notRead = reasons.map(r => r.names.join(', ') + (r.why ? ` (${r.why})` : '')).join('; ');
-        const ok = sources.length - failed.length;
+        const ok = toRead.length - failed.length;
         const summary = `Imported ${imported} song${imported === 1 ? '' : 's'} into ${ok} playlist${ok === 1 ? '' : 's'}`
+            + (unchanged ? ` \u00b7 ${unchanged} unchanged since the last import` : '')
             + (failed.length ? ` \u00b7 could not read: ${notRead}` : '') + '.' + skippedNote;
         say(summary + ' Reloading\u2026');
         // The reload takes the status line away: what couldn't be read, and
