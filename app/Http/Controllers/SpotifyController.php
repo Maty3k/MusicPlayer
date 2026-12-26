@@ -178,6 +178,7 @@ class SpotifyController extends Controller
                 : redirect('/')->with('status', 'Spotify didn’t connect. '.$e->getMessage());
         }
         $spotifyUserId = is_array($profile) ? trim((string) ($profile['id'] ?? '')) : '';
+        $accountId = is_array($profile) ? self::accountIdOf($profile) : '';
 
         $user = $request->user();
         if ($flow === 'login') {
@@ -190,8 +191,8 @@ class SpotifyController extends Controller
 
                 return $failed;
             }
-            $user = User::query()->where('spotify_user_id', $spotifyUserId)->first()
-                ?? $this->createSpotifyUser($spotifyUserId, $profile);
+            $user = self::linkedUser($spotifyUserId, $accountId)
+                ?? $this->createSpotifyUser($spotifyUserId, $accountId, $profile);
             Auth::login($user, remember: true);
             $request->session()->regenerate();
         } elseif ($user === null) {
@@ -214,12 +215,7 @@ class SpotifyController extends Controller
         // Link the Spotify account to this user so "Continue with Spotify"
         // lands here next time — unless another account already holds it
         // (connecting the same Spotify twice must not hijack the first).
-        if ($spotifyUserId !== '' && $user->spotify_user_id !== $spotifyUserId) {
-            $claimed = User::query()->where('spotify_user_id', $spotifyUserId)->whereKeyNot($user->getKey())->exists();
-            if (! $claimed) {
-                $user->forceFill(['spotify_user_id' => $spotifyUserId])->save();
-            }
-        }
+        self::link($user, $spotifyUserId, $accountId);
 
         $user->spotifyToken()->updateOrCreate([], [
             'access_token' => $data['access_token'],
@@ -230,11 +226,77 @@ class SpotifyController extends Controller
         // whose Spotify account another account here signs in with is a
         // link for playing through Spotify, though not a sign-in
         $user->forgetSpotifyLink();
-        if (blank($user->spotify_user_id)) {
+        if (! $user->signsInWithSpotify()) {
             $user->rememberSpotifyAccount($spotifyUserId);
         }
 
         return redirect($flow === 'login' ? '/?spotify=signed-in' : '/?spotify=connected');
+    }
+
+    /**
+     * /v1/me's account_id: the id Spotify says never changes, and to link
+     * accounts by rather than the user id (developer.spotify.com, Spotify
+     * URIs and IDs). '' when Spotify gives none, or one this server can't
+     * keep.
+     */
+    private static function accountIdOf(array $profile): string
+    {
+        $id = $profile['account_id'] ?? null;
+        $id = is_string($id) ? trim($id) : '';
+
+        return mb_strlen($id) <= 64 ? $id : '';
+    }
+
+    /**
+     * The account "Continue with Spotify" signs in to for this Spotify
+     * account: the one linked by its account id, else one linked by its user
+     * id before the server kept account ids (link() keeps it from then on).
+     * One linked by another account id is another Spotify account's,
+     * whatever its user id. With no account id from Spotify, the user id
+     * decides, as before.
+     */
+    private static function linkedUser(string $spotifyUserId, string $accountId): ?User
+    {
+        if ($accountId !== '') {
+            $user = User::query()->where('spotify_account_id', $accountId)->first();
+            if ($user !== null) {
+                return $user;
+            }
+        }
+        $user = $spotifyUserId === '' ? null : User::query()->where('spotify_user_id', $spotifyUserId)->first();
+
+        return $user !== null && ($accountId === '' || blank($user->spotify_account_id)) ? $user : null;
+    }
+
+    /** Links the Spotify account to the user, unless another account here holds it */
+    private static function link(User $user, string $spotifyUserId, string $accountId): void
+    {
+        $holder = self::linkedUser($spotifyUserId, $accountId);
+        if ($holder !== null && ! $holder->is($user)) {
+            return;
+        }
+        $user->forceFill(self::linkIds($user, $spotifyUserId, $accountId));
+        if ($user->isDirty()) {
+            $user->save();
+        }
+    }
+
+    /**
+     * The ids to link a Spotify account by: both, but not a user id another
+     * account still holds (one whose Spotify account has another account id).
+     *
+     * @return array{spotify_account_id?: string, spotify_user_id?: string}
+     */
+    private static function linkIds(?User $user, string $spotifyUserId, string $accountId): array
+    {
+        $ids = $accountId === '' ? [] : ['spotify_account_id' => $accountId];
+        $held = $spotifyUserId === '' || User::query()->where('spotify_user_id', $spotifyUserId)
+            ->when($user !== null, fn ($query) => $query->whereKeyNot($user->getKey()))->exists();
+        if (! $held) {
+            $ids['spotify_user_id'] = $spotifyUserId;
+        }
+
+        return $ids;
     }
 
     /**
@@ -243,15 +305,14 @@ class SpotifyController extends Controller
      * claim an address); like a member-number account, an email can be
      * attached and verified later in Settings.
      */
-    private function createSpotifyUser(string $spotifyUserId, array $profile): User
+    private function createSpotifyUser(string $spotifyUserId, string $accountId, array $profile): User
     {
         $name = trim((string) ($profile['display_name'] ?? ''));
 
         return User::create([
             'name' => $name !== '' ? mb_substr($name, 0, 100) : 'Spotify listener',
             'password' => Str::random(40),
-            'spotify_user_id' => $spotifyUserId,
-        ]);
+        ] + self::linkIds(null, $spotifyUserId, $accountId));
     }
 
     // ============================================================
@@ -366,7 +427,7 @@ class SpotifyController extends Controller
     private function learnSpotifyAccount(User $user, array $profile): void
     {
         $spotifyUserId = trim((string) ($profile['id'] ?? ''));
-        if ($spotifyUserId !== '' && blank($user->spotify_user_id)) {
+        if ($spotifyUserId !== '' && ! $user->signsInWithSpotify()) {
             $user->rememberSpotifyAccount($spotifyUserId);
         }
     }

@@ -255,7 +255,7 @@
             // number, or how a Spotify-only account signs in.
             $acctSub = (string) auth()->user()->email;
             if ($acctSub === '' && auth()->user()->member_number !== null) $acctSub = 'Member ' . auth()->user()->formattedMemberNumber();
-            if ($acctSub === '' && auth()->user()->spotify_user_id) $acctSub = 'Signed in with Spotify';
+            if ($acctSub === '' && auth()->user()->signsInWithSpotify()) $acctSub = 'Signed in with Spotify';
             // A password (or PIN) the user knows: Spotify-only accounts
             // have none, so Settings offers them no password forms.
             $acctHasLogin = auth()->user()->email || auth()->user()->member_number !== null;
