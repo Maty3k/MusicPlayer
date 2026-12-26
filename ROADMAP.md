@@ -61,7 +61,7 @@ Last reviewed: 2026-12-21.
       `composer`, `npm` in `tests/browser`, and `github-actions`, weekly.
       Add a `composer audit` step to `.github/workflows/tests.yml` so a new
       advisory fails CI rather than going unnoticed for months.
-- [ ] **Upgrade the dev tools.** PHPUnit 12 → 13 (a major release, so check
+- [x] **Upgrade the dev tools.** PHPUnit 12 → 13 (a major release, so check
       the deprecations first), plus Pint, Pail and Collision. Run
       `vendor/bin/pint` once and add a `pint --test` step to CI.
 - [x] **Watch the YouTube side.** Most playback and all search go through
@@ -214,6 +214,14 @@ Last reviewed: 2026-12-21.
 
 ## Done
 
+- 2026-12-26: The dev tools are current: PHPUnit 13 (13.5.6, from 12.5:
+  the suite used nothing 12 had deprecated, and runs the same 379 tests and
+  2,623 assertions), Collision 8.10 and pao 1.1.7; Pint and Pail already
+  were. Installing them needs PHP 8.4.1 or later, which CI, Laravel Cloud
+  and CONTRIBUTING.md already use (the app itself still allows 8.3). Pint's
+  one finding is formatted (`MemberAccessController`'s imports), and the
+  tests workflow checks the code style on every run, naming each file to
+  format beside it in a pull request (`.github/scripts/annotate_pint.py`).
 - 2026-12-23: Spotify Premium plays through Spotify again. It never
   could on the live site: starting a track on the Web Playback SDK's device
   (`PUT /v1/me/player/play`) needs the `user-modify-playback-state`
