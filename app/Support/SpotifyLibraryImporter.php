@@ -49,11 +49,13 @@ class SpotifyLibraryImporter
 
     /**
      * Everything the signed-in account exposes, in import order: Liked Songs
-     * first (when there are any), then every playlist in Spotify's own order.
+     * first (when there are any), then every playlist in Spotify's own order,
+     * each one Spotify still has at the version last imported marked
+     * unchanged (markUnchanged).
      *
-     * @return array{sources: list<array{kind: string, id: string, name: string, total: int}>, skipped: int}|null null when Spotify could not be read
+     * @return array{sources: list<array{kind: string, id: string, name: string, total: int, unchanged?: true}>, skipped: int}|null null when Spotify could not be read
      */
-    public function plan(string $token): ?array
+    public function plan(User $user, string $token): ?array
     {
         $liked = $this->spotify->getPage(SpotifyApi::API_URL.'/me/tracks', $token, ['limit' => 1]);
         if ($liked === null) {
@@ -74,7 +76,7 @@ class SpotifyLibraryImporter
             ]);
         }
 
-        return $plan;
+        return $this->markUnchanged($user, $plan);
     }
 
     /**
@@ -82,11 +84,69 @@ class SpotifyLibraryImporter
      * (no sign-in): the ones its owner made public. Liked Songs and private
      * playlists are never visible this way.
      *
-     * @return array{sources: list<array{kind: string, id: string, name: string, total: int}>, skipped: int}|null null when the profile could not be read
+     * @return array{sources: list<array{kind: string, id: string, name: string, total: int, unchanged?: true}>, skipped: int}|null null when the profile could not be read
      */
-    public function planPublicProfile(string $spotifyUserId, string $token): ?array
+    public function planPublicProfile(User $user, string $spotifyUserId, string $token): ?array
     {
-        return $this->playlistSources(SpotifyApi::API_URL.'/users/'.rawurlencode($spotifyUserId).'/playlists', $token);
+        $plan = $this->playlistSources(SpotifyApi::API_URL.'/users/'.rawurlencode($spotifyUserId).'/playlists', $token);
+
+        return $plan === null ? null : $this->markUnchanged($user, $plan);
+    }
+
+    /**
+     * Marks as unchanged each playlist whose mirror was imported in full from
+     * the version Spotify still has (its snapshot_id) and still holds the
+     * tracks that import left (syncMark): the page doesn't read it again,
+     * which spares Spotify's limit for this app. Spotify makes a new version
+     * for every change to a playlist (developer.spotify.com, Playlists); its
+     * docs don't say a rename is one, so the mirror takes the name here, as
+     * an import would give it. A mirror changed in the app is read again, as
+     * before. Liked Songs has no version, and is always read.
+     *
+     * @param  array{sources: list<array{kind: string, id: string, name: string, total: int}>, skipped: int, versions: array<string, string>}  $plan
+     * @return array{sources: list<array{kind: string, id: string, name: string, total: int, unchanged?: true}>, skipped: int}
+     */
+    private function markUnchanged(User $user, array $plan): array
+    {
+        $versions = $plan['versions'];
+        unset($plan['versions']);
+        if ($versions === []) {
+            return $plan;
+        }
+
+        $mirrors = $user->playlists()->where('source', 'spotify')->whereNotNull('spotify_synced')
+            ->whereIn('slug', array_map(fn ($id) => 'spotify-'.$id, array_keys($versions)))
+            ->get(['id', 'slug', 'name', 'spotify_synced'])->keyBy('slug');
+        $tracks = Song::whereIn('playlist_id', $mirrors->pluck('id'))->orderBy('position')->orderBy('id')
+            ->get(['playlist_id', 'spotify_id'])->groupBy('playlist_id');
+        foreach ($plan['sources'] as $i => $source) {
+            $mirror = $source['kind'] === 'playlist' ? $mirrors->get('spotify-'.$source['id']) : null;
+            $version = $versions[$source['id']] ?? null;
+            if ($mirror === null || $version === null) {
+                continue;
+            }
+            $ids = $tracks->get($mirror->id, collect())->pluck('spotify_id')->all();
+            if ($mirror->spotify_synced !== self::syncMark($version, $ids)) {
+                continue;
+            }
+            $plan['sources'][$i]['unchanged'] = true;
+            if ($mirror->name !== $source['name']) {
+                $mirror->update(['name' => $source['name']]);
+            }
+        }
+
+        return $plan;
+    }
+
+    /**
+     * What a mirror was imported from: Spotify's version of the playlist and
+     * the mirror's tracks, in order, as the import left them.
+     *
+     * @param  list<string|null>  $trackIds
+     */
+    public static function syncMark(string $version, array $trackIds): string
+    {
+        return sha1($version."\n".implode("\n", array_map(fn ($id) => (string) $id, $trackIds)));
     }
 
     /**
@@ -111,11 +171,12 @@ class SpotifyLibraryImporter
      * withholds their songs from apps on its Personal tier (their items
      * answer 404), so importing them would only fail later.
      *
-     * @return array{sources: list<array{kind: string, id: string, name: string, total: int}>, skipped: int}|null
+     * @return array{sources: list<array{kind: string, id: string, name: string, total: int}>, skipped: int, versions: array<string, string>}|null
      */
     private function playlistSources(string $url, string $token): ?array
     {
         $sources = [];
+        $versions = [];
         $skipped = 0;
         $offset = 0;
         do {
@@ -139,11 +200,14 @@ class SpotifyLibraryImporter
                     'name' => $this->playlistName($playlist['name'] ?? null),
                     'total' => SpotifyApi::itemCount($playlist) ?? 0,
                 ];
+                if (is_string($playlist['snapshot_id'] ?? null) && $playlist['snapshot_id'] !== '') {
+                    $versions[(string) $playlist['id']] = $playlist['snapshot_id'];
+                }
             }
             $offset += 50;
         } while (! empty($data['next']));
 
-        return ['sources' => $sources, 'skipped' => $skipped];
+        return ['sources' => $sources, 'skipped' => $skipped, 'versions' => $versions];
     }
 
     /**
@@ -161,11 +225,23 @@ class SpotifyLibraryImporter
             'playlist' => [SpotifyApi::playlistItemsUrl($id), self::PLAYLIST_PAGE_SIZE, SpotifyApi::PLAYLIST_ITEMS_QUERY, 'spotify-'.$id],
         };
 
+        // The playlist's version, read with its name before its first page:
+        // the songs read are of that version or a later one. Kept until the
+        // import is complete (below).
+        $versionKey = 'spotify-sync-version:'.$user->id.':'.$slug;
         $name = null;
         if ($offset === 0) {
-            $name = $kind === 'liked' ? self::LIKED_NAME : $this->fetchPlaylistName($id, $token);
-            if ($name === null) {
-                return null;
+            if ($kind === 'liked') {
+                $name = self::LIKED_NAME;
+            } else {
+                $about = $this->fetchPlaylist($id, $token);
+                if ($about === null) {
+                    return null;
+                }
+                [$name, $version] = $about;
+                $version === null
+                    ? Cache::forget($versionKey)
+                    : Cache::put($versionKey, $version, now()->addDays(self::KEEP_DAYS));
             }
         }
 
@@ -246,6 +322,15 @@ class SpotifyLibraryImporter
         });
         if ($done) {
             Cache::forget($keepKey);
+            // In full: the next plan can tell whether the playlist has changed
+            // since, at Spotify or in the app (markUnchanged). Cut short by a
+            // ceiling, it isn't.
+            $version = $kind === 'playlist' ? Cache::pull($versionKey) : null;
+            $synced = $user->playlists()->where('slug', $slug)->first();
+            if (is_string($version) && $error === null && $synced !== null) {
+                $ids = $synced->songs()->orderBy('id')->pluck('spotify_id')->all();
+                $synced->update(['spotify_synced' => self::syncMark($version, $ids)]);
+            }
         } else {
             Cache::put($keepKey, $kept, now()->addDays(self::KEEP_DAYS));
         }
@@ -274,12 +359,15 @@ class SpotifyLibraryImporter
         }
 
         if ($name !== null) {
+            // Filled afresh: imported from nothing until the import is
+            // complete (importChunk)
             $playlist->songs()->delete();
             $playlist->fill([
                 'name' => $name,
                 'current_index' => 0,
                 'cover_song_index' => null,
                 'source' => 'spotify',
+                'spotify_synced' => null,
             ])->save();
         }
 
@@ -423,11 +511,20 @@ class SpotifyLibraryImporter
         return preg_match('#^https?://[^\s<>"\']+$#i', $url) && LibraryLimits::fits($url) ? $url : '';
     }
 
-    private function fetchPlaylistName(string $id, string $token): ?string
+    /**
+     * A playlist's name, and its version (snapshot_id) when Spotify gives one.
+     *
+     * @return array{0: string, 1: string|null}|null null when Spotify could not be read
+     */
+    private function fetchPlaylist(string $id, string $token): ?array
     {
-        $data = $this->spotify->getPage(SpotifyApi::API_URL."/playlists/{$id}", $token, ['fields' => 'name']);
+        $data = $this->spotify->getPage(SpotifyApi::API_URL."/playlists/{$id}", $token, ['fields' => 'name,snapshot_id']);
+        if ($data === null) {
+            return null;
+        }
+        $version = $data['snapshot_id'] ?? null;
 
-        return $data === null ? null : $this->playlistName($data['name'] ?? null);
+        return [$this->playlistName($data['name'] ?? null), is_string($version) && $version !== '' ? $version : null];
     }
 
     /** Fit Spotify's up-to-100-character names into the same column limit. */
