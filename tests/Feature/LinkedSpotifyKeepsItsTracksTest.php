@@ -444,13 +444,22 @@ class LinkedSpotifyKeepsItsTracksTest extends TestCase
         Http::fake(['api.spotify.com/v1/me' => function () use (&$status, &$sent) {
             $sent[] = $status;
 
-            return Http::response(['error' => ['status' => $status, 'message' => 'No']], $status);
+            return Http::response(['error' => ['status' => $status, 'message' => 'No']], $status, $status === 429 ? ['Retry-After' => '20'] : []);
         }]);
-        foreach ([401, 429] as $status) {
+        // Refused: not connected. Fewer requests asked for: connected, as the
+        // token says, with why its account can't be shown, and when to try
+        // again (not "Connect Spotify", which can't help)
+        $answers = [
+            401 => ['configured' => true, 'connected' => false],
+            429 => ['configured' => true, 'connected' => true, 'linked' => false,
+                'user' => ['name' => '', 'image' => '', 'premium' => false],
+                'note' => 'Spotify is busy right now. Try again in 20 seconds.'],
+        ];
+        foreach ($answers as $status => $answer) {
             $user = $this->user(linked: false, tokenOnly: true);
 
             $this->actingAs($user)->getJson('/spotify?action=status')->assertOk()
-                ->assertExactJson(['configured' => true, 'connected' => false]);
+                ->assertExactJson($answer);
 
             $this->assertTrue($user->fresh()->spotifyLinkUnknown(), "status $status");
             $this->assertFalse($user->fresh()->shouldAskSpotifyStatus(), "status $status");

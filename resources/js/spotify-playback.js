@@ -855,6 +855,14 @@ async function checkSpotifyStatus() {
             const avatar = avatarUrl ? `<img class="spotify-user-avatar" src="${escapeHtml(avatarUrl)}" alt="">` : '<div class="spotify-user-avatar"></div>';
             const badge = spotifyPremium === true ? '<span class="spotify-user-badge">PREMIUM</span>' : '';
             info.innerHTML = `${avatar}<span class="spotify-user-name">${escapeHtml(data.user?.name || 'Connected')}</span>${badge}`;
+            // Why the account's name and picture aren't shown (Spotify's
+            // limit for this app used up, or Spotify busy), and when to try
+            // again; nothing once Spotify answers
+            const note = document.getElementById('spotifyStatusNote');
+            if (note) {
+                note.textContent = data.note || '';
+                note.hidden = !data.note;
+            }
         } else {
             notConfigured.style.display = 'none';
             notConnected.style.display = '';

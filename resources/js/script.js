@@ -7251,18 +7251,23 @@ function showSpotifyImportModal(opts) {
             .then(r => r.json())
             .then(data => {
                 // Spotify turned the link down (no token it will take), the
-                // server's keys are missing or refused (the server says so),
-                // or Spotify couldn't list them just then (failed, or busy)
+                // server's keys are missing or refused, Spotify's limit
+                // for this app is used up or it asked for fewer requests
+                // (the server says so, and when to try again), or Spotify
+                // couldn't list them just then
                 if (!data.success) {
                     list.innerHTML = data.refused || data.error === 'Not connected'
                         ? '<p class="settings-hint">Could not read your Spotify playlists. If this keeps happening, connect Spotify again in Settings → Account.</p>'
-                        : data.keys && data.error
+                        : (data.keys || data.limited) && data.error
                             ? `<p class="settings-hint">${escapeHtml(data.error)}</p>`
                             : '<p class="settings-hint">Spotify couldn’t list your playlists just now. Try again in a moment.</p>';
                     return;
                 }
+                // The list stops short (a later page failed, or met
+                // Spotify's limit): said under it, in the server's words
+                const note = data.note ? `<p class="settings-hint">${escapeHtml(data.note)}</p>` : '';
                 if (!data.playlists?.length) {
-                    list.innerHTML = '<p class="settings-hint">No playlists found</p>';
+                    list.innerHTML = note || '<p class="settings-hint">No playlists found</p>';
                     return;
                 }
                 list.innerHTML = data.playlists.map((pl, i) => {
@@ -7276,7 +7281,7 @@ function showSpotifyImportModal(opts) {
                         </div>
                     </button>
                 `;
-                }).join('');
+                }).join('') + note;
                 list.querySelectorAll('.spotify-playlist-item').forEach(btn => {
                     btn.addEventListener('click', () => {
                         const idx = parseInt(btn.dataset.plIdx, 10);
@@ -7340,6 +7345,7 @@ async function runSpotifyLibraryImport(planBody, btn, status) {
         let imported = 0;
         // Each source not read, and the server's sentence saying why (if any)
         const failed = [];
+        sourcesLoop:
         for (let i = 0; i < sources.length; i++) {
             const src = sources[i];
             let offset = 0, done = false, waits = 0;
@@ -7347,7 +7353,18 @@ async function runSpotifyLibraryImport(planBody, btn, status) {
                 say(`Importing ${i + 1}/${sources.length}: ${src.name} (${Math.min(offset, src.total)}/${src.total})\u2026`);
                 const res = await post({ action: 'import', kind: src.kind, id: src.id, offset });
                 if (!res.success) {
-                    if (res.retry_after && waits++ < 5) { await sleep(res.retry_after * 1000); continue; }
+                    // A short wait (Spotify, or this server, asking for
+                    // fewer requests): sat out, then asked again, a few
+                    // times. Never a long one: the server says those as
+                    // limited.
+                    if (res.retry_after > 0 && res.retry_after <= 60 && waits++ < 5) { await sleep(res.retry_after * 1000); continue; }
+                    // Spotify's limit for this app used up, or a long wait:
+                    // the sources left would meet it too, so none is asked
+                    // for, and each is named with it
+                    if (res.limited) {
+                        for (let j = i; j < sources.length; j++) failed.push({ name: sources[j].name, why: res.error || '' });
+                        break sourcesLoop;
+                    }
                     // Why, as the server says it (try again, connect again,
                     // a limit reached)
                     failed.push({ name: src.name, why: res.error || '' });
@@ -7440,7 +7457,9 @@ async function fetchSpotifyPlaylistById(playlistId, name) {
         });
         const data = await resp.json();
         if (data.success) {
-            showImportPreview({ name: name, songs: data.songs, total: data.songs.length });
+            // A read cut short says so, as a pasted link's does
+            showImportPreview({ name: name, songs: data.songs, total: data.songs.length,
+                incomplete: data.incomplete, playlistTotal: data.playlistTotal, limit: data.limit });
         } else {
             alert(data.error || 'Could not fetch tracks');
             hideImportLoading();
@@ -7631,8 +7650,12 @@ function showImportPreview(data) {
         spotify_id: s.spotify_id || '', youtube_id: '', matchLabel: '', needsMatch: false, checked: true,
     }));
     const missing = (data.playlistTotal || 0) - songs.length;
+    // Cut short by Spotify's limit, or its asking for fewer requests: the
+    // server's sentence says when to try again
     const note = data.incomplete
-        ? `Spotify stopped answering after ${songs.length} of ${data.playlistTotal} songs. Go back and try again to get them all.`
+        ? (data.limit
+            ? `Only ${songs.length} of ${data.playlistTotal} songs could be read. ${data.limit}`
+            : `Spotify stopped answering after ${songs.length} of ${data.playlistTotal} songs. Go back and try again to get them all.`)
         : missing > 0
             ? `Spotify shared ${songs.length} of its ${data.playlistTotal} songs (local files and unavailable songs stay behind).`
             : '';

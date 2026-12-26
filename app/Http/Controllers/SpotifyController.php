@@ -147,7 +147,16 @@ class SpotifyController extends Controller
             return $failed;
         }
 
-        $profile = $this->spotify->get(SpotifyApi::API_URL.'/me', $data['access_token'], [], $profileStatus);
+        try {
+            $profile = $this->spotify->get(SpotifyApi::API_URL.'/me', $data['access_token'], [], $profileStatus);
+        } catch (SpotifyRateLimited $e) {
+            // Spotify asked for fewer requests, or this app's quota is used
+            // up: whose account this is can't be read until then, so it says
+            // when to try again rather than just "try again"
+            return $flow === 'login'
+                ? redirect()->route('login')->withErrors(['spotify' => 'Spotify sign-in did not complete. '.$e->getMessage()])
+                : redirect('/')->with('status', 'Spotify didn’t connect. '.$e->getMessage());
+        }
         $spotifyUserId = is_array($profile) ? trim((string) ($profile['id'] ?? '')) : '';
 
         $user = $request->user();
@@ -268,7 +277,26 @@ class SpotifyController extends Controller
             return response()->json(['configured' => true, 'connected' => false]);
         }
 
-        $profile = $this->spotify->get('https://api.spotify.com/v1/me', $token, [], $profileStatus);
+        try {
+            $profile = $this->spotify->get(SpotifyApi::API_URL.'/me', $token, [], $profileStatus);
+        } catch (SpotifyRateLimited $e) {
+            // Spotify asked for fewer requests, or this app's quota is used
+            // up: the connection is there (a token Spotify gave or
+            // refreshed), only its account can't be read now. Said as that,
+            // not as "not connected", which offers to connect for nothing. A
+            // link not known stays unknown, and its pages ask again in an hour.
+            if ($user->spotifyLinkUnknown()) {
+                $user->noteAskSpotifyLater(60);
+            }
+
+            return response()->json([
+                'configured' => true,
+                'connected' => true,
+                'linked' => $user->hasLinkedSpotify(),
+                'user' => ['name' => '', 'image' => '', 'premium' => false],
+                'note' => $e->getMessage(),
+            ]);
+        }
         if ($profile) {
             $this->learnSpotifyAccount($user, $profile);
 
@@ -293,9 +321,9 @@ class SpotifyController extends Controller
                 // only the accounts the app's owner added): for a day it is
                 // taken as no link, and its page stops asking
                 $user->noteSpotifyNotLinked(1);
-            } elseif ($profileStatus === 401 || $profileStatus === 429) {
-                // Spotify refused the token or asked for fewer requests: the
-                // link stays unknown, and its pages ask again in an hour
+            } elseif ($profileStatus === 401) {
+                // Spotify refused the token: the link stays unknown, and its
+                // pages ask again in an hour
                 $user->noteAskSpotifyLater(60);
             }
         }
@@ -351,20 +379,37 @@ class SpotifyController extends Controller
 
         $playlists = [];
         $offset = 0;
+        // Why the list stops short, when a page after the first failed
+        $note = null;
         do {
-            $data = $this->spotify->get('https://api.spotify.com/v1/me/playlists', $token, [
-                'offset' => $offset,
-                'limit' => 50,
-            ], $status);
+            try {
+                $data = $this->spotify->get(SpotifyApi::API_URL.'/me/playlists', $token, [
+                    'offset' => $offset,
+                    'limit' => 50,
+                ], $status);
+            } catch (SpotifyRateLimited $e) {
+                // Spotify asked for fewer requests, or this app's quota is
+                // used up: said, with when to try again. The playlists
+                // already read stay, with that said under them.
+                if ($offset === 0) {
+                    return response()->json(['success' => false, 'error' => $e->getMessage(), 'refused' => false, 'limited' => true]);
+                }
+                $note = 'Some of your playlists couldn’t be read. '.$e->getMessage();
+                break;
+            }
             if (! $data || empty($data['items'])) {
                 // Spotify gave nothing at all for the first page: said so,
                 // rather than "no playlists". refused: it turned the token
                 // down (401, or a 403 as its Personal tier gives an account
                 // the app's owner hasn't added), so connecting again may
-                // help; otherwise it failed or was busy just then.
+                // help; otherwise it failed just then.
                 if (! $data && $offset === 0) {
                     return response()->json(['success' => false, 'error' => 'Could not read your Spotify playlists.',
                         'refused' => $status === 401 || $status === 403]);
+                }
+                // A later page failed: not the end of the list
+                if (! $data) {
+                    $note = 'Some of your playlists couldn’t be read. Try again in a moment.';
                 }
                 break;
             }
@@ -386,7 +431,7 @@ class SpotifyController extends Controller
             $offset += 50;
         } while (! empty($data['next']));
 
-        return response()->json(['success' => true, 'playlists' => $playlists]);
+        return response()->json(['success' => true, 'playlists' => $playlists] + ($note !== null ? ['note' => $note] : []));
     }
 
     // ============================================================
@@ -414,7 +459,7 @@ class SpotifyController extends Controller
         } catch (SpotifyRateLimited $e) {
             return response()->json([
                 'success' => false,
-                'error' => self::busyMessage($e->retryAfter),
+                'error' => $e->getMessage(),
                 'retry_after' => $e->retryAfter,
             ]);
         }
@@ -450,7 +495,7 @@ class SpotifyController extends Controller
             'total' => count($songs),
             'playlistTotal' => max($playlistTotal, count($songs)),
             'incomplete' => ! $complete,
-        ]);
+        ] + self::limitOf($read));
     }
 
     // ============================================================
@@ -479,7 +524,25 @@ class SpotifyController extends Controller
             return response()->json(['success' => false, 'error' => $why, 'retry_after' => $read['retryAfter']]);
         }
 
-        return response()->json(['success' => true, 'songs' => $read['songs']]);
+        // Some read, then a page failed: the page says the list stops
+        // short, as for a pasted link (import_url)
+        return response()->json(['success' => true, 'songs' => $read['songs']] + ($read['complete'] ? [] : [
+            'incomplete' => true,
+            'playlistTotal' => max($read['total'] ?? 0, count($read['songs'])),
+        ] + self::limitOf($read)));
+    }
+
+    /**
+     * What a read cut short by Spotify's 429 says to add (the page puts it
+     * under the songs): Spotify's limit or busy moment, and when to try
+     * again.
+     *
+     * @param  array{limit: string|null}  $read  fetchPlaylistTracks's
+     * @return array{limit?: string}
+     */
+    private static function limitOf(array $read): array
+    {
+        return $read['limit'] !== null ? ['limit' => $read['limit']] : [];
     }
 
     // ============================================================
@@ -516,11 +579,12 @@ class SpotifyController extends Controller
      * list ending, or the first page had a shape this code doesn't read;
      * `refused` is true when Spotify said no (401, 403, 404: for this app,
      * this playlist's songs aren't to be read); `retryAfter` is Spotify's
-     * wait, if it gave one; `total` is how many entries Spotify says the
-     * playlist has (null if it didn't say), and `entries` how many it sent,
-     * songs or not.
+     * wait, if it gave one, and `limit` the sentence for it (its limit for
+     * this app used up, or busy, and when to try again); `total` is how many
+     * entries Spotify says the playlist has (null if it didn't say), and
+     * `entries` how many it sent, songs or not.
      *
-     * @return array{songs: array<int, array<string, mixed>>, complete: bool, refused: bool, retryAfter: int, total: int|null, entries: int}
+     * @return array{songs: array<int, array<string, mixed>>, complete: bool, refused: bool, retryAfter: int, limit: string|null, total: int|null, entries: int}
      */
     private function fetchPlaylistTracks(string $playlistId, string $token): array
     {
@@ -529,6 +593,7 @@ class SpotifyController extends Controller
         $complete = true;
         $refused = false;
         $retryAfter = 0;
+        $limit = null;
         $total = null;
         $entries = 0;
 
@@ -542,6 +607,7 @@ class SpotifyController extends Controller
             } catch (SpotifyRateLimited $e) {
                 $data = null;
                 $retryAfter = $e->retryAfter;
+                $limit = $e->getMessage();
             }
             // A failed page (429, 5xx, timeout) is not the end of the list.
             if ($data === null) {
@@ -597,13 +663,7 @@ class SpotifyController extends Controller
             $offset += 100;
         } while (! empty($data['next']));
 
-        return ['songs' => $songs, 'complete' => $complete, 'refused' => $refused, 'retryAfter' => $retryAfter, 'total' => $total, 'entries' => $entries];
-    }
-
-    /** Spotify's 429, with the wait it gave (Retry-After, in seconds). */
-    private static function busyMessage(int $seconds): string
-    {
-        return 'Spotify is busy right now. Try again in '.$seconds.($seconds === 1 ? ' second.' : ' seconds.');
+        return ['songs' => $songs, 'complete' => $complete, 'refused' => $refused, 'retryAfter' => $retryAfter, 'limit' => $limit, 'total' => $total, 'entries' => $entries];
     }
 
     /**
@@ -611,15 +671,15 @@ class SpotifyController extends Controller
      * gave some (or the playlist is empty). $after ends the sentences that
      * aren't "try again".
      *
-     * @param  array{songs: array<int, array<string, mixed>>, complete: bool, refused: bool, retryAfter: int, total: int|null, entries: int}  $read
+     * @param  array{songs: array<int, array<string, mixed>>, complete: bool, refused: bool, retryAfter: int, limit: string|null, total: int|null, entries: int}  $read
      */
     private function noSongsReason(array $read, string $after): ?string
     {
         if ($read['songs'] !== []) {
             return null;
         }
-        if ($read['retryAfter'] > 0) {
-            return self::busyMessage($read['retryAfter']);
+        if ($read['limit'] !== null) {
+            return $read['limit'];
         }
         // Spotify said no (it may refuse the app's own token, used for
         // accounts without Spotify linked: its docs list a signed-in

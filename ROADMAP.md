@@ -79,28 +79,26 @@ Last reviewed: 2026-12-21.
 
 - [ ] **Spotify's 2026 limits** (developer.spotify.com, the Personal
       tier's rate-limit, access-token and refresh-token pages):
-      - A 429 whose error reason is `QUOTA_EXCEEDED` (the Personal tier's
-        quota, shared by everyone using the app) should stop every Spotify
-        read until its Retry-After has passed, `SpotifyApi::get()` included
-        (it turns a 429 into "not connected" in Settings, a failed "Your
-        playlists" read, or a list cut short today), with a message
-        instead of a silent failure.
-      - Spend less of that quota: keep each mirror's `snapshot_id` (the
+      - [x] Spotify's 429s, its quota used up (`QUOTA_EXCEEDED`, shared by
+        everyone using the app) or a moment's rate limit: the endpoint that
+        answered isn't asked again until the Retry-After has passed, and
+        every read says why and when to try again (2026-12-26, see Done).
+      - [ ] Spend less of that quota: keep each mirror's `snapshot_id` (the
         playlist's version, in `/me/playlists`) and skip re-reading
         playlists that haven't changed.
-      - A 401: refresh the token (or fetch a new app token) and try once
+      - [ ] A 401: refresh the token (or fetch a new app token) and try once
         more, as Spotify asks; today a revoked token reads as not connected
         in Settings and as a refusal in imports.
-      - Refresh tokens expire 6 months after sign-in. On `invalid_grant`,
+      - [ ] Refresh tokens expire 6 months after sign-in. On `invalid_grant`,
         drop the stored token and say so where an import fails: today
         `userToken()` gives null (Settings then offers Connect) and playlist
         reads quietly fall back to the app's own token, which Spotify may
         not let read a playlist's songs (below).
-      - Link accounts by `account_id` from `/v1/me` rather than `id`:
+      - [ ] Link accounts by `account_id` from `/v1/me` rather than `id`:
         Spotify says the user id is not for account linking and the
         account id never changes. Accounts made by "Continue with Spotify"
         are found only by `spotify_user_id`.
-      - `/v1/me` no longer has `email` or `product` on the Personal tier
+      - [ ] `/v1/me` no longer has `email` or `product` on the Personal tier
         (unless Spotify's postponement for apps made before 11 February
         2026 covers them), so `user-read-email` and `user-read-private`
         give nothing, and `status()`'s `premium` (from `product`) is false
@@ -214,6 +212,20 @@ Last reviewed: 2026-12-21.
 
 ## Done
 
+- 2026-12-26: Spotify's 429s are waited out, and said. A 429 (the app's
+  quota used up, `"reason": "QUOTA_EXCEEDED"`, or a moment's rate limit)
+  stops every read of the endpoint that answered (`/me`, `/me/playlists`,
+  a playlist's songs…) for everyone until its Retry-After has passed (at
+  most a day), without asking Spotify, as its docs ask. Other endpoints are
+  still read: Spotify counts the quota by groups of endpoints it doesn't
+  name, so a library import that used up the playlists' quota doesn't stop
+  "Continue with Spotify". Settings says the connection is there but its
+  account can't be read just now (not "Connect Spotify"); "Your playlists",
+  a pasted link, a playlist's songs, "Continue with Spotify" and connecting
+  say Spotify's limit and when to try again; a list cut short keeps what
+  was read and says so; and Import everything stops at the limit, or at
+  any wait over a minute, rather than sitting it out, and names the
+  playlists left. A used-up quota is logged as a warning.
 - 2026-12-26: The dev tools are current: PHPUnit 13 (13.5.6, from 12.5:
   the suite used nothing 12 had deprecated, and runs the same 379 tests and
   2,623 assertions), Collision 8.10 and pao 1.1.7; Pint and Pail already

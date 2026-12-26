@@ -3128,6 +3128,83 @@ async function runLinked(b, APP) {
         await ctx.close();
     }
 
+    // ---- C85: Spotify's limit for this app used up, or a long wait, as the
+    // server says it: Settings says why the account isn't shown, "Your
+    // playlists" says it (and under a list cut short), a row's songs cut
+    // short say how far they got, and Import everything stops there
+    {
+        const { ctx, p, rec } = await open();
+        const limit = 'Spotify’s limit for this app is used up for now. Try again in about 2 hours.';
+        rec.statusAnswer = { configured: true, connected: true, linked: true, user: { name: '', image: '', premium: false }, note: limit };
+        await p.evaluate(() => showSettingsModal());
+        await pageUntil(p, () => document.getElementById('spotifyStatusNote')?.hidden === false);
+        const limited = await p.evaluate(() => {
+            const note = document.getElementById('spotifyStatusNote');
+            return { info: document.getElementById('spotifyUserInfo').textContent.trim(),
+                shown: document.getElementById('spotifyConnected').style.display !== 'none',
+                connect: document.getElementById('spotifyNotConnected').style.display !== 'none',
+                note: note && !note.hidden ? note.textContent : null };
+        });
+        await p.evaluate(() => hideSettingsModal());
+        rec.statusAnswer = LINKED_STATUS;
+        await p.evaluate(() => showSettingsModal());
+        await pageUntil(p, () => /Test Listener/.test(document.getElementById('spotifyUserInfo').textContent));
+        const answered = await p.evaluate(() => document.getElementById('spotifyStatusNote')?.hidden === true);
+        await p.evaluate(() => hideSettingsModal());
+        check('C85 Settings, when Spotify\'s limit keeps the account from being read: connected (no Connect button), with the server\'s sentence saying why and when; gone once Spotify answers',
+            /^Connected/.test(limited.info) && limited.shown && !limited.connect && limited.note === limit && answered, { limited, answered });
+
+        rec.playlists = { success: false, error: limit, refused: false, limited: true };
+        await p.evaluate(() => showSpotifyImportModal());
+        await pageUntil(p, () => /limit/.test(document.getElementById('spotifyPlaylistsList').textContent));
+        const noList = await p.evaluate(() => document.getElementById('spotifyPlaylistsList').textContent.trim());
+        await p.evaluate(() => hideSpotifyImportModal());
+        const some = 'Some of your playlists couldn’t be read. ' + limit;
+        rec.playlists = { success: true, playlists: [{ id: 'pl1', name: 'Road Trip', image: '', tracks: 3, owner: 'Me' }], note: some };
+        await p.evaluate(() => showSpotifyImportModal());
+        await pageUntil(p, () => /Road Trip/.test(document.getElementById('spotifyPlaylistsList').textContent));
+        const cut = await p.evaluate(() => ({ rows: document.querySelectorAll('#spotifyPlaylistsList .spotify-playlist-item').length,
+            last: document.querySelector('#spotifyPlaylistsList > :last-child')?.textContent || '' }));
+        // The row's songs: two of 150, then Spotify's limit
+        await p.route('**/spotify', r => {
+            const body = JSON.parse(r.request().postData() || '{}');
+            if (body.action !== 'playlist_tracks') return r.fallback();
+            const song = (n) => ({ title: 'Song ' + n, artist: 'Artist', album: '', cover: '', spotify_id: 'spRow000000' + n, duration_ms: 1000 });
+            return r.fulfill({ contentType: 'application/json', body: JSON.stringify({ success: true, songs: [song(1), song(2)], incomplete: true, playlistTotal: 150, limit }) });
+        });
+        await p.evaluate(() => document.querySelector('#spotifyPlaylistsList .spotify-playlist-item').click());
+        await pageUntil(p, () => !!document.querySelector('.import-note'));
+        const rowNote = await p.evaluate(() => document.querySelector('.import-note')?.textContent || '');
+        await p.evaluate(() => hideSpotifyImportModal());
+        check('C85b "Your playlists" says Spotify\'s limit in the server\'s words; a list cut short keeps its rows with the server\'s note under them; a row whose songs the limit cut short says how far the read got, and when to try again',
+            noList === limit && cut.rows === 1 && cut.last === some && rowNote === 'Only 2 of 150 songs could be read. ' + limit, { noList, cut, rowNote });
+
+        const asked = [];
+        await p.route('**/spotify-library', (r) => {
+            const body = JSON.parse(r.request().postData() || '{}');
+            if (body.action !== 'plan') asked.push(body.kind + ':' + body.id);
+            const answer = body.action === 'plan'
+                ? { success: true, sources: [{ kind: 'liked', id: '', name: 'Liked Songs', total: 2 }, { kind: 'playlist', id: 'pl1', name: 'Road Trip', total: 2 },
+                    { kind: 'playlist', id: 'pl2', name: 'Chill', total: 5 }, { kind: 'playlist', id: 'pl3', name: 'Gym', total: 7 }], skipped: 0 }
+                : body.kind === 'liked' ? { success: true, imported: 2, next_offset: 2, done: true }
+                    // A wait of two hours that doesn't say it's the limit
+                    : body.id === 'pl1' ? { success: false, error: 'Spotify is busy right now. Try again in about 2 hours.', retry_after: 7200 }
+                        : { success: false, error: limit, limited: true };
+            return r.fulfill({ contentType: 'application/json', body: JSON.stringify(answer) });
+        });
+        const reloaded = p.waitForEvent('load', { timeout: 15000 }).then(() => true, () => false);
+        const started = Date.now();
+        await p.evaluate(() => { showSpotifyImportModal(); importEntireSpotifyLibrary(); });
+        await pageUntil(p, () => /Reloading/.test(document.getElementById('spotifyImportAllStatus').textContent), null, 5000);
+        const took = Date.now() - started;
+        const status = await p.evaluate(() => document.getElementById('spotifyImportAllStatus').textContent).catch(() => '');
+        const back = await reloaded;
+        const said = 'Imported 2 songs into 1 playlist · could not read: Road Trip (Spotify is busy right now. Try again in about 2 hours.); Chill, Gym (' + limit + ')';
+        check('C85c Import everything: a wait over a minute isn\'t sat out, and Spotify\'s limit stops the import there, the sources left named with it and none of them asked for',
+            status.startsWith(said) && took < 4000 && asked.join() === 'liked:,playlist:pl1,playlist:pl2' && back, { status, took, asked, back });
+        await ctx.close();
+    }
+
     check('C18 no page errors and no error reports', sink.errs.length === 0 && sink.reports.length === 0, sink);
 }
 

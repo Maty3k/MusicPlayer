@@ -2230,6 +2230,7 @@
                 </div>
                 <div id="spotifyConnected" class="spotify-state" style="display:none">
                     <div class="spotify-user" id="spotifyUserInfo"></div>
+                    <p class="settings-hint" id="spotifyStatusNote" hidden></p>
                     <div class="spotify-connected-actions">
                         <button type="button" class="add-song-btn-save" onclick="showSpotifyImportModal()">Import playlist</button>
                         <button type="button" class="add-song-btn-cancel" onclick="disconnectSpotify()">Disconnect</button>
