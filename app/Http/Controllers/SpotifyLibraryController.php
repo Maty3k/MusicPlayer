@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\User;
 use App\Support\SpotifyApi;
+use App\Support\SpotifyConnectionEnded;
 use App\Support\SpotifyLibraryImporter;
 use App\Support\SpotifyRateLimited;
 use Illuminate\Http\JsonResponse;
@@ -38,6 +39,10 @@ class SpotifyLibraryController extends Controller
                 'import' => $this->import($request, $user),
                 default => ['success' => false, 'error' => 'Invalid action'],
             };
+        } catch (SpotifyConnectionEnded $e) {
+            // Spotify turned the token down, and then wouldn't refresh it: the
+            // import stops there, as for an ended connection below
+            $payload = ['success' => false, 'error' => $e->getMessage(), 'ended' => true];
         } catch (SpotifyRateLimited $e) {
             // A short wait the page sits out before it asks again
             // (retry_after). A long one, or the app's quota used up, it
@@ -61,8 +66,11 @@ class SpotifyLibraryController extends Controller
             }
             $token = $this->spotify->anyToken($user, $failure);
             if ($token === null) {
-                return ['success' => false, 'error' => $failure === 'keys' ? $this->spotify->keysProblem()
-                    : 'Spotify couldn’t read that profile just now. Try again in a moment.'];
+                return ['success' => false, 'error' => match ($failure) {
+                    'keys' => $this->spotify->keysProblem(),
+                    'refused' => self::ended(),
+                    default => 'Spotify couldn’t read that profile just now. Try again in a moment.',
+                }] + ($failure === 'refused' ? ['ended' => true] : []);
             }
             $plan = $this->importer->planPublicProfile($spotifyUserId, $token);
             if ($plan === null) {
@@ -79,9 +87,10 @@ class SpotifyLibraryController extends Controller
         if ($token === null) {
             return ['success' => false, 'error' => match (true) {
                 $failure === 'keys' => $this->spotify->keysProblem(),
+                $failure === 'refused' => self::ended(),
                 $failure === 'failed' || $failure === 'busy' => 'Spotify couldn’t read your library just now. Try again in a moment.',
                 default => 'Connect Spotify first, or paste a public profile link',
-            }];
+            }] + ($failure === 'refused' ? ['ended' => true] : []);
         }
         $plan = $this->importer->plan($token);
         if ($plan === null) {
@@ -109,21 +118,23 @@ class SpotifyLibraryController extends Controller
         // playlists can also be read with the app's credentials.
         // No token: the page shows the sentence for the source, in its status
         // line and in a toast after the reload. It names the server's keys
-        // when they are missing or refused, says to connect again only for
-        // Liked Songs with no token of the user's own or one Spotify won't
-        // refresh (SpotifyApi::userToken says), and else to try again:
-        // Spotify failing or busy just then passes.
+        // when they are missing or refused, says the connection has ended
+        // when Spotify won't refresh the account's token (SpotifyApi::
+        // userToken drops it), to connect first for Liked Songs with no
+        // token of the user's own, and else to try again: Spotify failing
+        // or busy just then passes.
         $token = $kind === 'liked' ? $this->spotify->userToken($user, $failure) : $this->spotify->anyToken($user, $failure);
         if ($token === null) {
             return [
                 'success' => false,
                 'error' => match (true) {
                     $failure === 'keys' => $this->spotify->keysProblem(),
+                    $failure === 'refused' => self::ended(),
                     $kind !== 'liked' => 'Spotify couldn’t read that playlist just now. Try again in a moment.',
                     $failure === 'failed' || $failure === 'busy' => 'Spotify couldn’t read your Liked Songs just now. Try again in a moment.',
                     default => 'Connect Spotify first',
                 },
-            ];
+            ] + ($failure === 'refused' ? ['ended' => true] : []);
         }
 
         // Chunks of one library must not interleave (two tabs, a double
@@ -146,5 +157,11 @@ class SpotifyLibraryController extends Controller
         }
 
         return ['success' => true] + $result;
+    }
+
+    /** The account's Spotify connection just ended (SpotifyApi::userToken's 'refused'). */
+    private static function ended(): string
+    {
+        return (new SpotifyConnectionEnded)->getMessage();
     }
 }

@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Support\SpotifyApi;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Auth\Notifications\VerifyEmail;
 use Illuminate\Cache\RateLimiting\Limit;
@@ -17,6 +18,10 @@ class AppServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->ignoreAReadReplicaTheConnectionCannotUse();
+        // One per request: a read that Spotify answers 401 renews its token
+        // (SpotifyApi::send()), also when the library importer reads with
+        // the controller's token
+        $this->app->scoped(SpotifyApi::class);
     }
 
     /**
