@@ -5,13 +5,16 @@ namespace App\Support;
 use App\Models\SpotifyToken;
 use App\Models\User;
 use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\Client\Response;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 
 /**
  * Spotify Web API access shared by the Spotify controllers and the library
  * importer: per-user OAuth tokens (refreshed on demand), the app-level
- * client-credentials token for public playlists, and thin HTTP wrappers.
+ * client-credentials token for public playlists, and thin HTTP wrappers
+ * that wait out Spotify's 429s (send()).
  */
 class SpotifyApi
 {
@@ -27,6 +30,9 @@ class SpotifyApi
      * additional_types).
      */
     public const PLAYLIST_ITEMS_QUERY = ['additional_types' => 'track,episode'];
+
+    /** The longest a 429's Retry-After stops an endpoint's reads (send()): a day. */
+    private const LONGEST_WAIT = 86400;
 
     /**
      * A playlist's songs. Spotify's February 2026 Web API changes removed
@@ -228,40 +234,29 @@ class SpotifyApi
     }
 
     /**
-     * GET; null on any failure (connection error or non-2xx). $status gets
-     * the HTTP status (0 when Spotify couldn't be reached).
+     * GET; null on any other failure (connection error or non-2xx). $status
+     * gets the HTTP status (0 when Spotify couldn't be reached). A 429, or a
+     * read of an endpoint waiting one out, throws SpotifyRateLimited (see
+     * send()).
      */
     public function get(string $url, string $token, array $query = [], ?int &$status = null): ?array
     {
-        $status = 0;
-        try {
-            $response = Http::withToken($token)->timeout(15)->get($url, $query);
-        } catch (ConnectionException) {
-            return null;
-        }
-        $status = $response->status();
+        $response = $this->send($url, $token, $query, $status);
 
-        return $response->successful() ? $response->json() : null;
+        return $response?->successful() ? $response->json() : null;
     }
 
     /**
-     * GET for paged library reads. Unlike get(), a 429 surfaces as a
-     * SpotifyRateLimited exception (with Spotify's Retry-After) so a long
-     * import can pause and resume instead of silently dropping a page.
+     * GET for paged reads, as get(), but a failure other than a 429 is
+     * logged with Spotify's answer. A 429 throws SpotifyRateLimited, so a
+     * long import can wait and go on instead of silently dropping a page.
      * $status gets the HTTP status (0 when Spotify couldn't be reached).
      */
     public function getPage(string $url, string $token, array $query = [], ?int &$status = null): ?array
     {
-        $status = 0;
-        try {
-            $response = Http::withToken($token)->timeout(15)->get($url, $query);
-        } catch (ConnectionException) {
+        $response = $this->send($url, $token, $query, $status);
+        if ($response === null) {
             return null;
-        }
-        $status = $response->status();
-
-        if ($response->status() === 429) {
-            throw new SpotifyRateLimited(max(1, (int) $response->header('Retry-After')));
         }
 
         if (! $response->successful()) {
@@ -277,6 +272,62 @@ class SpotifyApi
         }
 
         return $response->json();
+    }
+
+    /**
+     * The endpoint a Web API URL reads, with the ids taken out
+     * (/playlists/{id}/items): what a 429 pauses (send()).
+     */
+    public static function endpoint(string $url): string
+    {
+        $path = (string) preg_replace('#^/v1(?=/|$)#', '', (string) parse_url($url, PHP_URL_PATH));
+
+        return (string) preg_replace('#/(users|playlists|albums|artists|tracks|shows|episodes)/[^/]+#', '/$1/{id}', $path);
+    }
+
+    /**
+     * A GET to the Web API; null when Spotify couldn't be reached ($status
+     * stays 0). A 429 throws SpotifyRateLimited, and so does any read of the
+     * same endpoint (endpoint()) until its Retry-After has passed, whoever
+     * asks, without a request: Spotify asks apps to wait that long, and
+     * when the app's quota is used up ("reason": "QUOTA_EXCEEDED", a wait
+     * that can run to hours) to stop sending the requests it refuses and
+     * not retry them on their own (developer.spotify.com, Rate limits). It
+     * counts the quota by groups of endpoints it doesn't name, so only the
+     * endpoint that answered waits: a library import that used up the
+     * playlists' quota doesn't keep "Continue with Spotify" from reading
+     * whose account it is.
+     */
+    private function send(string $url, string $token, array $query, ?int &$status): ?Response
+    {
+        $status = 0;
+        $key = 'spotify-wait:'.self::endpoint($url);
+        $waiting = Cache::get($key);
+        if (is_array($waiting) && ($left = (int) ($waiting['until'] ?? 0) - now()->getTimestamp()) > 0) {
+            throw new SpotifyRateLimited($left, (bool) ($waiting['quota'] ?? false));
+        }
+
+        try {
+            $response = Http::withToken($token)->timeout(15)->get($url, $query);
+        } catch (ConnectionException) {
+            return null;
+        }
+        $status = $response->status();
+        if ($status !== 429) {
+            return $response;
+        }
+
+        // Retry-After is in seconds. None (or not a number): half a minute.
+        // At most a day, so a wrong value can't stop the reads for longer.
+        $quota = $response->json('error.reason') === 'QUOTA_EXCEEDED';
+        $wait = (int) $response->header('Retry-After');
+        $wait = $wait > 0 ? min($wait, self::LONGEST_WAIT) : 30;
+        Cache::put($key, ['until' => now()->getTimestamp() + $wait, 'quota' => $quota], $wait);
+        if ($quota) {
+            Log::warning('Spotify says this app\'s quota is used up', ['endpoint' => self::endpoint($url), 'retry_after' => $wait]);
+        }
+
+        throw new SpotifyRateLimited($wait, $quota);
     }
 
     /**

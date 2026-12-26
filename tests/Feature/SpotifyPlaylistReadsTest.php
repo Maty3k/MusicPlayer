@@ -264,7 +264,8 @@ class SpotifyPlaylistReadsTest extends TestCase
                 return Http::response(['error' => ['status' => $status, 'message' => 'stand-in']], $status);
             },
         ]);
-        foreach ([401 => true, 403 => true, 404 => false, 429 => false, 500 => false, 502 => false, 0 => false] as $status => $refused) {
+        // (A 429 says Spotify's own sentence: SpotifyLimitsTest)
+        foreach ([401 => true, 403 => true, 404 => false, 500 => false, 502 => false, 0 => false] as $status => $refused) {
             $this->actingAs($this->connectedUser())
                 ->getJson('/spotify?action=playlists')
                 ->assertOk()
@@ -441,10 +442,12 @@ class SpotifyPlaylistReadsTest extends TestCase
         $row('PL500')->assertJson(['success' => false, 'error' => 'Couldn’t read this playlist’s songs from Spotify. Try again in a minute.']);
         // Entries in a shape this code doesn't read: not "none can come here"
         $row('PLS')->assertJson(['success' => false, 'error' => 'Couldn’t read this playlist’s songs from Spotify. Try again in a minute.']);
-        $row('PL429')->assertJson(['success' => false, 'error' => 'Spotify is busy right now. Try again in 4 seconds.', 'retry_after' => 4]);
         // Nothing that can come here, and a playlist that is empty
         $this->assertStringContainsString('only local files', $row('PLX')->assertJson(['success' => false])->json('error'));
         $row('PLE')->assertJson(['success' => true, 'songs' => []]);
+        // Spotify asking for fewer requests: said, with its wait (last, as
+        // every playlist's songs then wait those seconds: SpotifyLimitsTest)
+        $row('PL429')->assertJson(['success' => false, 'error' => 'Spotify is busy right now. Try again in 4 seconds.', 'retry_after' => 4]);
     }
 
     public function test_a_row_reads_songs_without_a_count_and_skips_ones_without_a_name(): void
