@@ -34,7 +34,7 @@ class BraveOnIphoneTest extends TestCase
     {
         $response = $this->actingAs($this->member())->get('/');
         // The address the page was opened at, as the view reads it (in a
-        // test it comes from APP_URL, which differs from machine to machine)
+        // test it comes from APP_URL, which phpunit.xml sets)
         $host = $response->baseRequest->getHttpHost();
 
         $this->assertNotSame('', $host);
