@@ -324,7 +324,12 @@ class CloudMusicProxyTest extends TestCase
 
         $response = $this->actingAs(User::factory()->create())->get('/cloud-music/file?key=song.mp3');
 
-        $response->assertOk()->assertHeader('Content-Security-Policy', 'sandbox');
+        $response->assertOk();
+        // Its own policy stays, beside the one every answer carries (SecurityHeaders)
+        $this->assertSame(
+            ['sandbox', "frame-ancestors 'self' https://notes.localhost"],
+            $response->headers->all('Content-Security-Policy'),
+        );
         $this->assertSame('first bytes', $response->streamedContent());
         Log::shouldHaveReceived('warning')->once()->with('Cloudflare source: a file broke off while streaming');
     }
