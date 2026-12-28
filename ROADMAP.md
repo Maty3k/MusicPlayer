@@ -26,13 +26,11 @@ Last reviewed: 2026-12-21.
       Gemini, Cloudflare) to `phpunit.xml`, so the tests pass on a laptop and
       in CI alike.
 - [ ] **Tidy the branches.**
-  - [x] Local `main` reset to `origin/main`. Its two unpushed commits are
-    kept on `old-local-main` (local only). The Spotify one ("say *why*
-    Spotify is unavailable", with tests) is rebased onto today's `main` as
-    the `spotify-unavailable-reason` branch, ready for a PR. The other,
-    `556a195` (a song row restyle, CSS only), predates the desktop
-    redesign; decide whether any of it is still wanted, then delete
-    `old-local-main`.
+  - [x] Local `main` reset to `origin/main`, and `old-local-main`, which
+    kept its two unpushed commits, deleted. The Spotify one ("say *why*
+    Spotify is unavailable", with tests) is on `main` as `77970ba`. The
+    other, `556a195` (a song row restyle, CSS only), was replaced by the
+    desktop redesign.
   - [x] `app-updates-brave` deleted: all 8 commits are on `main` (the last
     two as `9404af9` and `39d3965`, the same changes after a rebase).
   - [x] Merged branches deleted (25, locally and on GitHub, each checked
@@ -121,11 +119,13 @@ Last reviewed: 2026-12-21.
       - [x] The GIF maker → `resources/js/gif-maker.js`.
       - [x] The Song Scanner → `resources/js/song-scanner.js`.
       - [x] Spotify playback (the Web Playback SDK and the Settings →
-        Spotify connection) → `resources/js/spotify-playback.js`. The
-        playlist import beside it in script.js is a piece of its own.
+        Spotify connection) → `resources/js/spotify-playback.js`.
       - [x] The Up next queue → `resources/js/queue.js` (all but
         `followSongChanges`, which wraps script.js's `updateAmpDisplay` as the
         page loads and stays with it in script.js).
+      - [x] The playlist import (the Import window: a pasted list, a YouTube
+        link, Spotify) → `resources/js/playlist-import.js`. The toasts it
+        shares with other actions stay in script.js.
 - [ ] **Slim `resources/views/music/player.blade.php` (2.5k lines)** into
       Blade components or partials that match the JS pieces above.
 - [ ] **Split `MusicController` (1.3k lines)** by job: playlists, songs, and
