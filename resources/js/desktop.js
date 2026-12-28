@@ -7,14 +7,14 @@
 // Its own file, out of script.js, and joined into the app's script
 // (/js/script.js, App\Support\AppBuild::SCRIPT) before script.js, like the
 // other pieces. On load this file only declares: desktopLayout() runs when
-// script.js calls it, once, near the end of the phone shell (mobileV2),
-// where this code used to be. By then script.js's own let and const exist.
+// the phone shell (mobileV2, in phone.js) calls it, once, near its end,
+// where this code used to be. By then script.js's let and const exist.
 // It isn't called in the ReactNative app, or on a page without the dock.
 //
 // The phone shell and the desktop share the page's pieces (the playlist
-// page, the search field, the sheets), so script.js hands over what this
+// page, the search field, the sheets), so phone.js hands over what this
 // file uses of the shell's, by name. All of it is set before the call and
-// never changes after. Nothing in script.js uses what is declared in here:
+// never changes after. Nothing elsewhere uses what is declared in here:
 // it goes through window (dvNowPlaying, dvSidePanel, dvSyncLyricsBtn…).
 //
 // Not here: which of the two layouts a window gets (html.dv2, in mobileV2),

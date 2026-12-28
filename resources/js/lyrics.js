@@ -26,7 +26,7 @@
 // is reached then.
 //
 // Not here: the phone's full-screen lyrics, and where the desktop shows the
-// lyrics (Now Playing, the side panel). Those are layout, in script.js and
+// lyrics (Now Playing, the side panel). Those are layout, in phone.js and
 // desktop.js.
 // ============================================================
 

@@ -7,7 +7,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
 // Brave on iPhone: a WebKit browser like Safari that can't add apps to the
-// Home Screen. The page says so where it matters (script.js shows those
+// Home Screen. The page says so where it matters (phone.js shows those
 // lines on an iPhone; html.m-brave comes from the head script).
 class BraveOnIphoneTest extends TestCase
 {

@@ -7911,7 +7911,7 @@ html[data-theme="greenroom"] {
 .m-only { display: none; }
 
 /* One frame without transitions when the 600px breakpoint flips (set by
-   script.js): the playlist fade and the Now Playing slide must not play
+   phone.js): the playlist fade and the Now Playing slide must not play
    across a rotation. */
 .m-mq-flip .music-player-view,
 .m-mq-flip .music-sidebar,
@@ -15908,7 +15908,7 @@ html.dv2 .setup-tips-desk { display: grid; }
 
 /* ==========================================================================
    DESKTOP V2 — the desktop redesign (steps in the desktop redesign plan).
-   Everything below is scoped to html.dv2, which script.js (and the head
+   Everything below is scoped to html.dv2, which phone.js (and the head
    script, before first paint) sets only outside both phone shells (wider
    than 600px, not a short landscape touch phone) and never in the app.
    Phones and the app shell never match these selectors, so their pixels
@@ -19844,7 +19844,7 @@ html.dv2 #mSearchResults .m-sr-yt .search-result-info { padding-right: 34px; }
 }
 
 /* iPhone: Safari's back swipe already animated the screen away, so the
-   app's own closing animation must not play a second time (script.js
+   app's own closing animation must not play a second time (phone.js
    sets the class for two frames on a back the app didn't start) */
 @supports (-webkit-touch-callout: none) {
     .m-ua-back .music-player-view,

@@ -136,7 +136,7 @@ class PhoneYouPageTest extends TestCase
 
     public function test_full_screen_and_install_rows_start_hidden_for_the_script_to_offer(): void
     {
-        // Shown only in a browser tab (script.js), never in the installed app.
+        // Shown only in a browser tab (phone.js), never in the installed app.
         $this->actingAs($this->member())->get('/')
             ->assertOk()
             ->assertSee('<div class="m-you-device" id="mYouDevice" hidden>', false)
@@ -147,7 +147,7 @@ class PhoneYouPageTest extends TestCase
 
     public function test_full_screen_switches_and_the_home_button_start_hidden_and_off(): void
     {
-        // Per-device choices (localStorage); script.js shows and sets them.
+        // Per-device choices (localStorage); phone.js shows and sets them.
         $this->actingAs($this->member())->get('/')
             ->assertOk()
             ->assertSee('id="mYouFsAuto" role="switch" aria-checked="false" data-keeps-gesture hidden', false)

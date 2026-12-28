@@ -120,7 +120,7 @@
             // Brave (on iPhone a WebKit browser like Safari, with opaque bars
             // of its own): Safari's edge strips would only add bands there
             // (styles.css, IPHONE), and it can't add apps to the Home Screen
-            // (script.js, the Install sheet)
+            // (phone.js, the Install sheet)
             window.IS_BRAVE = !!navigator.brave || /\bBrave\b/.test(navigator.userAgent);
             if (window.IS_BRAVE) root.classList.add('m-brave');
             if (window.ReactNativeWebView || new URLSearchParams(location.search).has('app')) {
@@ -129,7 +129,7 @@
             }
             // Desktop redesign scope (html.dv2): wider than 600px and not a
             // short landscape touch phone, i.e. outside both phone shells.
-            // Same query as script.js's shellMq, which keeps it in sync.
+            // Same query as phone.js's shellMq, which keeps it in sync.
             if (!window.matchMedia('(max-width: 600px), (min-width: 601px) and (max-height: 500px) and (pointer: coarse)').matches) {
                 root.classList.add('dv2');
             }
@@ -137,7 +137,7 @@
             try {
                 var st = history.state;
                 if (st && st.mDepth > 0 && (st.mTab === 'search' || st.mTab === 'library')) tab = st.mTab;
-                // The You page over Home (script.js drops this if it doesn't adopt it)
+                // The You page over Home (phone.js drops this if it doesn't adopt it)
                 else if (st && st.mDepth > 0 && st.mStack && st.mStack[0] && st.mStack[0].n === 'you') root.classList.add('m-you');
             } catch (e) {}
             root.setAttribute('data-m-tab', tab);
@@ -459,7 +459,7 @@
                     <header class="m-tab-head m-only" id="mHomeHead">
                         <h1 class="m-tab-title" id="mGreeting">Hello</h1>
                         {{-- Full screen on a tap, when the You page's "Button on
-                             Home" is on (browser tabs only; script.js shows it) --}}
+                             Home" is on (browser tabs only; phone.js shows it) --}}
                         <button type="button" class="m-icon-btn m-fs-btn" id="mFsBtn" aria-label="Full screen" data-keeps-gesture hidden>
                             <svg class="m-fs-enter" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V5.5A1.5 1.5 0 0 1 5.5 4H9M15 4h3.5A1.5 1.5 0 0 1 20 5.5V9M20 15v3.5a1.5 1.5 0 0 1-1.5 1.5H15M9 20H5.5A1.5 1.5 0 0 1 4 18.5V15"/></svg>
                             <svg class="m-fs-exit" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4v3.5A1.5 1.5 0 0 1 7.5 9H4M20 9h-3.5A1.5 1.5 0 0 1 15 7.5V4M15 20v-3.5a1.5 1.5 0 0 1 1.5-1.5H20M4 15h3.5A1.5 1.5 0 0 1 9 16.5V20"/></svg>
@@ -727,7 +727,7 @@
 
         {{-- Phone You page, opened from the Home avatar: who you are, your
              listening, the doors into Settings, log out. A layer over Home
-             (script.js registers it for back), under the Now Playing sheet. --}}
+             (phone.js registers it for back), under the Now Playing sheet. --}}
         <section class="m-you-page m-only" id="mYouPage" aria-labelledby="mAccountName" tabindex="-1">
             <div class="m-you-bar">
                 <button type="button" class="m-icon-btn" id="mYouBack" aria-label="Back to Home">
@@ -783,7 +783,7 @@
                     <svg class="m-you-chev" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9.5 5.5 6.5 6.5-6.5 6.5"/></svg>
                 </button>
             </div>
-            {{-- Only in a browser tab (script.js shows them): the whole screen,
+            {{-- Only in a browser tab (phone.js shows them): the whole screen,
                  now or by installing the app --}}
             <div class="m-you-device" id="mYouDevice" hidden>
                 <h2 class="m-you-group">This phone</h2>
@@ -822,7 +822,7 @@
             <button class="sidebar-collapse-btn" id="sidebarCollapseBtn" title="Collapse sidebar">&#8249;</button>
 
             {{-- Phone playlist screen: a compact top bar (portrait web shell only,
-                 wired by the phone shell in script.js). The title slides in once
+                 wired by the phone shell in phone.js). The title slides in once
                  the big one scrolls away; Done ends reorder mode. --}}
             <div class="m-pl-bar m-only" id="mPlBar">
                 <button type="button" class="m-icon-btn m-pl-back" id="mPlBack" aria-label="Back">
@@ -1092,7 +1092,7 @@
                 </button>
             </div>
             {{-- Phone Now Playing: like, sleep timer, the queue, and the volume
-                 slider on demand (portrait web shell; wired in script.js) --}}
+                 slider on demand (portrait web shell; wired in phone.js) --}}
             <div id="mNpTools" class="m-only" role="group" aria-label="More for this song">
                 <button type="button" id="mNpLike" aria-pressed="false" aria-label="Add to Favorites">
                     <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.07a5.5 5.5 0 1 0-7.78 7.78L12 21.23l8.8-8.85a5.5 5.5 0 0 0 0-7.78z"/></svg>
@@ -1252,7 +1252,7 @@
 
     {{-- Desktop player bar: wider than 600px, outside the phone shells and
          the app (html.dv2; display:none everywhere else). Hidden like the
-         phone dock while nothing is loaded (html.dv2-bar, script.js). The
+         phone dock while nothing is loaded (html.dv2-bar, phone.js). The
          .song-title / .song-artist spans ride setNowPlayingText's fan-out. --}}
     <div id="dvBar" role="region" aria-label="Player">
         <div class="dv-bar-now">
@@ -1351,7 +1351,7 @@
         </div>
     </div>
     {{-- Show the bar from the first paint when the playing list has songs
-         (script.js's dvSyncBarVisibility owns it from then on), and the side
+         (phone.js's dvSyncBarVisibility owns it from then on), and the side
          panel when it was left open on this device (desktopPanel) --}}
     <script>
         (function () {
@@ -1370,7 +1370,7 @@
     <div class="m-edge" id="mEdgeTop" aria-hidden="true"></div>
     <div class="m-edge" id="mEdgeBottom" aria-hidden="true"></div>
 
-    <!-- Phone tab bar (portrait phones; wired in script.js's phone shell,
+    <!-- Phone tab bar (portrait phones; wired in phone.js's phone shell,
          hidden in the app and during Now Playing / typing) -->
     <nav id="mTabs" class="m-only" aria-label="Main">
         <button type="button" class="m-tab" data-tab="home">
@@ -1511,7 +1511,7 @@
                 <h2 class="add-song-modal-title" id="addSongModalTitle">Add songs</h2>
             </div>
             {{-- Phone: where the songs go. Starts on the open playlist; the
-                 picker (script.js) can send them anywhere without opening it. --}}
+                 picker (phone.js) can send them anywhere without opening it. --}}
             <div class="m-add-to m-only" id="mAddTo">
                 <span class="m-add-to-label" id="mAddToLabel">To</span>
                 <button type="button" class="m-add-to-btn" id="mAddToBtn" aria-haspopup="dialog" aria-describedby="mAddToLabel">
@@ -1538,7 +1538,7 @@
                 <span>Import many at once &mdash; paste a list or Spotify link</span>
             </button>
             {{-- Phone (web): the other ways in, shown while the search field
-                 is empty (wired in script.js). --}}
+                 is empty (wired in phone.js). --}}
             <div class="m-add-rows m-only" id="mAddRows">
                 <button type="button" class="m-sheet-row" data-m-addsong="import">
                     <span class="m-sheet-ic"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11"/><path d="m7.5 10.5 4.5 4.5 4.5-4.5"/><path d="M4 16v2.5A1.5 1.5 0 0 0 5.5 20h13a1.5 1.5 0 0 0 1.5-1.5V16"/></svg></span>
@@ -1789,7 +1789,7 @@
     </div>
     {{-- Phone: the playlist screen's ⋯ (everything about the playlist on
          screen, which is always the active one). Opened and registered for
-         back by the phone shell in script.js; rows it can't use are hidden. --}}
+         back by the phone shell in phone.js; rows it can't use are hidden. --}}
     <div class="add-song-modal m-menu-sheet" id="mPlaylistSheet" role="dialog" aria-modal="true" aria-labelledby="mPlaylistSheetTitle">
         <div class="add-song-modal-backdrop" data-m-pl-close></div>
         <div class="add-song-modal-panel">
@@ -1830,7 +1830,7 @@
         </div>
     </div>
     {{-- Phone Search: add a song found on YouTube to one of your playlists.
-         Rows are filled by script.js when it opens. --}}
+         Rows are filled by phone.js when it opens. --}}
     <div class="add-song-modal m-menu-sheet" id="mAddToSheet" role="dialog" aria-modal="true" aria-labelledby="mAddToTitle">
         <div class="add-song-modal-backdrop" data-m-addto-close></div>
         <div class="add-song-modal-panel">
@@ -1841,9 +1841,9 @@
         </div>
     </div>
     {{-- Phone: Now Playing's sleep timer (the same timer as desktop's coaster
-         and Settings). Opened and registered for back by script.js. --}}
+         and Settings). Opened and registered for back by phone.js. --}}
     {{-- Phone: how to install the app when the browser offers no prompt.
-         Opened and registered for back by the phone shell in script.js. --}}
+         Opened and registered for back by the phone shell in phone.js. --}}
     <div class="add-song-modal m-menu-sheet" id="mInstallSheet" role="dialog" aria-modal="true" aria-labelledby="mInstallSheetTitle">
         <div class="add-song-modal-backdrop" data-m-install-close></div>
         <div class="add-song-modal-panel">
@@ -1855,7 +1855,7 @@
                 <li>Tap <b>Install app</b>, or <b>Add to Home screen</b> and then <b>Install</b>.</li>
                 <li>Open Music from the new icon. You can remove the old one.</li>
             </ol>
-            {{-- Brave on iPhone has no Add to Home Screen (script.js shows this there) --}}
+            {{-- Brave on iPhone has no Add to Home Screen (phone.js shows this there) --}}
             <p class="m-sleep-status" id="mInstallBrave" hidden>Brave can't add apps to the Home Screen. Open <b>{{ request()->getHttpHost() }}</b> in Safari, then:</p>
             <ol class="m-install-steps" id="mInstallStepsIos" hidden>
                 <li>In <b>Safari</b>, tap <b>⋯</b> (or <b>Share</b>) next to the address bar, then <b>Share</b>.</li>
@@ -1880,7 +1880,7 @@
         </div>
     </div>
     {{-- Phone: the Library "+" (a new playlist, or bring one over). Opened
-         and registered for back by the phone shell in script.js. --}}
+         and registered for back by the phone shell in phone.js. --}}
     <div class="add-song-modal m-menu-sheet" id="mAddSheet" role="dialog" aria-modal="true" aria-labelledby="mAddSheetTitle">
         <div class="add-song-modal-backdrop" data-m-add-close></div>
         <div class="add-song-modal-panel">
