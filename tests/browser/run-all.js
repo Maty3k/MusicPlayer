@@ -109,6 +109,7 @@ const SUITES = [
     { name: 'song-scanner-check' },
     { name: 'spotify-playback-check' },
     { name: 'queue-wiring-check' },
+    { name: 'playlist-import-check' },
     { name: 'error-reporting-check' },
     { name: 'desktop-avatar-check' },
     { name: 'desktop-a11y-check' },

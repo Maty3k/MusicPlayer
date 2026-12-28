@@ -121,11 +121,13 @@ Last reviewed: 2026-12-21.
       - [x] The GIF maker → `resources/js/gif-maker.js`.
       - [x] The Song Scanner → `resources/js/song-scanner.js`.
       - [x] Spotify playback (the Web Playback SDK and the Settings →
-        Spotify connection) → `resources/js/spotify-playback.js`. The
-        playlist import beside it in script.js is a piece of its own.
+        Spotify connection) → `resources/js/spotify-playback.js`.
       - [x] The Up next queue → `resources/js/queue.js` (all but
         `followSongChanges`, which wraps script.js's `updateAmpDisplay` as the
         page loads and stays with it in script.js).
+      - [x] The playlist import (the Import window: a pasted list, a YouTube
+        link, Spotify) → `resources/js/playlist-import.js`. The toasts it
+        shares with other actions stay in script.js.
 - [ ] **Slim `resources/views/music/player.blade.php` (2.5k lines)** into
       Blade components or partials that match the JS pieces above.
 - [ ] **Split `MusicController` (1.3k lines)** by job: playlists, songs, and

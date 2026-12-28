@@ -2384,7 +2384,7 @@
             <div id="spotifyImportPreview" class="spotify-import-preview" style="display:none">
                 <div class="spotify-import-info" id="spotifyImportInfo"></div>
                 <div class="spotify-import-tracks import-checklist" id="spotifyImportTracks"></div>
-                {{-- Where the import lands: set up by setImportTarget() in script.js --}}
+                {{-- Where the import lands: set up by setImportTarget() in playlist-import.js --}}
                 <div class="import-target" role="radiogroup" aria-label="Save to">
                     <div class="import-target-label">Save to</div>
                     <div class="import-target-options">
