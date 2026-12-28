@@ -1,9 +1,9 @@
 // The desktop layout (resources/js/desktop.js, its own file since it came out
-// of script.js) is still wired to script.js. The other desktop suites cover
+// of script.js) is still wired to the rest. The other desktop suites cover
 // what it does; this covers what moving it could break: it is one function,
-// desktopLayout(), that script.js calls with what it uses of the phone shell.
+// desktopLayout(), that phone.js calls with what it uses of the phone shell.
 //  A it is in the app's script (/js/script.js) after lyrics.js and before
-//    script.js, not loaded on its own; script.js hands over the names it
+//    script.js, not loaded on its own; phone.js hands over the names it
 //    takes, all of them there; and the page loads with no errors on a
 //    desktop, a small one, a phone and a phone on its side
 //  B a phone's page that becomes a desktop's (an unfold, a window made wider)
@@ -51,13 +51,13 @@ const check = (name, ok, info) => results.push({ name, ok: !!ok, info });
     const alone = await d.evaluate(() => Array.from(document.scripts).some(s => /\/js\/desktop\.js/.test(s.src)));
     check('A1 desktop.js is in the app\'s script after lyrics.js and before script.js, and not loaded on its own',
         at('lyrics.js') > -1 && at('lyrics.js') < at('desktop.js') && at('desktop.js') < at('script.js') && !alone, { parts, alone });
-    check('A2 script.js calls it once', script.split(CALL).length === 2, script.split(CALL).length - 1);
+    check('A2 phone.js calls it once', script.split(CALL).length === 2, script.split(CALL).length - 1);
     // What the function takes, from its first lines, and what it was given
     const takes = ((script.match(/function desktopLayout\(shell\) \{\s*const \{([^}]*)\} = shell;/) || [])[1] || '').split(',').map(s => s.trim()).filter(Boolean).sort();
     for (const [name, p] of [['a desktop', d], ['a phone', m]]) {
         const given = await p.evaluate(() => Object.entries(window.__handed || {}).map(([k, v]) => [k, v === undefined || v === null]));
         const names = given.map(x => x[0]).sort(), missing = given.filter(x => x[1]).map(x => x[0]);
-        check(`A3 on ${name}, script.js hands over the names it takes, all of them there`, takes.length > 0 && names.join() === takes.join() && !missing.length,
+        check(`A3 on ${name}, phone.js hands over the names it takes, all of them there`, takes.length > 0 && names.join() === takes.join() && !missing.length,
             { missing, notGiven: takes.filter(n => !names.includes(n)), notTaken: names.filter(n => !takes.includes(n)) });
     }
     const seen = { d: await look(d), small: await look(small), m: await look(m), side: await look(side) };

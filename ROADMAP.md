@@ -130,9 +130,11 @@ Last reviewed: 2026-12-21.
         full-screen lyrics and where the desktop shows them are part of the
         layouts.
       - [x] The desktop layout → `resources/js/desktop.js`, as one function
-        that script.js calls where the code used to be, with what it uses of
-        the phone shell. The phone shell itself (`mobileV2`) is still in
-        script.js.
+        that the phone shell calls where the code used to be, with what it
+        uses of the shell.
+      - [x] The phone shell (`mobileV2`) → `resources/js/phone.js`. It goes
+        after script.js, not before it: it uses script.js's `let` and `const`
+        as the page loads.
 - [ ] **Slim `resources/views/music/player.blade.php` (2.5k lines)** into
       Blade components or partials that match the JS pieces above.
 - [ ] **Split `MusicController` (1.3k lines)** by job: playlists, songs, and

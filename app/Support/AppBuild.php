@@ -47,9 +47,11 @@ class AppBuild
      * reach into it as the page loads: in one script a file's top-level
      * functions exist from the start, but what it makes as it runs (the GIF
      * maker's functions) and its let and const only once it has run. The
-     * comment at the top of each file says what script.js uses.
+     * phone shell (phone.js) is the other way round: it runs as the page
+     * loads and uses script.js's let and const then, so it goes after it.
+     * The comment at the top of each file says what script.js uses.
      */
-    public const SCRIPT = ['resources/js/gif-maker.js', 'resources/js/song-scanner.js', 'resources/js/spotify-playback.js', 'resources/js/queue.js', 'resources/js/playlist-import.js', 'resources/js/lyrics.js', 'resources/js/desktop.js', 'resources/js/script.js'];
+    public const SCRIPT = ['resources/js/gif-maker.js', 'resources/js/song-scanner.js', 'resources/js/spotify-playback.js', 'resources/js/queue.js', 'resources/js/playlist-import.js', 'resources/js/lyrics.js', 'resources/js/desktop.js', 'resources/js/script.js', 'resources/js/phone.js'];
 
     /** The build's number: a Unix time. */
     public static function id(): int

@@ -142,7 +142,7 @@ class ErrorAlertsTest extends TestCase
     // in this build's script is named by its file and line
     public function test_a_place_in_the_apps_script_is_named_by_its_file(): void
     {
-        $file = AppBuild::SCRIPT[array_key_last(AppBuild::SCRIPT)];
+        $file = 'resources/js/script.js'; // there are files before it, and one after
         $code = explode("\n", (string) file_get_contents(base_path($file)));
         $declared = array_key_first(array_filter($code, fn (string $l): bool => str_contains($l, 'function switchSong(')));
         $this->assertNotNull($declared, "{$file} declares switchSong");
