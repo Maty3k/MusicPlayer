@@ -127,8 +127,12 @@ Last reviewed: 2026-12-21.
         link, Spotify) → `resources/js/playlist-import.js`. The toasts it
         shares with other actions stay in script.js.
       - [x] The synced lyrics → `resources/js/lyrics.js`. The phone's
-        full-screen lyrics and where the desktop shows them are layout, and
-        stay in script.js with the layouts.
+        full-screen lyrics and where the desktop shows them are part of the
+        layouts.
+      - [x] The desktop layout → `resources/js/desktop.js`, as one function
+        that script.js calls where the code used to be, with what it uses of
+        the phone shell. The phone shell itself (`mobileV2`) is still in
+        script.js.
 - [ ] **Slim `resources/views/music/player.blade.php` (2.5k lines)** into
       Blade components or partials that match the JS pieces above.
 - [ ] **Split `MusicController` (1.3k lines)** by job: playlists, songs, and

@@ -17922,7 +17922,7 @@ html.dv2 #musicSidebar .song-list-retry {
 /* ---------- Step 6: Now Playing (the player view's deck mode) ----------
    #musicPlayerView.dv-deck: a rounded page beside the sidebar, over the
    playing cover blurred and darkened. A header (back, "Now Playing"), then
-   .turntable-area as a grid: the turntable centred (zoomed by script.js's
+   .turntable-area as a grid: the turntable centred (zoomed by desktop.js's
    desktopNowPlaying to --dv-np-zoom: it's 1000x700 fixed-pixel art), the
    song under it, and the lyrics sleeve beside both when the page is wide
    (.dv-np-wide), below them otherwise, gone while lyrics are off
@@ -18103,7 +18103,7 @@ html.dv2 #musicPlayerView.dv-deck .vinyl-sleeve:has(#sleeveLyrics:focus-visible)
     outline-offset: 2px;
 }
 
-/* ---- The ⋯ menu (fixed; placed under ⋯ by script.js) ---- */
+/* ---- The ⋯ menu (fixed; placed under ⋯ by desktop.js) ---- */
 html.dv2 #dvNpMenu:not([hidden]) {
     position: fixed;
     z-index: 320; /* over the bar (300), under every modal */
@@ -19210,10 +19210,10 @@ html.dv2 #dvKeysModal kbd {
    handle always shown on touch screens (no hover there). Then the motion,
    short (150-350ms), on opacity and transforms only, and none at all when
    the system asks for less: pages fade in rising a little, the first
-   dozen cards or rows of a page fade in one after another (script.js:
+   dozen cards or rows of a page fade in one after another (desktop.js:
    dvStagger), cards lift on hover, menus, windows and the side panel slide
    in, play/pause swaps with a little pop, the seek bar glides, a new like
-   pops, buttons give when pressed, the platter spins up and down (script.js
+   pops, buttons give when pressed, the platter spins up and down (desktop.js
    eases its speed), the tonearm swings onto the record and off it, and
    Now Playing's backdrop cross-fades to the next cover. Everything here is
    html.dv2 only. */
@@ -19306,7 +19306,7 @@ html.dv2 #vinylCrateView #mGreeting {
 }
 
 /* ---- The playlist page's column labels: stuck, they sit on a band of
-   their own under the avatar (script.js marks .is-stuck), the rows
+   their own under the avatar (desktop.js marks .is-stuck), the rows
    scrolling under both ---- */
 html.dv2 #dvPlCols { top: 56px; }
 html.dv2 #dvPlCols::before {
@@ -19579,8 +19579,8 @@ html.dv2 #dvKeysModal .dv-keys-panel { border-radius: var(--dv-r-xl); }
 
     /* Now Playing: the tonearm swings onto the record when it plays and
        back off it (lifted: a touch larger) when it stops; the platter keeps
-       turning while it slows down (script.js); the old cover fades out
-       over the new one (script.js adds it) */
+       turning while it slows down (desktop.js); the old cover fades out
+       over the new one (desktop.js adds it) */
     html.dv2 #musicPlayerView.dv-deck .tonearm {
         transform: rotate(15deg) scale(1.03);
         transition: transform var(--dv-slow) var(--dv-ease);

@@ -6,10 +6,10 @@
 //
 // Its own file, out of script.js, and joined into the app's script
 // (/js/script.js, App\Support\AppBuild::SCRIPT) before script.js, like the
-// other pieces. Nothing in script.js reads this file's let and const while
-// the page loads (Now Playing's layout and the bar's button read
-// lyricsEnabled once Now Playing is open); being first keeps it safe if
-// something there ever does.
+// other pieces. Nothing that runs while the page loads reads this file's
+// let and const (Now Playing's layout and the bar's button, in desktop.js,
+// read lyricsEnabled once Now Playing is open); being first keeps it safe
+// if something ever does.
 //
 // On load this file reads what was saved on this device (on or off, the
 // offsets, the picks) and wires the controls' buttons; it uses nothing from
@@ -26,7 +26,8 @@
 // is reached then.
 //
 // Not here: the phone's full-screen lyrics, and where the desktop shows the
-// lyrics (Now Playing, the side panel). Those are layout, in script.js.
+// lyrics (Now Playing, the side panel). Those are layout, in script.js and
+// desktop.js.
 // ============================================================
 
 let currentLyrics = null; // array of {time, text} or null

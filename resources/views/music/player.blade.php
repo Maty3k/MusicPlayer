@@ -156,7 +156,7 @@
 <body>
 
     {{-- Desktop: "Skip to content", the first stop for Tab (html.dv2 only;
-         display:none everywhere else). script.js (desktopKeys) moves focus
+         display:none everywhere else). desktop.js (desktopKeys) moves focus
          to the page's heading (the Search page's field). --}}
     <a href="#music-section" class="dv-skip" id="dvSkip">Skip to content</a>
 
@@ -188,7 +188,7 @@
     @endif
 
     {{-- Desktop sidebar: Home, Search, Your Library, + (html.dv2 only;
-         display:none everywhere else). script.js (desktopSidebar) fills the
+         display:none everywhere else). desktop.js (desktopSidebar) fills the
          playlist rows from playlistsMeta and keeps them in step. --}}
     <nav id="dvSide" aria-label="Library and navigation">
         <ul class="dv-side-nav">
@@ -278,7 +278,7 @@
         @endphp
         {{-- Desktop avatar menu (desktop step 9; html.dv2 only, display:none
              everywhere else): the top right of the page, whatever page shows.
-             script.js (desktopAccount) opens it; Log out submits the phone
+             desktop.js (desktopAccount) opens it; Log out submits the phone
              You page's logout form. --}}
         <div class="dv-acct" id="dvAcct">
             <button type="button" class="dv-acct-btn" id="dvAcctBtn" aria-haspopup="menu" aria-expanded="false" aria-controls="dvAcctMenu" aria-label="Account: {{ $acctDisplay }}" title="{{ $acctDisplay }}">
@@ -845,7 +845,7 @@
 
             <div class="sidebar-header-area">
                 {{-- Desktop (html.dv2) playlist page header: cover, name, count
-                     (display:none everywhere else; script.js desktopPlaylist
+                     (display:none everywhere else; desktop.js desktopPlaylist
                      fills it from #playlistTitle and the list on screen) --}}
                 <div class="dv-pl-head" id="dvPlHead">
                     <div class="dv-pl-cover" id="dvPlCover" aria-hidden="true"></div>
@@ -878,7 +878,7 @@
                 </div>
                 <div class="sidebar-track-count">{{ count($songs) }} {{ count($songs) === 1 ? 'song' : 'songs' }}</div>
                 {{-- Desktop (html.dv2) only: plays the list on screen; one that's
-                     only being shown becomes the playing one (script.js) --}}
+                     only being shown becomes the playing one (desktop.js) --}}
                 <button type="button" class="dv-pl-play" id="dvPlPlay">
                     <svg class="dv-pl-ic-play" viewBox="0 0 24 24" width="15" height="15" fill="currentColor" aria-hidden="true"><path d="M6.4 5.6a1.1 1.1 0 0 1 1.68-.94l9.6 6.4a1.1 1.1 0 0 1 0 1.88l-9.6 6.4a1.1 1.1 0 0 1-1.68-.94z"/></svg>
                     <svg class="dv-pl-ic-pause" viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true"><rect x="6.6" y="5" width="3.6" height="14" rx="1.5"/><rect x="13.8" y="5" width="3.6" height="14" rx="1.5"/></svg>
@@ -1199,7 +1199,7 @@
          of the page, above the bar (html.dv2 only; display:none everywhere
          else). After the page and before the bar in the markup, so Tab goes
          sidebar, page, side panel, bar (desktop step 10). The bar's queue and lyrics buttons open it on their tab.
-         script.js (desktopPanel) moves #queueBody in here on the desktop
+         desktop.js (desktopPanel) moves #queueBody in here on the desktop
          and the sleeve's lyrics (.sleeve-lyrics-zone) while the Lyrics tab
          shows and Now Playing doesn't. --}}
     <aside id="dvPanel" aria-label="Up next and lyrics" data-tab="queue">
@@ -1342,7 +1342,7 @@
         </div>
         {{-- Now Playing's ⋯ menu (desktop step 6): a fixed popover kept in
              the Player region, so the turntable's clipped, scaled body can't
-             cut it off (script.js places it under the deck's ⋯) --}}
+             cut it off (desktop.js places it under the deck's ⋯) --}}
         <div class="dv-np-menu" id="dvNpMenu" role="menu" aria-label="More for this song" hidden>
             <button type="button" role="menuitem" data-dv-np="gif">Make a GIF</button>
             <button type="button" role="menuitem" data-dv-np="show">Show in playlist</button>
@@ -1982,7 +1982,7 @@
     </div>
 
     {{-- Desktop keyboard shortcuts (desktop step 10; html.dv2 only): "?"
-         and the avatar menu open it (script.js desktopKeys). On a Mac the
+         and the avatar menu open it (desktop.js desktopKeys). On a Mac the
          Ctrl keys read ⌘. --}}
     <div class="add-song-modal dv-keys-modal" id="dvKeysModal" role="dialog" aria-modal="true" aria-labelledby="dvKeysTitle">
         <div class="add-song-modal-backdrop" data-dv-keys-close></div>

@@ -111,6 +111,7 @@ const SUITES = [
     { name: 'queue-wiring-check' },
     { name: 'playlist-import-check' },
     { name: 'lyrics-wiring-check' },
+    { name: 'desktop-wiring-check' },
     { name: 'error-reporting-check' },
     { name: 'desktop-avatar-check' },
     { name: 'desktop-a11y-check' },
