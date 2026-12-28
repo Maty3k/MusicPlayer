@@ -137,8 +137,9 @@ Last reviewed: 2026-12-21.
         as the page loads.
 - [ ] **Slim `resources/views/music/player.blade.php` (2.5k lines)** into
       Blade components or partials that match the JS pieces above.
-- [ ] **Split `MusicController` (1.3k lines)** by job: playlists, songs, and
-      player state. Most of its routes already have feature tests to lean on.
+- [x] **Split `MusicController` (1.3k lines)** by job: playlists, songs, and
+      player state, in `app/Http/Controllers/Music`. The address
+      (`POST /save-music`), its actions and their answers stay the same.
 - [ ] **Tidy the browser suites.** `tests/browser/suites` has names that
       come from the build steps (`step4-check.js`, `step8-fixes-check.js`,
       …). Rename them by feature, and merge each `-fixes` suite into its
