@@ -145,6 +145,17 @@ const check = (name, ok, info) => results.push({ name, ok: !!ok, info });
     });
     const otherWithSongs = (p, min = 3) => p.evaluate((n) => Object.keys(playlistsMeta).find(k => k !== String(activePlaylistId) && playlistsMeta[k].songCount >= n), min);
     const openList = async (p, id) => { await p.evaluate((i) => selectPlaylistFromCrate(i), id); await p.waitForTimeout(1500); };
+    // An opacity once its fade is over: read until it is `to`, for up to 3 s,
+    // and the last reading either way. A fixed wait isn't enough on a busy
+    // machine, where the browser may have drawn a frame or two of a 0.12 s
+    // fade by then.
+    const faded = async (p, sel, to) => {
+        const read = () => p.evaluate((s) => getComputedStyle(document.querySelector(s)).opacity, sel);
+        const end = Date.now() + 3000;
+        let now = await read();
+        while (now !== to && Date.now() < end) { await p.waitForTimeout(50); now = await read(); }
+        return now;
+    };
     const shuffleOff = (p) => p.evaluate(() => { let n = 0; while (shuffleMode !== 'off' && n++ < 3) toggleShuffle(); });
 
     for (const vp of [{ width: 1440, height: 900 }, { width: 1024, height: 768 }, { width: 800, height: 600 }]) {
@@ -289,23 +300,33 @@ const check = (name, ok, info) => results.push({ name, ok: !!ok, info });
             check(`${tag} E keyboard: arrows move between rows (one in the Tab order), Enter plays the focused one`,
                 f.i === '3' && f.tabs === 1 && k.cur === 3 && k.last === k.want, { f, k });
             // ♥ on hover, and it likes the song. A liked song keeps its filled
-            // ♥ showing, so use the first row that isn't liked yet.
-            const fi = await p.evaluate(() => [...document.querySelectorAll('#songList > .song-list-item')].findIndex(r => { const b = r.querySelector('.song-fav-btn'); return b && !b.classList.contains('is-fav'); }));
-            const fav = fi >= 0;
-            if (fav) {
-                const row = `#songList > .song-list-item:nth-child(${fi + 1})`;
-                // Measure the row at rest: pointer parked, nothing focused
-                await p.mouse.move(2, 2); await p.evaluate(() => document.activeElement && document.activeElement.blur()); await p.waitForTimeout(250);
-                const op0 = await p.evaluate((r) => getComputedStyle(document.querySelector(r + ' .song-fav-btn')).opacity, row);
-                await p.hover(row); await p.waitForTimeout(250);
-                const op1 = await p.evaluate((r) => getComputedStyle(document.querySelector(r + ' .song-fav-btn')).opacity, row);
-                const song = await p.evaluate((r) => listSongs()[parseInt(document.querySelector(r).dataset.index, 10)].title, row);
-                await p.click(row + ' .song-fav-btn'); await p.waitForTimeout(400);
-                const fw = writes(p, 'favorite');
-                check(`${tag} E ♥ shows on hover (hidden otherwise) and likes that song`, op0 === '0' && op1 === '1' && fw.length === 1 && fw[0].song.title === song, { op0, op1, fw: fw.map(x => x.song.title), song });
-            } else {
-                check(`${tag} E ♥ (Favorites shows none: skipped)`, true);
-            }
+            // ♥ showing, and the test data likes every song of this list: take
+            // the first one's like off with its own ♥ before. (The saves are
+            // faked: answer them as the server does, a like, then none, in turn.)
+            const row = '#songList > .song-list-item[data-index="0"]', heart = row + ' .song-fav-btn';
+            const filled = () => p.evaluate((h) => document.querySelector(h).classList.contains('is-fav'), heart);
+            // At rest: pointer parked, nothing focused
+            const rest = async () => { await p.mouse.move(2, 2); await p.evaluate(() => document.activeElement && document.activeElement.blur()); };
+            const song = await p.evaluate(() => ({ title: listSongs()[0].title, key: songPlayKey(listSongs()[0]) }));
+            let liked = await filled();
+            await p.route('**/save-music', (route) => {
+                const body = JSON.parse(route.request().postData() || '{}');
+                if (body.action !== 'favorite') return route.fallback();
+                p.__posts.push(body); liked = !liked;
+                return route.fulfill({ contentType: 'application/json', body: JSON.stringify({ success: true, favorited: liked, key: song.key }) });
+            });
+            if (liked) { await p.click(heart); await p.waitForTimeout(400); }
+            const h0 = { filled: await filled(), sent: writes(p, 'favorite').length };
+            await rest();
+            const op0 = await faded(p, heart, '0');
+            await p.hover(row);
+            const op1 = await faded(p, heart, '1');
+            await p.click(heart); await p.waitForTimeout(400);
+            const fw = writes(p, 'favorite').slice(h0.sent).map(x => x.song.title);
+            check(`${tag} E ♥ shows on hover (hidden otherwise) and likes that song`, !h0.filled && op0 === '0' && op1 === '1' && await filled() && fw.length === 1 && fw[0] === song.title, { h0, op0, op1, fw, song });
+            await rest(); await p.waitForTimeout(400);
+            const op2 = await faded(p, heart, '1');
+            check(`${tag} E a liked song's ♥ stays, filled, with the pointer gone`, op2 === '1' && await filled(), op2);
             // Row ⋯: the popover as a keyboard menu
             await p.hover('#songList .song-list-item[data-index="0"]');
             await p.click('#songList .song-list-item[data-index="0"] .song-send-btn'); await p.waitForTimeout(300);
@@ -362,8 +383,8 @@ const check = (name, ok, info) => results.push({ name, ok: !!ok, info });
             // Reorder mode from ⋯: handles show, a click doesn't play, Done ends it
             await p.click('#dvPlMore'); await p.waitForTimeout(150);
             await p.click('#dvPlMenu [data-dv-pl="reorder"]'); await p.waitForTimeout(200);
-            const r1 = await p.evaluate(() => ({ mode: document.getElementById('musicSidebar').classList.contains('dv-reordering'), done: document.getElementById('dvPlDone').getClientRects().length > 0, focus: document.activeElement.id,
-                handle: getComputedStyle(document.querySelector('#songList .song-list-item[data-index="3"] .song-drag-handle')).opacity }));
+            const r1 = await p.evaluate(() => ({ mode: document.getElementById('musicSidebar').classList.contains('dv-reordering'), done: document.getElementById('dvPlDone').getClientRects().length > 0, focus: document.activeElement.id }));
+            r1.handle = await faded(p, '#songList .song-list-item[data-index="3"] .song-drag-handle', '1');
             await p.click('#songList .song-list-item[data-index="3"] .song-list-title'); await p.waitForTimeout(500);
             const st = await p.evaluate(() => ({ active: String(activePlaylistId), viewedId }));
             await p.click('#dvPlDone'); await p.waitForTimeout(150);
