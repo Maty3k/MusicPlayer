@@ -206,6 +206,22 @@ const QUERY = 'song 1'; // seeded titles are "Song N of <playlist>"
             await p.keyboard.press('Escape'); await p.waitForTimeout(200);
             check(`${tag} B axe: a result's ⋯ menu open has no violations (its ♥ row a menu item, no aria-pressed)`,
                 menuAx.length === 0 && !!like && like.role === 'menuitem' && like.pressed === null && /Favorites$/.test(like.name), { menuAx, like });
+            // The results redrawn while it is open (YouTube's come in after the
+            // library's): Esc still finds its ⋯
+            const moreBack = {};
+            for (const more of ['data-lib-more', 'data-yt-more']) {
+                await p.click(`#mSearchResults [${more}="0"]`); await p.waitForTimeout(300);
+                await p.evaluate((m) => {
+                    window.__more = document.querySelector(`#mSearchResults [${m}="0"]`);
+                    document.getElementById('mSearchInput').dispatchEvent(new Event('input', { bubbles: true }));
+                }, more);
+                await p.waitForFunction((m) => !window.__more.isConnected && document.querySelector(`#mSearchResults [${m}="0"]`), more, { timeout: 5000 }).catch(() => {});
+                await p.waitForTimeout(300);
+                await p.keyboard.press('Escape'); await p.waitForTimeout(150);
+                moreBack[more] = await p.evaluate((m) => ({ redrawn: !window.__more.isConnected, gone: !document.querySelector('.send-menu'), at: document.activeElement.getAttribute(m) }), more);
+            }
+            check(`${tag} B Esc in a result's ⋯ menu goes back to its ⋯, after the results were redrawn under it too`,
+                Object.values(moreBack).every(x => x.redrawn && x.gone && x.at === '0'), moreBack);
 
             // ---- C. A library hit in the playing list plays right here
             const activeName = await p.evaluate(() => playlistsMeta[String(activePlaylistId)].name);

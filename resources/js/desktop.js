@@ -1180,7 +1180,23 @@ function desktopLayout(shell) {
                 if (r.left < area.left + 8) pop.style.left = (area.left + 8) + 'px';
                 else if (r.right > area.right - 8) pop.style.left = Math.max(area.left + 8, area.right - r.width - 8) + 'px';
             }
-            const back = () => { if (btn && btn.isConnected) btn.focus({ preventScroll: true }); };
+            // Back to the ⋯ it was opened from. The songs can be redrawn while
+            // it is open (Discover's or YouTube's answers come in): then that
+            // button is gone, and it's the same song's in the new rows, the
+            // nearest to where it was.
+            const from = btn ? [list, searchResultsEl].find((el) => el && el.contains(btn)) : null;
+            const mores = () => [...from.querySelectorAll('.song-send-btn, .m-sr-more')];
+            const was = from ? mores().indexOf(btn) : -1;
+            const back = () => {
+                let to = btn;
+                if (from && !btn.isConnected) {
+                    const all = mores();
+                    const off = (b) => Math.abs(all.indexOf(b) - was);
+                    to = all.filter((b) => b.getAttribute('aria-label') === btn.getAttribute('aria-label'))
+                        .sort((a, b) => off(a) - off(b))[0];
+                }
+                if (to && to.isConnected) to.focus({ preventScroll: true });
+            };
             pop.addEventListener('keydown', (e) => {
                 const i = items.indexOf(document.activeElement);
                 if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); window.closeSendMenu(); back(); }
