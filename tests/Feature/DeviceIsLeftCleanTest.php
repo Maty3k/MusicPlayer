@@ -56,6 +56,8 @@ class DeviceIsLeftCleanTest extends TestCase
             $response->assertOk()
                 ->assertHeader('X-Content-Type-Options', 'nosniff')
                 ->assertHeader('X-Frame-Options', 'SAMEORIGIN')
+                // Only this site and My Lists beside it may show the app in a frame
+                ->assertHeader('Content-Security-Policy', "frame-ancestors 'self' https://notes.localhost")
                 ->assertHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
         }
     }
