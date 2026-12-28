@@ -26,13 +26,11 @@ Last reviewed: 2026-12-21.
       Gemini, Cloudflare) to `phpunit.xml`, so the tests pass on a laptop and
       in CI alike.
 - [ ] **Tidy the branches.**
-  - [x] Local `main` reset to `origin/main`. Its two unpushed commits are
-    kept on `old-local-main` (local only). The Spotify one ("say *why*
-    Spotify is unavailable", with tests) is rebased onto today's `main` as
-    the `spotify-unavailable-reason` branch, ready for a PR. The other,
-    `556a195` (a song row restyle, CSS only), predates the desktop
-    redesign; decide whether any of it is still wanted, then delete
-    `old-local-main`.
+  - [x] Local `main` reset to `origin/main`, and `old-local-main`, which
+    kept its two unpushed commits, deleted. The Spotify one ("say *why*
+    Spotify is unavailable", with tests) is on `main` as `77970ba`. The
+    other, `556a195` (a song row restyle, CSS only), was replaced by the
+    desktop redesign.
   - [x] `app-updates-brave` deleted: all 8 commits are on `main` (the last
     two as `9404af9` and `39d3965`, the same changes after a rebase).
   - [x] Merged branches deleted (25, locally and on GitHub, each checked
