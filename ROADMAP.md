@@ -126,6 +126,9 @@ Last reviewed: 2026-12-21.
       - [x] The playlist import (the Import window: a pasted list, a YouTube
         link, Spotify) → `resources/js/playlist-import.js`. The toasts it
         shares with other actions stay in script.js.
+      - [x] The synced lyrics → `resources/js/lyrics.js`. The phone's
+        full-screen lyrics and where the desktop shows them are layout, and
+        stay in script.js with the layouts.
 - [ ] **Slim `resources/views/music/player.blade.php` (2.5k lines)** into
       Blade components or partials that match the JS pieces above.
 - [ ] **Split `MusicController` (1.3k lines)** by job: playlists, songs, and

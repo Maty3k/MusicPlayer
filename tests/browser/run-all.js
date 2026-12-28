@@ -110,6 +110,7 @@ const SUITES = [
     { name: 'spotify-playback-check' },
     { name: 'queue-wiring-check' },
     { name: 'playlist-import-check' },
+    { name: 'lyrics-wiring-check' },
     { name: 'error-reporting-check' },
     { name: 'desktop-avatar-check' },
     { name: 'desktop-a11y-check' },
