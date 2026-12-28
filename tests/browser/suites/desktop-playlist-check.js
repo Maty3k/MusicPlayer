@@ -341,6 +341,29 @@ const check = (name, ok, info) => results.push({ name, ok: !!ok, info });
             const m3 = await p.evaluate(() => ({ gone: !document.querySelector('.send-menu'), back: document.activeElement.classList.contains('song-send-btn') && document.activeElement.closest('.song-list-item').dataset.index === '0' }));
             check(`${tag} E a row's ⋯ opens the song menu as a keyboard menu (Play next, Add to queue, send to…); Esc closes it back onto ⋯`,
                 !!m1 && m1.role === 'menu' && !m1.sheet && m1.inMenu && m1.focus === 'Play next' && m1.items[1] === 'Add to queue' && m1.items.length >= 3 && m2 === 'Add to queue' && m3.gone && m3.back, { m1, m2, m3 });
+            // The rows redrawn while it is open (Discover's answer comes in,
+            // or another device moved the song): Esc still finds its ⋯
+            const redrawn = async (i, shift) => {
+                await p.hover(`#songList .song-list-item[data-index="${i}"]`);
+                await p.click(`#songList .song-list-item[data-index="${i}"] .song-send-btn`); await p.waitForTimeout(300);
+                const title = await p.evaluate(([n, s]) => {
+                    const songs = listSongs(), t = songs[n].title;
+                    window.__more = document.querySelector(`#songList .song-list-item[data-index="${n}"] .song-send-btn`);
+                    if (s) songs.unshift(songs.pop());
+                    rebuildSongList();
+                    return t;
+                }, [i, shift]);
+                await p.keyboard.press('Escape'); await p.waitForTimeout(150);
+                return p.evaluate(([t, s]) => {
+                    const a = document.activeElement, row = a.closest('.song-list-item');
+                    const r = { redrawn: !window.__more.isConnected, gone: !document.querySelector('.send-menu'), more: a.classList.contains('song-send-btn'), i: row && row.dataset.index, same: !!row && row.querySelector('.song-list-title').textContent === t };
+                    if (s) { const songs = listSongs(); songs.push(songs.shift()); rebuildSongList(); }
+                    return r;
+                }, [title, shift]);
+            };
+            const r1 = await redrawn(0, false), r2 = await redrawn(1, true);
+            check(`${tag} E Esc finds the song's ⋯ again after the rows were redrawn under the menu, also in another place`,
+                [r1, r2].every(r => r.redrawn && r.gone && r.more && r.same) && r1.i === '0' && r2.i === '2', { r1, r2 });
             await p.hover('#songList .song-list-item[data-index="0"]');
             await p.click('#songList .song-list-item[data-index="0"] .song-send-btn'); await p.waitForTimeout(300);
             await p.click('.send-menu [role="menuitem"]:nth-child(2)'); await p.waitForTimeout(300);
