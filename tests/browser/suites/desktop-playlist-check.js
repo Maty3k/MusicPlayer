@@ -145,6 +145,17 @@ const check = (name, ok, info) => results.push({ name, ok: !!ok, info });
     });
     const otherWithSongs = (p, min = 3) => p.evaluate((n) => Object.keys(playlistsMeta).find(k => k !== String(activePlaylistId) && playlistsMeta[k].songCount >= n), min);
     const openList = async (p, id) => { await p.evaluate((i) => selectPlaylistFromCrate(i), id); await p.waitForTimeout(1500); };
+    // An opacity once its fade is over: read until it is `to`, for up to 3 s,
+    // and the last reading either way. A fixed wait isn't enough on a busy
+    // machine, where the browser may have drawn a frame or two of a 0.12 s
+    // fade by then.
+    const faded = async (p, sel, to) => {
+        const read = () => p.evaluate((s) => getComputedStyle(document.querySelector(s)).opacity, sel);
+        const end = Date.now() + 3000;
+        let now = await read();
+        while (now !== to && Date.now() < end) { await p.waitForTimeout(50); now = await read(); }
+        return now;
+    };
     const shuffleOff = (p) => p.evaluate(() => { let n = 0; while (shuffleMode !== 'off' && n++ < 3) toggleShuffle(); });
 
     for (const vp of [{ width: 1440, height: 900 }, { width: 1024, height: 768 }, { width: 800, height: 600 }]) {
@@ -362,8 +373,8 @@ const check = (name, ok, info) => results.push({ name, ok: !!ok, info });
             // Reorder mode from ⋯: handles show, a click doesn't play, Done ends it
             await p.click('#dvPlMore'); await p.waitForTimeout(150);
             await p.click('#dvPlMenu [data-dv-pl="reorder"]'); await p.waitForTimeout(200);
-            const r1 = await p.evaluate(() => ({ mode: document.getElementById('musicSidebar').classList.contains('dv-reordering'), done: document.getElementById('dvPlDone').getClientRects().length > 0, focus: document.activeElement.id,
-                handle: getComputedStyle(document.querySelector('#songList .song-list-item[data-index="3"] .song-drag-handle')).opacity }));
+            const r1 = await p.evaluate(() => ({ mode: document.getElementById('musicSidebar').classList.contains('dv-reordering'), done: document.getElementById('dvPlDone').getClientRects().length > 0, focus: document.activeElement.id }));
+            r1.handle = await faded(p, '#songList .song-list-item[data-index="3"] .song-drag-handle', '1');
             await p.click('#songList .song-list-item[data-index="3"] .song-list-title'); await p.waitForTimeout(500);
             const st = await p.evaluate(() => ({ active: String(activePlaylistId), viewedId }));
             await p.click('#dvPlDone'); await p.waitForTimeout(150);
