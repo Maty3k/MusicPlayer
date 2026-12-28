@@ -86,7 +86,7 @@ class SpotifyResolveController extends Controller
      * Spotify track by its spotify_id, or a title-only import (no source id at
      * all yet) by its exact title and artist. Whether it was saved goes back to
      * the page, which only then gives its own copy of the song the id: page and
-     * server must agree on a song's key (MusicController::sameSong).
+     * server must agree on a song's key (Music\LibraryActions::sameSong).
      */
     private function rememberOnSong(Request $request, string $playlistKey, int $songIndex, string $spotifyId, string $title, string $artist, string $ytId): bool
     {

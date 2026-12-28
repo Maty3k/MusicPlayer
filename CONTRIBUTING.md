@@ -59,7 +59,7 @@ while it fails.
 | The page | `resources/views/music/player.blade.php` |
 | All client code | `resources/js/script.js` (desktop code is prefixed `dv`, phone code `m`) and the pieces split out of it, beside it: `gif-maker.js` (the vinyl GIF maker), `song-scanner.js` (the Song Scanner), `spotify-playback.js` (Spotify Premium playback and the Spotify connection), `queue.js` (the Up next queue), `playlist-import.js` (the Import window), `lyrics.js` (the synced lyrics), `desktop.js` (the desktop layout) and `phone.js` (the phone shell). The page loads them joined, as `/js/script.js` (below). Also `public/js/cloud-music.js` (the Cloudflare source), `public/js/player-debug.js` (the `?debug=1` panel) and `public/sw.js` (the service worker: what is kept for offline; DEPLOY.md says how to change it) |
 | Styles | `public/css/styles.css` |
-| Playlists and songs API | `app/Http/Controllers/MusicController.php` (`POST /save-music`, one `action` per call) |
+| Playlists and songs API | `POST /save-music`, one `action` per call: `app/Http/Controllers/MusicController.php` picks it, and the classes in `app/Http/Controllers/Music` do it (`PlaylistActions`, `SongActions`, `PlayerActions` for what plays and the listening history, `LibraryActions` for what they share) |
 | Other endpoints | `routes/web.php`, the rest of `app/Http/Controllers` |
 | Uploaded files | `UploadSongController`, `MediaController` |
 | Public page of a shared playlist | `resources/views/shared.blade.php`, `SharedPlaylistController` |
@@ -88,7 +88,7 @@ own Navidrome, Jellyfin or other music server.
 A song is a row with `title`, `artist`, `album`, `cover` and up to three places
 to play from: `youtube_id`, `spotify_id`, `mp3_url` (`Song::toFrontend()`).
 `mp3_url` and `cover` take an `https://` address or a path on this site
-(`MusicController::sanitizeUrl()`).
+(`LibraryActions::sanitizeUrl()`, in `app/Http/Controllers/Music`).
 
 In `script.js`, `getPlaybackSource()` picks the source and
 `activatePlayerForSong()` picks the player. A song with an `mp3_url` and no
