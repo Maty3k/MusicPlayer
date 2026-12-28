@@ -56,7 +56,7 @@ while it fails.
 
 | Part | Where |
 |---|---|
-| The page | `resources/views/music/player.blade.php` |
+| The page | `resources/views/music/player.blade.php`, and its windows (Settings, Import, Add songs and the other sheets and dialogs) in `resources/views/music/windows`, one file each |
 | All client code | `resources/js/script.js` (desktop code is prefixed `dv`, phone code `m`) and the pieces split out of it, beside it: `gif-maker.js` (the vinyl GIF maker), `song-scanner.js` (the Song Scanner), `spotify-playback.js` (Spotify Premium playback and the Spotify connection), `queue.js` (the Up next queue), `playlist-import.js` (the Import window), `lyrics.js` (the synced lyrics), `desktop.js` (the desktop layout) and `phone.js` (the phone shell). The page loads them joined, as `/js/script.js` (below). Also `public/js/cloud-music.js` (the Cloudflare source), `public/js/player-debug.js` (the `?debug=1` panel) and `public/sw.js` (the service worker: what is kept for offline; DEPLOY.md says how to change it) |
 | Styles | `public/css/styles.css` |
 | Playlists and songs API | `POST /save-music`, one `action` per call: `app/Http/Controllers/MusicController.php` picks it, and the classes in `app/Http/Controllers/Music` do it (`PlaylistActions`, `SongActions`, `PlayerActions` for what plays and the listening history, `LibraryActions` for what they share) |
