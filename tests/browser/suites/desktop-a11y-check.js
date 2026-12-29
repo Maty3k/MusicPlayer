@@ -148,9 +148,29 @@ const check = (name, ok, info) => results.push({ name, ok: !!ok, info });
         d.remove();
         return c;
     });
+    // Waits for what focus is in to finish fading in. A fade moves on only
+    // when the browser draws, and a busy machine may draw nothing for longer
+    // than any fixed wait: a card's Edit button or a menu, read then, was
+    // still at opacity 0. One that never shows still reads as hidden.
+    const settled = (p) => p.evaluate(async () => {
+        const end = performance.now() + 5000;
+        const fading = () => {
+            const found = [];
+            for (let e = document.activeElement; e; e = e.parentElement) {
+                found.push(...e.getAnimations().filter((x) => x.playState === 'running' && Number.isFinite(x.effect.getComputedTiming().endTime)));
+            }
+            return found;
+        };
+        for (let now = fading(); now.length && performance.now() < end; now = fading()) {
+            await Promise.race([
+                Promise.allSettled(now.map((x) => x.finished)),
+                new Promise((ok) => setTimeout(ok, end - performance.now())),
+            ]);
+        }
+    });
     // Where focus is, whether it shows, and its ring (a 2px amber outline;
     // the Search field's goes round the field, the lyrics' on their panel)
-    const where = (p) => p.evaluate(() => {
+    const where = (p) => settled(p).then(() => p.evaluate(() => {
         const a = document.activeElement;
         if (!a || a === document.body || a === document.documentElement) return { zone: 'body' };
         const zone = a.id === 'dvSkip' ? 'skip' : a.closest('#dvSide') ? 'side' : a.closest('#dvAcct') ? 'acct' : a.closest('#dvPanel') ? 'panel'
@@ -172,7 +192,7 @@ const check = (name, ok, info) => results.push({ name, ok: !!ok, info });
             ring: { style: c.outlineStyle, width: parseFloat(c.outlineWidth), color: c.outlineColor },
             onAmber: c.backgroundColor === tone('var(--amber)'), cream: tone('var(--cream)'),
         };
-    });
+    }));
     // A 2px amber ring; cream on an amber button (desktop step 11)
     const ringOk = (w, amber) => w.ring.style === 'solid' && w.ring.width >= 1.5 && w.ring.color === (w.onAmber ? w.cream : amber);
     // Tab from the skip link round to it again: the zones in order, and
