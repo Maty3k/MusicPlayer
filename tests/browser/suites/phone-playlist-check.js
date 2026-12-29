@@ -1,7 +1,15 @@
-// Step 5: the phone playlist screen (top bar, one scroller, action row, find,
-// the ⋯ menu, reorder mode, empty state, song-sheet Like).
-// (Copied from the session scratchpad. Only the plumbing changed: base URL,
-// saved logins and screenshot paths come from ../lib.js.)
+// The phone's playlist screen.
+//   P. The top bar, the one scroller, the title in the bar, long names.
+//   A. The action row: shuffle, Play, Add songs.
+//   F. Find in the playlist.
+//   M. The ⋯ menu: its rows, sharing, saving offline.
+//   D. Deleting the playlist: two taps, a failed delete, and no ghost of it
+//      after the reload.
+//   R. Reorder mode: dragging, scrolling while dragging (the desktop's too),
+//      leaving it, where the focus goes.
+//   E. An empty playlist.
+//   L. Like in the song sheet.
+//   O. The desktop, landscape and the app shell keep their own view.
 const L = require('../lib');
 const APP = L.APP;
 const results = [];
@@ -10,7 +18,7 @@ const check = (name, ok, info) => results.push({ name, ok: !!ok, info });
 (async () => {
     const b = await L.launch();
     async function open(acct = 'many', opts = {}) {
-        const ctx = await b.newContext({ viewport: opts.viewport || { width: 390, height: 844 }, isMobile: opts.isMobile !== false, hasTouch: opts.hasTouch !== false, storageState: L.state(acct) });
+        const ctx = await b.newContext({ viewport: opts.viewport || { width: 390, height: 844 }, isMobile: opts.isMobile !== false, hasTouch: opts.hasTouch !== false, reducedMotion: opts.reducedMotion || 'no-preference', storageState: L.state(acct) });
         const p = await ctx.newPage();
         p.__errs = []; p.on('pageerror', e => p.__errs.push(e.message));
         p.__posts = [];
@@ -18,17 +26,20 @@ const check = (name, ok, info) => results.push({ name, ok: !!ok, info });
         await p.route('**/save-music', async (route) => {
             const body = JSON.parse(route.request().postData() || '{}');
             p.__posts.push(body);
-            if (['recordPlay', 'reorder', 'favorite', 'deletePlaylist', 'switch', 'rename', 'recolor', 'setCover'].includes(body.action)) {
-                return route.fulfill({ contentType: 'application/json', body: JSON.stringify({ success: true, favorited: true, key: 'k' }) });
+            if (opts.fail && opts.fail.includes(body.action)) return route.abort();
+            if (['recordPlay', 'reorder', 'favorite', 'deletePlaylist', 'switch', 'delete', 'rename', 'recolor', 'setCover'].includes(body.action)) {
+                return route.fulfill({ contentType: 'application/json', body: JSON.stringify({ success: true, favorited: true, key: 'k', newIndex: 0 }) });
             }
-            if (body.action === 'share') return route.fulfill({ contentType: 'application/json', body: JSON.stringify({ success: true, url: 'http://127.0.0.1:8123/s/testtoken' }) });
+            if (body.action === 'share') return route.fulfill({ contentType: 'application/json', body: JSON.stringify({ success: true, url: 'http://127.0.0.1:8123/s/fresh' }) });
             return route.continue();
         });
         if (opts.init) await p.addInitScript(opts.init);
         await p.goto(APP + (opts.query || '')); await p.waitForTimeout(1200);
         if (opts.openPlaylist !== false) {
             const active = await p.evaluate(() => String(activePlaylistId));
-            await p.tap(`.m-rp-tile[data-playlist="${active}"]`); await p.waitForTimeout(900);
+            if (opts.hasTouch === false) await p.click(`.m-rp-tile[data-playlist="${active}"]`);
+            else await p.tap(`.m-rp-tile[data-playlist="${active}"]`);
+            await p.waitForTimeout(900);
         }
         return { ctx, p };
     }
@@ -41,6 +52,7 @@ const check = (name, ok, info) => results.push({ name, ok: !!ok, info });
         cls: document.getElementById('musicSidebar').className,
     }));
     const back = async (p) => { await p.evaluate(() => history.back()); await p.waitForTimeout(650); return look(p); };
+    const toast = (p) => p.evaluate(() => (document.querySelector('.m-toast') || {}).textContent || null);
 
     // ---- layout, scroller, title-in-bar
     {
@@ -73,6 +85,19 @@ const check = (name, ok, info) => results.push({ name, ok: !!ok, info });
         const clear = await p.evaluate(() => { const rows = [...document.querySelectorAll('#songList > .song-list-item:not(.discover-item)')]; const last = rows[rows.length - 1].getBoundingClientRect(); const dock = document.getElementById('mDock').getBoundingClientRect(); const lastAny = [...document.querySelectorAll('#songList > li')].pop().getBoundingClientRect(); return { lastAnyBottom: lastAny.bottom, dockTop: dock.top }; });
         check('P7 the list ends above the mini player', clear.lastAnyBottom <= clear.dockTop + 1, clear);
         check('P errors', p.__errs.length === 0, p.__errs);
+        await ctx.close();
+    }
+
+    // Long names and queries wrap; less motion
+    {
+        const { ctx, p } = await open('many', { reducedMotion: 'reduce' });
+        const r = await p.evaluate(() => ({
+            sheetWrap: getComputedStyle(document.querySelector('.m-menu-sheet .m-sheet-title')).overflowWrap,
+            barTitle: getComputedStyle(document.getElementById('mPlBarTitle')).transform,
+        }));
+        await p.tap('#mPlFind'); await p.keyboard.type('https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M'); await p.waitForTimeout(300);
+        const fe = await p.evaluate(() => { const e = document.getElementById('mFilterEmpty'); return { wrap: getComputedStyle(e).overflowWrap, over: e.scrollWidth - e.clientWidth, text: e.textContent }; });
+        check('P8 long names and queries wrap; reduced motion honoured', r.sheetWrap === 'anywhere' && r.barTitle === 'none' && fe.wrap === 'anywhere' && fe.over <= 0 && fe.text.includes('…'), { r, fe });
         await ctx.close();
     }
 
@@ -120,6 +145,17 @@ const check = (name, ok, info) => results.push({ name, ok: !!ok, info });
         await p.tap('#mPlFind'); await p.waitForTimeout(600);
         s = await look(p);
         check('F4 the icon closes it too', !s.cls.includes('m-find-open') && s.layer === 'playlist', s);
+        await ctx.close();
+    }
+
+    // A find query typed in landscape doesn't linger in portrait
+    {
+        const { ctx, p } = await open('many', { viewport: { width: 844, height: 390 }, openPlaylist: false });
+        await p.evaluate(() => openPlayerView()); await p.waitForTimeout(500);
+        await p.fill('#mFilterInput', 'Song 1'); await p.waitForTimeout(300);
+        await p.setViewportSize({ width: 390, height: 844 }); await p.waitForTimeout(800);
+        const r = await p.evaluate(() => ({ v: document.getElementById('mFilterInput').value, shown: [...document.querySelectorAll('#songList .song-list-item:not(.discover-item)')].filter(x => getComputedStyle(x).display !== 'none').length, n: songsData.length }));
+        check('F5 a landscape query is cleared in portrait', r.v === '' && r.shown === r.n, r);
         await ctx.close();
     }
 
@@ -173,6 +209,50 @@ const check = (name, ok, info) => results.push({ name, ok: !!ok, info });
         await ctx.close();
     }
 
+    // Share asks the server each time
+    {
+        const { ctx, p } = await open('many', { init: () => { window.__shared = []; Object.defineProperty(navigator, 'share', { value: (d) => { window.__shared.push(d); return Promise.resolve(); }, configurable: true }); } });
+        await p.evaluate(() => { shareTokens[String(activePlaylistId)] = 'http://127.0.0.1:8123/s/stale'; });
+        await p.tap('#mPlMore'); await p.waitForTimeout(400);
+        await p.tap('#mPlaylistSheet [data-m-pl="share"]'); await p.waitForTimeout(800);
+        const shared = await p.evaluate(() => window.__shared);
+        check('M6 share uses the server\'s current link, not a stale one', shared.length === 1 && shared[0].url.endsWith('/s/fresh') && p.__posts.some(x => x.action === 'share'), shared);
+        await ctx.close();
+    }
+
+    // Offline: one save at a time, and the menu shows it
+    {
+        const { ctx, p } = await open('many');
+        await p.evaluate(() => { songsData[0].mp3_url = '/media/test.mp3'; offlineSaving = true; });
+        await p.tap('#mPlMore'); await p.waitForTimeout(400);
+        const row = await p.evaluate(() => { const r = document.querySelector('#mPlaylistSheet [data-m-pl="offline"]'); return { hidden: r.hidden, disabled: r.disabled, text: r.querySelector('b').textContent }; });
+        check('M7 while saving, the offline row says so and is disabled', !row.hidden && row.disabled && row.text.startsWith('Saving'), row);
+        await p.evaluate(() => { offlineSaving = false; });
+        await ctx.close();
+    }
+
+    // A delete that fails (offline) says so
+    {
+        const { ctx, p } = await open('many', { fail: ['deletePlaylist'] });
+        await p.tap('#mPlMore'); await p.waitForTimeout(400);
+        await p.tap('#mPlaylistSheet [data-m-pl="delete"]'); await p.waitForTimeout(200);
+        await p.tap('#mPlaylistSheet [data-m-pl="delete"]'); await p.waitForTimeout(800);
+        const t = await toast(p);
+        const row = await p.evaluate(() => document.querySelector('#mPlaylistSheet [data-m-pl="delete"] b').textContent);
+        check('D4 a failed delete says so (no uncaught error)', t && t.includes('Couldn') && row === 'Delete playlist' && p.__errs.length === 0, { t, row, errs: p.__errs });
+        await ctx.close();
+    }
+
+    // No ghost playlist screen after the last playlist was deleted
+    {
+        const { ctx, p } = await open('empty', { openPlaylist: false });
+        await p.evaluate(() => history.replaceState({ mLayer: 'playlist', mDepth: 1, mTab: 'home', mStack: [{ n: 'playlist', p: 'favorites' }] }, ''));
+        await p.reload(); await p.waitForTimeout(1300);
+        const s = await look(p);
+        check('D5 a deleted playlist is not restored after the reload', !s.player, s);
+        await ctx.close();
+    }
+
     // ---- reorder mode
     {
         const { ctx, p } = await open('many');
@@ -217,6 +297,74 @@ const check = (name, ok, info) => results.push({ name, ok: !!ok, info });
         await ctx.close();
     }
 
+    // Scrolling while dragging stops on release, leaves no ghost row, and the next drag saves
+    {
+        const { ctx, p } = await open('many');
+        await p.tap('#mPlMore'); await p.waitForTimeout(400);
+        await p.tap('#mPlaylistSheet [data-m-pl="reorder"]'); await p.waitForTimeout(800);
+        const cdp = await ctx.newCDPSession(p);
+        const h = await (await p.$('#songList .song-list-item:nth-child(2) .song-drag-handle')).boundingBox();
+        const x = h.x + h.width / 2;
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y: h.y + h.height / 2 }] });
+        for (let y = h.y + h.height / 2; y <= 670; y += 20) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y }] });
+        await p.waitForTimeout(250);
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+        const a = await p.evaluate(() => document.getElementById('musicSidebar').scrollTop);
+        await p.waitForTimeout(500);
+        const bb = await p.evaluate(() => ({ top: document.getElementById('musicSidebar').scrollTop, rows: document.querySelectorAll('#songList .song-list-item:not(.discover-item):not(.radio-song-item)').length, n: songsData.length, dup: (() => { const ids = [...document.querySelectorAll('#songList .song-list-item:not(.discover-item)')].map(r => r.dataset.index); return ids.length !== new Set(ids).size; })() }));
+        check('R6 auto-scroll stops on release; no ghost row', bb.top === a && bb.rows === bb.n && !bb.dup, { a, bb });
+        const postsBefore = p.__posts.filter(x => x.action === 'reorder').length;
+        await p.evaluate(() => { document.getElementById('musicSidebar').scrollTop = 0; }); await p.waitForTimeout(200);
+        const h3 = await (await p.$('#songList .song-list-item:nth-child(3) .song-drag-handle')).boundingBox();
+        const r4 = await (await p.$('#songList .song-list-item:nth-child(4)')).boundingBox();
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y: h3.y + h3.height / 2 }] });
+        for (let y = h3.y + h3.height / 2; y <= r4.y + r4.height * 0.85; y += 8) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y }] });
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+        await p.waitForTimeout(400);
+        const postsAfter = p.__posts.filter(x => x.action === 'reorder').length;
+        check('R7 the next drag still reorders and saves', postsAfter === postsBefore + 1, { postsBefore, postsAfter });
+        check('R6/R7 errors', p.__errs.length === 0, p.__errs);
+        await ctx.close();
+    }
+
+    // The desktop: the sidebar is the scroller, and it scrolls while dragging
+    {
+        const { ctx, p } = await open('many', { viewport: { width: 1280, height: 720 }, isMobile: false, hasTouch: false, openPlaylist: false });
+        await p.evaluate(() => openPlayerView()); await p.waitForTimeout(700);
+        const sc = await p.evaluate(() => songListScroller().id);
+        const h = await (await p.$('#songList .song-list-item:nth-child(2) .song-drag-handle')).boundingBox();
+        await p.mouse.move(h.x + h.width / 2, h.y + h.height / 2); await p.mouse.down();
+        for (let y = h.y; y <= 700; y += 25) await p.mouse.move(h.x + h.width / 2, y);
+        await p.waitForTimeout(700);
+        const mid = await p.evaluate(() => document.getElementById('musicSidebar').scrollTop);
+        await p.mouse.up(); await p.waitForTimeout(300);
+        check('R8 desktop: sidebar scroller, auto-scroll while dragging', sc === 'musicSidebar' && mid > 40, { sc, mid });
+        await ctx.close();
+    }
+
+    // Reorder mode ends when fewer than two songs remain
+    {
+        const { ctx, p } = await open('many');
+        await p.tap('#mPlMore'); await p.waitForTimeout(400);
+        await p.tap('#mPlaylistSheet [data-m-pl="reorder"]'); await p.waitForTimeout(700);
+        await p.evaluate(() => { songsData.splice(1); rebuildSongList(); }); await p.waitForTimeout(700);
+        const s = await look(p);
+        check('R9 reorder mode ends when one song is left', !s.cls.includes('m-reordering') && s.layer === 'playlist', s);
+        await ctx.close();
+    }
+
+    // Keyboard focus around reorder mode
+    {
+        const { ctx, p } = await open('many', { viewport: { width: 500, height: 900 }, isMobile: false, hasTouch: false });
+        await p.focus('#mPlMore'); await p.keyboard.press('Enter'); await p.waitForTimeout(400);
+        await p.focus('#mPlaylistSheet [data-m-pl="reorder"]'); await p.keyboard.press('Enter'); await p.waitForTimeout(900);
+        const f1 = await p.evaluate(() => document.activeElement.id);
+        await p.keyboard.press('Enter'); await p.waitForTimeout(700);
+        const f2 = await p.evaluate(() => document.activeElement.id);
+        check('R10 focus goes to Done in reorder mode, back to ⋯ after', f1 === 'mPlDone' && f2 === 'mPlMore', { f1, f2 });
+        await ctx.close();
+    }
+
     // ---- empty playlist
     {
         const { ctx, p } = await open('demo');
@@ -233,6 +381,15 @@ const check = (name, ok, info) => results.push({ name, ok: !!ok, info });
         await ctx.close();
     }
 
+    // The app shell stacks the empty card
+    {
+        const { ctx, p } = await open('demo', { query: '?app=1', openPlaylist: false });
+        await p.evaluate(() => openPlayerView()); await p.waitForTimeout(500);
+        const r = await p.evaluate(() => ({ dir: getComputedStyle(document.querySelector('#songList .song-list-empty')).flexDirection, w: document.querySelector('#songList .song-list-empty-text').getBoundingClientRect().width }));
+        check('E4 app shell: empty card is a column', r.dir === 'column' && r.w > 100, r);
+        await ctx.close();
+    }
+
     // ---- song sheet: Like (outside Favorites)
     {
         const { ctx, p } = await open('many');
@@ -245,6 +402,28 @@ const check = (name, ok, info) => results.push({ name, ok: !!ok, info });
         const sheet = await p.evaluate(() => !!document.querySelector('.send-menu-sheet'));
         check('L1 song sheet has Like; it saves, closes and says so', like && like.includes('Favorites') && fav === 1 && toast && toast.includes('Favorites') && !sheet, { like, fav, toast, sheet });
         await p.evaluate(() => { activePlaylistId = 'favorites'; });
+        await ctx.close();
+    }
+
+    // Like is a button that says when it failed; a narrow mouse window offers it too
+    {
+        const { ctx, p } = await open('many', { fail: ['favorite'] });
+        await p.evaluate(() => { activePlaylistId = 'pl-1'; });
+        await p.evaluate(() => showSendMenu(document.querySelector('#songList .song-send-btn'), 0)); await p.waitForTimeout(300);
+        const tag = await p.evaluate(() => { const r = document.querySelector('.send-menu-like'); return r && r.tagName; });
+        await p.evaluate(() => document.querySelector('.send-menu-like').click()); await p.waitForTimeout(800);
+        const t = await toast(p);
+        check('L2 Like is a button; a failed save says so', tag === 'BUTTON' && t && t.includes('Couldn'), { tag, t });
+        await p.evaluate(() => { activePlaylistId = 'favorites'; });
+        await ctx.close();
+    }
+    {
+        const { ctx, p } = await open('many', { viewport: { width: 500, height: 900 }, isMobile: false, hasTouch: false });
+        await p.evaluate(() => { activePlaylistId = 'pl-1'; });
+        await p.evaluate(() => showSendMenu(document.querySelector('#songList .song-send-btn'), 0)); await p.waitForTimeout(300);
+        const r = await p.evaluate(() => ({ sheet: !!document.querySelector('.send-menu-sheet'), like: !!document.querySelector('.send-menu .send-menu-like') }));
+        check('L3 narrow mouse window: the menu offers Like', !r.sheet && r.like, r);
+        await p.evaluate(() => { activePlaylistId = 'favorites'; closeSendMenu(); });
         await ctx.close();
     }
 
@@ -272,6 +451,7 @@ const check = (name, ok, info) => results.push({ name, ok: !!ok, info });
         check('O3 app shell playlist view unchanged', !a.bar && a.back && a.queue, a);
         await ctx.close();
     }
+
     await b.close();
     const failed = results.filter(r => !r.ok);
     results.forEach(r => console.log((r.ok ? 'PASS ' : 'FAIL ') + r.name + (r.ok ? '' : '  ' + JSON.stringify(r.info))));

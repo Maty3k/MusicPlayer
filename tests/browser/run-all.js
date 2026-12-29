@@ -1,7 +1,7 @@
-// Runs the phone browser suites one after another and gates on them.
+// Runs the browser suites one after another and gates on them.
 //
-//   node run-all.js                  every suite
-//   node run-all.js step5-check ...  only these
+//   node run-all.js                        every suite
+//   node run-all.js phone-tabs-check ...   only these
 //
 // Before each suite the accounts are reset: RESET_CMD (if set) re-seeds the
 // database, e.g. "php artisan db:seed --class=BrowserTestSeeder --force" in
@@ -13,8 +13,9 @@
 // non-zero without one, or never prints its "N/M passed" line. The run exits
 // non-zero if any suite failed or crashed.
 //
-// back-check, keys-check and v11-a11y-axe print reports rather than PASS/FAIL;
-// the checks below hold them to their known-good output (see each verify*).
+// back-check, media-keys-check and phone-axe print reports rather than
+// PASS/FAIL; the checks below hold them to their known-good output (see each
+// verify*).
 const fs = require('fs');
 const path = require('path');
 const { spawn, execSync } = require('child_process');
@@ -32,10 +33,10 @@ function lastJson(out) {
     return JSON.parse(out.slice(start, end + 1));
 }
 
-// back-check prints {landscape: {...}}. Known-good (scratchpad runlog,
-// 2026-10-02): every control was reachable by a tap (unreachable: []), no page
-// errors (errs: []), and the back press from the root left the app
-// (rootBack.left: true) rather than landing on another in-app layer.
+// back-check prints {landscape: {...}}. Known-good (2026-10-02): every control
+// was reachable by a tap (unreachable: []), no page errors (errs: []), and the
+// back press from the root left the app (rootBack.left: true) rather than
+// landing on another in-app layer.
 function verifyBack(out) {
     const r = lastJson(out).landscape || {};
     return [
@@ -45,26 +46,26 @@ function verifyBack(out) {
     ];
 }
 
-// keys-check prints one JSON line. Known-good (scratchpad runlog, 2026-10-02):
+// media-keys-check prints one JSON line. Known-good (2026-10-02):
 // after "pause while buffering" then "play while paused" the stub saw exactly
 // pause then play (afterResume ["pause","play"]: play while buffering did not
 // reload or restart the song), with no page errors.
 function verifyKeys(out) {
     const r = lastJson(out);
     return [
-        { name: 'keys-check: media keys pause then resume (afterResume ["pause","play"])', ok: sameJson(r.afterResume, ['pause', 'play']), info: r.afterResume },
-        { name: 'keys-check: no page errors (errs [])', ok: sameJson(r.errs, []), info: r.errs },
+        { name: 'media-keys-check: media keys pause then resume (afterResume ["pause","play"])', ok: sameJson(r.afterResume, ['pause', 'play']), info: r.afterResume },
+        { name: 'media-keys-check: no page errors (errs [])', ok: sameJson(r.errs, []), info: r.errs },
     ];
 }
 
-// v11-a11y-axe writes <artifacts>/v11-a11y/axe-all.json: {screen: {state, v: violations}}.
-// Known-good (scratchpad v11-a11y/axe-all.json, 2026-10-02): all 19 screens
-// scanned with zero violations (wcag2a/2aa/21aa + best-practice), and every
-// "errs" line it prints is an empty list (no page errors).
+// phone-axe writes <artifacts>/phone-axe/axe-all.json: {screen: {state, v: violations}}.
+// Known-good (2026-10-02): all 19 screens scanned with zero violations
+// (wcag2a/2aa/21aa + best-practice), and every "errs" line it prints is an
+// empty list (no page errors).
 const AXE_SCREENS = ['home', 'library', 'library-plus', 'add-songs', 'add-songs-results', 'add-songs-added', 'import', 'search-empty', 'search-results',
     'playlist', 'playlist-more', 'playlist-songs', 'now-playing', 'you', 'settings-playback', 'settings-appearance', 'settings-account', 'stats', 'empty-home'];
 function verifyAxe(out) {
-    const report = JSON.parse(fs.readFileSync(path.join(L.ARTIFACTS, 'v11-a11y', 'axe-all.json'), 'utf8'));
+    const report = JSON.parse(fs.readFileSync(path.join(L.ARTIFACTS, 'phone-axe', 'axe-all.json'), 'utf8'));
     const checks = AXE_SCREENS.map((name) => {
         const v = report[name] ? report[name].v : null;
         return { name: `axe ${name}: scanned, no violations`, ok: Array.isArray(v) && v.length === 0, info: v ? v.map(x => `${x.id}(${x.impact}) x${x.nodes.length}: ${x.nodes.map(n => n.t).slice(0, 3).join(' | ')}`) : 'not scanned' };
@@ -75,24 +76,17 @@ function verifyAxe(out) {
 }
 
 const SUITES = [
-    { name: 'tabs-check' },
-    { name: 'fixes-check' },
-    { name: 'step4-check' },
-    { name: 'step4-fixes-check' },
-    { name: 'step5-check' },
-    { name: 'step5-fixes-check' },
-    { name: 'step6-check' },
-    { name: 'step6-fixes-check' },
-    { name: 'step7-check' },
-    { name: 'step7-fixes-check' },
-    { name: 'step8-check' },
-    { name: 'step8-fixes-check' },
-    { name: 'step9-check' },
-    { name: 'step10-check' },
-    { name: 'step11-check' },
-    { name: 'step12-check' },
-    { name: 'fs-check' },
-    { name: 'fs2-check' },
+    { name: 'phone-tabs-check' },
+    { name: 'phone-library-check' },
+    { name: 'phone-playlist-check' },
+    { name: 'phone-song-sheet-check' },
+    { name: 'phone-nowplaying-check' },
+    { name: 'phone-search-check' },
+    { name: 'phone-you-check' },
+    { name: 'phone-add-songs-check' },
+    { name: 'phone-a11y-check' },
+    { name: 'phone-browse-check' },
+    { name: 'phone-fullscreen-check' },
     { name: 'landscape-check' },
     { name: 'onboarding-check' },
     { name: 'setup-wizard-check' },
@@ -104,7 +98,7 @@ const SUITES = [
     { name: 'desktop-search-check' },
     { name: 'desktop-panel-check' },
     { name: 'lyrics-check' },
-    { name: 'ui-fixes-check' },
+    { name: 'broken-covers-check' },
     { name: 'gif-maker-check' },
     { name: 'song-scanner-check' },
     { name: 'spotify-playback-check' },
@@ -123,8 +117,8 @@ const SUITES = [
     { name: 'app-script-check' },
     { name: 'brave-check' },
     { name: 'back-check', verify: verifyBack },
-    { name: 'keys-check', verify: verifyKeys },
-    { name: 'v11-a11y-axe', verify: verifyAxe, before: () => fs.rmSync(path.join(L.ARTIFACTS, 'v11-a11y', 'axe-all.json'), { force: true }) },
+    { name: 'media-keys-check', verify: verifyKeys },
+    { name: 'phone-axe', verify: verifyAxe, before: () => fs.rmSync(path.join(L.ARTIFACTS, 'phone-axe', 'axe-all.json'), { force: true }) },
 ];
 
 function runNode(script, args, logFile) {

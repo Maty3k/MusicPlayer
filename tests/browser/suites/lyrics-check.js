@@ -11,6 +11,10 @@
 //    ones; a failed request is tried again next time, not cached as none
 //  D timing: [offset:] is applied, a line with two timestamps lights at both,
 //    and an empty timestamp (an instrumental break) leaves nothing lit
+//  E the phone Now Playing's preview: the expand chip stays out of the text,
+//    also for a long wrapped line on a small phone
+//  F the phone's full-screen lyrics: the "0s" offset chip is as tall as the
+//    buttons beside it
 const L = require('../lib');
 const APP = L.APP;
 const results = [];
@@ -20,6 +24,10 @@ const JA = '[00:01.00]夢ならばどれほどよかったでしょう\n[00:05.0
 const ROMAJI = '[00:01.00]Yume naraba dore hodo yokatta deshou\n[00:05.00]Imada ni anata no koto wo yume ni miru';
 const entry = (id, trackName, artistName, albumName, duration, syncedLyrics) =>
     ({ id, trackName, artistName, albumName, duration, instrumental: false, plainLyrics: syncedLyrics.replace(/\[[^\]]*\]/g, ''), syncedLyrics });
+
+// Lines 3 s apart, one of them long
+const LONG = 'A much longer lyric line that has to wrap onto a second and even a third line on a small phone';
+const LONG_LINE = Array.from({ length: 20 }, (_, i) => `[00:${String(i * 3).padStart(2, '0')}.00]${i === 3 ? LONG : 'Lyric line ' + (i + 1)}`).join('\n');
 
 const FIXTURES = {
     'Lemon': [
@@ -45,6 +53,10 @@ const FIXTURES = {
         entry(41, 'Breaks', 'Tester', 'Test', 120,
             '[ar:Tester]\n[offset:+500]\n[00:10.00][01:00.00]Chorus line\n[00:20.00]Verse line\n[00:30.00]\n[00:40.00]After the break'),
     ],
+    // The song on screen when the page opens
+    'Song 1 of Favorites': [
+        entry(61, 'Song 1 of Favorites', 'Artist A', 'Test', 200, LONG_LINE),
+    ],
 };
 
 (async () => {
@@ -53,7 +65,7 @@ const FIXTURES = {
     async function open(opts = {}) {
         const phone = !!opts.phone;
         const ctx = await b.newContext({
-            viewport: phone ? { width: 390, height: 844 } : { width: 1440, height: 900 },
+            viewport: opts.viewport || (phone ? { width: 390, height: 844 } : { width: 1440, height: 900 }),
             isMobile: phone, hasTouch: phone, storageState: L.state('mid'),
         });
         const p = await ctx.newPage();
@@ -219,6 +231,44 @@ const FIXTURES = {
         check('D an instrumental break leaves nothing lit', t.inBreak === null && t.after === 'After the break', t);
         check('D a line with two timestamps lights at the second one too', t.chorus2 === 'Chorus line', t);
         check('D errors', p.__errs.length === 0, p.__errs);
+        await ctx.close();
+    }
+
+    // E and F: how the phone shows them
+    for (const vp of [{ width: 375, height: 667 }, { width: 390, height: 844 }]) {
+        const tag = `${vp.width}x${vp.height}`;
+        const { ctx, p } = await open({ phone: true, viewport: vp });
+        // The song on screen, playing, with a long line among its lyrics
+        await p.evaluate(async () => {
+            window.__t = 10; window.__d = 200; ytPlayer._s = 1;
+            await loadLyricsForSong(songsData[currentSongIndex], 200);
+            updateSleeveProgress();
+        });
+        await p.tap('#mDockInfo'); await p.waitForTimeout(900);
+        // The long line is the sung one
+        await p.evaluate(() => { window.__t = 10; updateActiveLyric(); });
+        await p.waitForTimeout(900);
+        const s = await p.evaluate(() => {
+            const r = (e) => { if (!e) return null; const b = e.getBoundingClientRect(); return { l: b.left, t: b.top, r: b.right, b: b.bottom, w: b.width, h: b.height }; };
+            const chip = document.getElementById('mLyricsExpand');
+            const active = document.querySelector('#sleeveLyrics .lyrics-line.active');
+            // The text's own box, not the line's padding
+            const range = document.createRange();
+            if (active) range.selectNodeContents(active);
+            const rects = active ? [...range.getClientRects()].map(x => ({ l: x.left, t: x.top, r: x.right, b: x.bottom })) : [];
+            return { open: document.body.classList.contains('m-np-open'), chip: r(chip), active: active && active.textContent.slice(0, 20), rects };
+        });
+        const hit = s.chip && s.chip.w > 0 && s.rects.some(x => x.l < s.chip.r && x.r > s.chip.l && x.t < s.chip.b && x.b > s.chip.t);
+        check(`E ${tag}: the lyrics preview's expand chip stays clear of the sung line's text`, s.open && s.chip && s.chip.w > 0 && s.rects.length && !hit, s);
+
+        await p.tap('#mLyricsExpand'); await p.waitForTimeout(700);
+        const c = await p.evaluate(() => {
+            const h = (id) => { const e = document.getElementById(id); const b = e.getBoundingClientRect(); return { h: Math.round(b.height), w: Math.round(b.width), d: getComputedStyle(e).display }; };
+            return { full: document.body.classList.contains('m-lyrics-open'), value: h('lyricsOffsetValue'), minus: h('lyricsOffsetMinus') };
+        });
+        check(`F ${tag}: full-screen lyrics: the "0s" chip is as tall as the − button beside it`,
+            c.full && c.value.d !== 'none' && Math.abs(c.value.h - c.minus.h) <= 2, c);
+        check(`E/F ${tag}: errors`, p.__errs.length === 0, p.__errs);
         await ctx.close();
     }
 

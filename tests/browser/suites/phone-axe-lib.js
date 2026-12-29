@@ -1,12 +1,10 @@
-// Helpers for v11-a11y-axe. (Copied from the session scratchpad. Only the
-// plumbing changed: base URL, saved logins, the screenshot folder and the
-// axe-core path come from ../lib.js and node_modules.)
+// Helpers for phone-axe.
 const fs = require('fs');
 const path = require('path');
 const Lib = require('../lib');
 const APP = Lib.APP;
 const SP = Lib.ROOT;
-const SHOTS = path.dirname(Lib.shot('v11-a11y', 'x'));
+const SHOTS = path.dirname(Lib.shot('phone-axe', 'x'));
 fs.mkdirSync(SHOTS, { recursive: true });
 const YT = [
     { videoId: 'aaaaaaaaaa1', title: 'Band One - First Find', channel: 'Band One', thumbnail: '' },
