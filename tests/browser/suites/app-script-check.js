@@ -9,8 +9,9 @@
 //    worker to keep it; the worker keeps what the stored page names even
 //    when the page asking names something else (the stored page is what an
 //    offline start runs), and keeps it last, so of each file the stored
-//    page's copy is the one that stays; offline, the app starts from the
-//    copies
+//    page's copy is the one that stays; the stylesheet (/css/styles.css,
+//    AppStylesController), joined and answered the same way, is kept the
+//    same way; offline, the app starts from the copies
 const { execFileSync } = require('child_process');
 const fs = require('fs');
 const path = require('path');
@@ -105,7 +106,7 @@ const APP_FUNCTIONS = ['switchSong', 'toggleMusic', 'isPlayerReady', 'checkSpoti
 
         if (!controlled) {
             // The rest is about the worker
-            for (const n of [2, 3, 4, 5, 6]) check(`B${n} (not run: no service worker took control)`, false);
+            for (const n of [2, 3, 4, 5, 6, 7]) check(`B${n} (not run: no service worker took control)`, false);
         } else {
             // Another build's address, as a page from before or after a deploy
             // meets this server: answered, never kept
@@ -165,35 +166,54 @@ const APP_FUNCTIONS = ['switchSong', 'toggleMusic', 'isPlayerReady', 'checkSpoti
 
             // Asked by another build's page to keep its files, the worker keeps
             // them, then the stored page's, so of each file the stored page's
-            // copy stays: here a stand-in for its styles, which only a fresh
-            // copy after the other build's can replace
-            const css = await p.evaluate(async () => {
+            // copy stays: here a stand-in for one of them (a file in public/,
+            // which the server gives for any ?v=), which only a fresh copy
+            // after the other build's can replace
+            const debug = await p.evaluate(async () => {
                 const runtime = await caches.open((await caches.keys()).find((n) => n.startsWith('runtime-')));
-                const key = (await runtime.keys()).find((k) => new URL(k.url).pathname === '/css/styles.css');
+                const key = (await runtime.keys()).find((k) => new URL(k.url).pathname === '/js/player-debug.js');
                 if (!key) return null;
-                await runtime.put(key, new Response('/* stand-in */', { headers: { 'Content-Type': 'text/css', 'X-Stand-In': '1' } }));
-                navigator.serviceWorker.controller.postMessage({ type: 'keep-app', urls: [location.origin + '/css/styles.css?v=1'] });
+                await runtime.put(key, new Response('/* stand-in */', { headers: { 'Content-Type': 'text/javascript', 'X-Stand-In': '1' } }));
+                navigator.serviceWorker.controller.postMessage({ type: 'keep-app', urls: [location.origin + '/js/player-debug.js?v=1'] });
                 return new URL(key.url).search;
             });
-            const styles = () => p.evaluate(async () => {
+            const copies = () => p.evaluate(async () => {
                 const runtime = await caches.open((await caches.keys()).find((n) => n.startsWith('runtime-')));
                 const out = [];
                 for (const key of await runtime.keys()) {
                     const u = new URL(key.url);
-                    if (u.pathname === '/css/styles.css') out.push({ v: u.search, standIn: (await runtime.match(key)).headers.get('X-Stand-In') === '1' });
+                    if (u.pathname === '/js/player-debug.js') out.push({ v: u.search, standIn: (await runtime.match(key)).headers.get('X-Stand-In') === '1' });
                 }
                 return out;
             });
-            const stored = (x) => x.length === 1 && x[0].v === css && !x[0].standIn;
-            let st = await styles();
+            const stored = (x) => x.length === 1 && x[0].v === debug && !x[0].standIn;
+            let st = await copies();
             for (let i = 0; i < 40 && !stored(st); i++) {
                 await p.waitForTimeout(250);
-                st = await styles();
+                st = await copies();
             }
             check('B5 asked by another build\'s page, the worker keeps the stored page\'s files last: of each, the stored page\'s copy stays',
-                !!css && css !== '?v=1' && stored(st), { css, styles: st });
+                !!debug && debug !== '?v=1' && stored(st), { debug, copies: st });
 
-            // Offline: the page and its script come from the worker's copies
+            // The stylesheet is joined and answered like the script: another
+            // build's address is answered, and neither a fetch nor a page
+            // asking for it to be kept leaves a copy under it
+            const sheet = await p.evaluate(async () => {
+                const r = await fetch('/css/styles.css?v=1');
+                const got = { ok: r.ok, cache: r.headers.get('Cache-Control'), length: (await r.text()).length };
+                navigator.serviceWorker.controller.postMessage({ type: 'keep-app', urls: [location.origin + '/css/styles.css?v=1'] });
+                return got;
+            });
+            await p.waitForTimeout(1500);
+            const sheets = await p.evaluate(async () => {
+                const runtime = await caches.open((await caches.keys()).find((n) => n.startsWith('runtime-')));
+                return (await runtime.keys()).map((k) => new URL(k.url)).filter((u) => u.pathname === '/css/styles.css').map((u) => u.search);
+            });
+            check('B6 the stylesheet the same: another build\'s address is answered, marked no-store, and only this build\'s copy is kept',
+                sheet.ok && sheet.length > 100000 && /no-store/.test(sheet.cache || '') && sheets.length === 1 && sheets[0] === '?v=' + build, { sheet, sheets, build });
+
+            // Offline: the page, its script and its styles come from the
+            // worker's copies
             p.__errs.length = 0;
             await ctx.setOffline(true);
             await p.reload().catch(() => {}); await p.waitForLoadState('load').catch(() => {});
@@ -202,10 +222,11 @@ const APP_FUNCTIONS = ['switchSong', 'toggleMusic', 'isPlayerReady', 'checkSpoti
                 online: navigator.onLine,
                 build: (document.querySelector('meta[name="app-build"]') || {}).content,
                 songs: typeof songsData !== 'undefined' && Array.isArray(songsData) ? songsData.length : -1,
+                rules: Array.from(document.styleSheets).filter((s) => /\/css\/styles\.css/.test(s.href || '')).map((s) => s.cssRules.length).join(),
             })).catch((e) => ({ error: e.message }));
             const runs = await ran(p).catch(() => false);
-            check('B6 offline, the app starts from the kept copies: this build\'s page, its script run, no errors',
-                offline.online === false && offline.build === build && offline.songs > 0 && runs && p.__errs.length === 0,
+            check('B7 offline, the app starts from the kept copies: this build\'s page and styles, its script run, no errors',
+                offline.online === false && offline.build === build && offline.songs > 0 && Number(offline.rules) > 1000 && runs && p.__errs.length === 0,
                 { offline, build, runs, errs: [...p.__errs] });
         }
         await ctx.setOffline(false);

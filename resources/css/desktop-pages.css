@@ -1,0 +1,1901 @@
+/* ---------- Step 4: a clean Home (the crate, #vinylCrateView) ----------
+   One rounded panel beside the sidebar: a greeting (the avatar menu, step
+   9, sits at its right: Stats and Settings live there), the first-run
+   card, "Jump back in" (one row
+   of song cards) and "Your playlists" (a grid of cover cards, then the New
+   playlist and Bring your music over tiles). The room's scenery, the
+   VINYLS crate, the marquee, the sleeve's record and badges, the old
+   toolbar's Search and + New (the sidebar has both) and its All / Local /
+   Spotify filter (the sidebar's chips; kept on Home only at 601-900px,
+   where the rail has none) all go. Same DOM as the phone's Home and
+   Library: everything here is html.dv2 only. */
+html.dv2 #vinylCrateView {
+    --dv-home-pad: clamp(20px, 2.4vw, 36px);
+    --dv-card-min: 164px;
+    --dv-card-gap: 8px;
+    --dv-card-pad: 12px;
+    --dv-cover-shadow: 0 8px 24px rgba(0, 0, 0, 0.32);
+    background: var(--dv-side-bg);
+}
+
+/* The phone dock's "Player" region (its dock is phone-only): the bar is the
+   desktop's one Player landmark */
+html.dv2 div[role="region"]:has(> #mDock) { display: none; }
+
+/* What goes */
+html.dv2 #vinylCrateView .room-bg,
+html.dv2 #vinylCrateView .greeting-text,
+html.dv2 #vinylCrateView .collection-stats,
+html.dv2 #vinylCrateView .collection-toolbar .new-playlist-btn,
+html.dv2 #vinylCrateView .conveyor-dupes,
+html.dv2 #vinylCrateView .record-card-vinyl,
+html.dv2 #vinylCrateView .cover-overlay,
+html.dv2 #vinylCrateView .cover-texture,
+html.dv2 #vinylCrateView .cover-badge,
+html.dv2 #vinylCrateView .cover-info,
+html.dv2 #vinylCrateView .cover-glow,
+html.dv2 #vinylCrateView .play-hint,
+html.dv2 #vinylCrateView .card-reflection,
+html.dv2 #vinylCrateView .playlist-edit-btn,
+html.dv2 #vinylCrateView #mFsBtn,
+html.dv2 #vinylCrateView #mAvatarBtn { display: none; }
+html.dv2 #vinylCrateView .record-card::after { content: none; display: none; }
+
+/* The panel: the page's own scroller */
+html.dv2 #vinylCrateView .room-content {
+    position: absolute;
+    inset: 8px;
+    width: auto;
+    height: auto;
+    display: block;
+    padding: 0;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: linear-gradient(180deg, color-mix(in srgb, var(--surface-hi) 55%, var(--ink)) 0, var(--dv-panel) 300px);
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-gutter: stable;
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in srgb, var(--cream) 16%, transparent) transparent;
+    -webkit-mask-image: none;
+            mask-image: none;
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+}
+
+html.dv2 #vinylCrateView .room-center {
+    container-type: inline-size;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+        "head"
+        "hint"
+        "recent"
+        "shelf";
+    align-items: center;
+    align-content: start;
+    row-gap: 0;
+    width: auto;
+    max-width: 1880px;
+    height: auto;
+    min-width: 0;
+    flex: none;
+    margin: 0 auto;
+    padding: 14px var(--dv-home-pad) 48px; /* the greeting on the avatar's line */
+    overflow: visible;
+}
+html.dv2 #vinylCrateView .collection-toolbar { display: contents; }
+
+/* ---- Greeting (the phone's #mGreeting: Good morning / afternoon / evening) */
+html.dv2 #vinylCrateView #mHomeHead {
+    grid-area: head;
+    display: flex;
+    align-items: center;
+    min-width: 0;
+    margin: 0;
+    padding: 0 48px 0 0; /* clear of the avatar */
+    background: none;
+}
+html.dv2 #vinylCrateView #mGreeting {
+    margin: 0;
+    font-family: var(--display);
+    font-weight: 700;
+    line-height: 1.15;
+    letter-spacing: -0.02em;
+    color: var(--cream);
+    overflow: hidden;
+}
+
+/* ---- Section headings */
+html.dv2 #vinylCrateView .recent-songs-label {
+    margin: 0 0 8px;
+    padding: 0;
+    font-family: var(--display);
+    font-weight: 700;
+    line-height: 1.3;
+    letter-spacing: -0.01em;
+    text-transform: none;
+    color: var(--cream);
+}
+
+/* ---- Card grids: the same columns for both; the cards' own padding is
+   the gutter, so the grids reach out by it and the covers line up with
+   the headings */
+html.dv2 #vinylCrateView .recent-songs-track,
+html.dv2 #vinylCrateView .conveyor-rows,
+html.dv2 #vinylCrateView .records-conveyor.is-static .conveyor-rows {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(var(--dv-card-min), 1fr));
+    gap: var(--dv-card-gap);
+    margin: 0 calc(-1 * var(--dv-card-pad));
+    padding: 0;
+    overflow: visible;
+}
+
+/* ---- Jump back in: one row (fitRecentSongsRow hides what would wrap) */
+html.dv2 #vinylCrateView .recent-songs {
+    grid-area: recent;
+    display: block;
+    width: auto;
+}
+html.dv2 #vinylCrateView .recent-songs.hidden { display: none; }
+html.dv2 #vinylCrateView .recent-song,
+html.dv2 #vinylCrateView .record-card,
+html.dv2 #vinylCrateView .crate-new-tile {
+    position: relative;
+    min-width: 0;
+    width: auto;
+    height: auto;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: flex-start;
+    gap: 0;
+    margin: 0;
+    padding: var(--dv-card-pad);
+    border: 0;
+    border-radius: 10px;
+    background: transparent;
+    box-shadow: none;
+    color: var(--cream);
+    font-family: inherit;
+    text-align: left;
+    transform: none;
+    animation: none;
+    cursor: pointer;
+    transition: background-color 0.2s ease;
+}
+html.dv2 #vinylCrateView .recent-song[hidden] { display: none; }
+html.dv2 #vinylCrateView .recent-song:hover,
+html.dv2 #vinylCrateView .record-card:hover,
+html.dv2 #vinylCrateView .crate-new-tile:hover {
+    background: var(--dv-hover);
+    transform: none;
+}
+html.dv2 #vinylCrateView .recent-song-art {
+    position: relative;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 1;
+    border-radius: 8px;
+    overflow: hidden;
+    background: var(--sleeve);
+    box-shadow: var(--dv-cover-shadow);
+    transform: none;
+}
+html.dv2 #vinylCrateView .recent-song:hover .recent-song-art { transform: none; box-shadow: var(--dv-cover-shadow); }
+html.dv2 #vinylCrateView .recent-song-cover { width: 100%; height: 100%; object-fit: cover; }
+html.dv2 #vinylCrateView .recent-song > * { grid-row: auto; align-self: auto; }
+html.dv2 #vinylCrateView .recent-song-cover-empty {
+    display: grid;
+    place-items: center;
+    color: var(--cream-40);
+}
+html.dv2 #vinylCrateView .recent-song-cover-empty svg { width: 40px; height: 40px; }
+/* Play on hover (and on keyboard focus) */
+html.dv2 #vinylCrateView .recent-song-play {
+    inset: auto 8px 8px auto;
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    background: var(--amber);
+    color: var(--on-amber);
+    box-shadow: 0 8px 18px rgba(0, 0, 0, 0.4);
+    opacity: 0;
+    transform: translateY(8px);
+    transition: opacity 0.2s ease, transform 0.2s ease, background-color 0.15s ease;
+}
+html.dv2 #vinylCrateView .recent-song-play svg { width: 18px; height: 18px; margin-left: 2px; }
+html.dv2 #vinylCrateView .recent-song:hover .recent-song-play,
+html.dv2 #vinylCrateView .recent-song:focus-visible .recent-song-play { opacity: 1; transform: none; }
+html.dv2 #vinylCrateView .recent-song-play:hover { background: var(--amber-hi); }
+html.dv2 #vinylCrateView .recent-song-title {
+    margin-top: 10px;
+    font-size: 0.92rem;
+    font-weight: 600;
+    line-height: 1.3;
+    color: var(--cream);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+html.dv2 #vinylCrateView .recent-song-artist {
+    margin-top: 3px;
+    font-size: 0.8rem;
+    line-height: 1.3;
+    color: var(--cream-60);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* YouTube hqdefault/sddefault thumbnails are 4:3 with letterbox bars: crop to the picture */
+html.dv2 #vinylCrateView img[src*="hqdefault"],
+html.dv2 #vinylCrateView img[src*="sddefault"] { transform: scale(1.3334); }
+
+/* ---- Your playlists: a grid in creation order */
+html.dv2 #vinylCrateView .crate-shelf {
+    grid-area: shelf;
+    display: block;
+    width: auto;
+}
+html.dv2 #vinylCrateView .records-conveyor,
+html.dv2 #vinylCrateView .records-conveyor.is-static {
+    width: auto;
+    max-width: none;
+    margin: 0;
+    -webkit-mask-image: none;
+            mask-image: none;
+}
+html.dv2 #vinylCrateView .conveyor-row,
+html.dv2 #vinylCrateView .conveyor-track { display: contents; }
+html.dv2 #vinylCrateView .conveyor-row .conveyor-track { animation: none; }
+html.dv2 #vinylCrateView .record-card { order: var(--ord, 0); }
+html.dv2 #vinylCrateView .record-card.pulling,
+html.dv2 #vinylCrateView .record-card.now-playing { animation: none; transform: none; }
+
+/* The cover: square, on the playlist's colour */
+html.dv2 #vinylCrateView .record-card-cover {
+    width: 100%;
+    height: auto;
+    aspect-ratio: 1;
+    border-radius: 8px;
+    overflow: hidden;
+    background: var(--sleeve);
+    box-shadow: var(--dv-cover-shadow);
+    outline: none;
+    transform: none;
+    transition: none;
+}
+html.dv2 #vinylCrateView .record-card:hover .record-card-cover,
+html.dv2 #vinylCrateView .record-card.now-playing .record-card-cover,
+html.dv2 #vinylCrateView .record-card.now-playing.is-empty .record-card-cover { box-shadow: var(--dv-cover-shadow); }
+html.dv2 #vinylCrateView .record-card-cover::after {
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--cream) 8%, transparent);
+}
+html.dv2 #vinylCrateView .cover-art { width: 100%; height: 100%; }
+/* No cover yet: a note on the playlist's colour */
+html.dv2 #vinylCrateView .cover-art::before { content: none; }
+html.dv2 #vinylCrateView .cover-art:not(:has(img.cover-main))::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    margin: auto;
+    width: 30%;
+    height: 30%;
+    transform: none;
+    border-radius: 0;
+    box-shadow: none;
+    background: color-mix(in srgb, #fff 70%, transparent);
+    -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 18V5l10-2v13'/%3E%3Ccircle cx='6' cy='18' r='3'/%3E%3Ccircle cx='16' cy='16' r='3'/%3E%3C/svg%3E") center / contain no-repeat;
+            mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 18V5l10-2v13'/%3E%3Ccircle cx='6' cy='18' r='3'/%3E%3Ccircle cx='16' cy='16' r='3'/%3E%3C/svg%3E") center / contain no-repeat;
+    pointer-events: none;
+}
+
+/* Name, song count and the edit button (the phone's caption, which
+   renames and counts keep in step) */
+html.dv2 #vinylCrateView .record-card .card-caption {
+    display: flex;
+    align-items: flex-start;
+    gap: 4px;
+    padding: 10px 0 0;
+}
+html.dv2 #vinylCrateView .card-caption-text {
+    flex: 1 1 auto;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+}
+html.dv2 #vinylCrateView .card-caption-title {
+    font-size: 0.92rem;
+    font-weight: 600;
+    line-height: 1.3;
+    color: var(--cream);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+html.dv2 #vinylCrateView .card-caption-meta {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    font-size: 0.8rem;
+    line-height: 1.3;
+    color: var(--cream-60);
+    white-space: nowrap;
+}
+/* The edit button sits on the cover's corner, so names get the full width */
+html.dv2 #vinylCrateView .card-more {
+    position: absolute;
+    top: calc(var(--dv-card-pad) + 8px);
+    right: calc(var(--dv-card-pad) + 8px);
+    z-index: 4;
+    width: 32px;
+    height: 32px;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    place-items: center;
+    border: 0;
+    border-radius: 50%;
+    background: color-mix(in srgb, #000 55%, transparent);
+    color: #fff;
+    cursor: pointer;
+    opacity: 0;
+    transition: opacity 0.15s ease, background-color 0.15s ease, color 0.15s ease;
+}
+html.dv2 #vinylCrateView .record-card:hover .card-more,
+html.dv2 #vinylCrateView .record-card:focus-within .card-more { opacity: 1; }
+html.dv2 #vinylCrateView .card-more:hover { background: color-mix(in srgb, #000 75%, transparent); }
+@media (hover: none) {
+    html.dv2 #vinylCrateView .card-more { opacity: 1; }
+}
+
+/* The playing playlist: amber name and moving bars, as in the sidebar
+   (an empty playlist is never marked) */
+html.dv2 #vinylCrateView .card-eq { display: none; }
+html.dv2 #vinylCrateView .record-card.now-playing:not(.is-empty) .card-caption-title { color: var(--amber); }
+html.dv2 #vinylCrateView .record-card.now-playing:not(.is-empty) .card-eq {
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: flex-end;
+    gap: 2px;
+    width: 11px;
+    height: 10px;
+}
+html.dv2 #vinylCrateView .card-eq i {
+    display: block;
+    width: 2.5px;
+    height: 100%;
+    border-radius: 1px;
+    background: var(--amber);
+    transform-origin: bottom;
+    transform: scaleY(0.4);
+}
+html.dv2 #vinylCrateView .card-eq i:nth-child(2) { transform: scaleY(0.75); }
+html.dv2 #vinylCrateView .card-eq i:nth-child(3) { transform: scaleY(0.55); }
+html.dv2 body.m-playing #vinylCrateView .record-card.now-playing .card-eq i { animation: mEqBar 900ms ease-in-out infinite alternate; }
+html.dv2 body.m-playing #vinylCrateView .record-card.now-playing .card-eq i:nth-child(2) { animation-delay: -300ms; }
+html.dv2 body.m-playing #vinylCrateView .record-card.now-playing .card-eq i:nth-child(3) { animation-delay: -600ms; }
+
+/* ---- New playlist / Bring your music over: cards with a dashed cover */
+html.dv2 #vinylCrateView .crate-new-tile {
+    order: 100000;
+    aspect-ratio: auto;
+    font-size: inherit;
+    line-height: inherit;
+}
+html.dv2 #vinylCrateView .crate-new-tile-icon {
+    width: 100%;
+    height: auto;
+    aspect-ratio: 1;
+    display: grid;
+    place-items: center;
+    border: 1.5px dashed color-mix(in srgb, var(--cream) 22%, transparent);
+    border-radius: 8px;
+    background: color-mix(in srgb, var(--cream) 3%, transparent);
+    color: var(--cream-60);
+    font-size: 2.25rem;
+    font-weight: 300;
+    line-height: 1;
+    transition: border-color 0.2s ease, color 0.2s ease;
+}
+html.dv2 #vinylCrateView .crate-new-tile-icon svg { width: 30px; height: 30px; }
+html.dv2 #vinylCrateView .crate-new-tile:hover .crate-new-tile-icon {
+    border-color: color-mix(in srgb, var(--cream) 42%, transparent);
+    color: var(--cream);
+}
+html.dv2 #vinylCrateView .crate-new-tile-label,
+html.dv2 #vinylCrateView .crate-bring-tile .crate-new-tile-label {
+    padding: 10px 0 0;
+    font-size: 0.92rem;
+    font-weight: 600;
+    line-height: 1.3;
+    text-align: left;
+    color: var(--cream);
+}
+
+/* ---- First run: no songs anywhere yet */
+html.dv2 #vinylCrateView .crate-empty-hint {
+    grid-area: hint;
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    margin-top: 24px;
+    padding: 20px 24px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: linear-gradient(120deg, color-mix(in srgb, var(--amber) 14%, var(--dv-panel)), var(--dv-panel) 70%);
+}
+html.dv2 #vinylCrateView .crate-empty-disc {
+    width: 56px;
+    height: 56px;
+    flex: none;
+    border-radius: 50%;
+    background:
+        radial-gradient(circle, var(--ink) 0 3px, var(--amber) 3.5px 11px, transparent 11.5px),
+        repeating-radial-gradient(circle, #151515 0 1px, #0e0e0e 1px 3px);
+    box-shadow: 0 0 0 1px var(--line), 0 6px 16px rgba(0, 0, 0, 0.35);
+}
+html.dv2 #vinylCrateView .crate-empty-copy { flex: 1; min-width: 0; }
+html.dv2 #vinylCrateView .crate-empty-title {
+    margin: 0 0 4px;
+    font-family: var(--display);
+    font-size: 1.15rem;
+    font-weight: 700;
+    color: var(--cream);
+}
+html.dv2 #vinylCrateView .crate-empty-text {
+    margin: 0;
+    font-size: 0.88rem;
+    line-height: 1.45;
+    color: var(--cream-60);
+}
+html.dv2 #vinylCrateView .crate-empty-actions { flex: none; display: flex; gap: 8px; }
+html.dv2 #vinylCrateView .crate-empty-actions button {
+    height: 38px;
+    padding: 0 18px;
+    border: 1px solid color-mix(in srgb, var(--cream) 30%, transparent);
+    border-radius: 999px;
+    background: transparent;
+    color: var(--cream);
+    font: 600 0.86rem/1 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.15s ease;
+}
+html.dv2 #vinylCrateView .crate-empty-actions button:hover { border-color: var(--cream); background: var(--dv-hover); }
+html.dv2 #vinylCrateView .crate-empty-actions button.is-primary {
+    border-color: transparent;
+    background: var(--amber);
+    color: var(--on-amber);
+}
+html.dv2 #vinylCrateView .crate-empty-actions button.is-primary:hover { background: var(--amber-hi); transform: scale(1.03); }
+
+/* All / Local / Spotify (the sidebar's chips, or Home's own at 601-900px)
+   hide the other source's cards, as everywhere */
+html.dv2 #vinylCrateView #roomCenter[data-active-source="user"] .record-card[data-source="spotify"],
+html.dv2 #vinylCrateView #roomCenter[data-active-source="spotify"] .record-card[data-source="user"] { display: none; }
+
+/* Filtered to a source with no playlists: say so before the tiles */
+html.dv2 #vinylCrateView #roomCenter[data-active-source="user"] .conveyor-rows:not(:has(.record-card[data-source="user"]))::before,
+html.dv2 #vinylCrateView #roomCenter[data-active-source="spotify"] .conveyor-rows:not(:has(.record-card[data-source="spotify"]))::before {
+    order: -1;
+    grid-column: 1 / -1;
+    padding: 4px var(--dv-card-pad) 0;
+    font-size: 0.9rem;
+    color: var(--cream-60);
+}
+html.dv2 #vinylCrateView #roomCenter[data-active-source="user"] .conveyor-rows:not(:has(.record-card[data-source="user"]))::before { content: 'No local playlists yet.'; }
+html.dv2 #vinylCrateView #roomCenter[data-active-source="spotify"] .conveyor-rows:not(:has(.record-card[data-source="spotify"]))::before { content: 'No Spotify playlists yet.'; }
+
+/* ---- All / Local / Spotify: the sidebar's chips, except on the rail */
+html.dv2 #vinylCrateView .source-filter { display: none; }
+
+/* ---- Focus */
+html.dv2 #vinylCrateView .recent-song:focus-visible,
+html.dv2 #vinylCrateView .crate-new-tile:focus-visible {
+    outline: 2px solid var(--amber);
+    outline-offset: 0;
+    border-radius: 10px;
+}
+html.dv2 #vinylCrateView .record-card-cover:focus-visible,
+html.dv2 #vinylCrateView .card-more:focus-visible,
+html.dv2 #vinylCrateView .collection-toolbar button:focus-visible,
+html.dv2 #vinylCrateView .crate-empty-actions button:focus-visible {
+    outline: 2px solid var(--amber);
+    outline-offset: 2px;
+}
+
+/* ---- 601-900px (beside the icon rail): smaller cards, the filter on Home */
+@media (max-width: 900px) {
+    html.dv2 #vinylCrateView { --dv-card-min: 136px; --dv-home-pad: 20px; }
+    html.dv2 #vinylCrateView .source-filter {
+        grid-area: shelf;
+        justify-self: end;
+        align-self: start;
+        z-index: 1;
+        display: flex;
+        gap: 6px;
+        margin: 28px 0 0;
+        padding: 0;
+        border: 0;
+        background: none;
+    }
+    html.dv2 #vinylCrateView .source-filter-btn,
+    html.dv2 #vinylCrateView .source-filter-btn[data-source-filter="spotify"].active {
+        height: 30px;
+        padding: 0 12px;
+        border-radius: 999px;
+        background: color-mix(in srgb, var(--cream) 8%, transparent);
+        color: var(--cream);
+        font: 500 0.78rem/1 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+        letter-spacing: 0;
+        text-transform: none;
+        transition: background-color 0.15s ease;
+    }
+    html.dv2 #vinylCrateView .source-filter-btn:hover { background: color-mix(in srgb, var(--cream) 14%, transparent); }
+    html.dv2 #vinylCrateView .source-filter-btn.active,
+    html.dv2 #vinylCrateView .source-filter-btn[data-source-filter="spotify"].active { background: var(--cream); color: var(--ink); }
+    html.dv2 #vinylCrateView .source-filter-btn:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
+    html.dv2 #vinylCrateView .crate-empty-hint { flex-wrap: wrap; }
+    html.dv2 #vinylCrateView .crate-empty-copy { flex-basis: calc(100% - 76px); }
+    html.dv2 #vinylCrateView .crate-empty-actions { margin-left: 76px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    html.dv2 #vinylCrateView .recent-song,
+    html.dv2 #vinylCrateView .record-card,
+    html.dv2 #vinylCrateView .crate-new-tile,
+    html.dv2 #vinylCrateView .crate-new-tile-icon,
+    html.dv2 #vinylCrateView .card-more,
+    html.dv2 #vinylCrateView .collection-toolbar button,
+    html.dv2 #vinylCrateView .crate-empty-actions button { transition: none; }
+    html.dv2 #vinylCrateView .recent-song-play { transition: none; transform: none; }
+    html.dv2 #vinylCrateView .crate-empty-actions button.is-primary:hover { transform: none; }
+    html.dv2 body.m-playing #vinylCrateView .record-card.now-playing .card-eq i { animation: none; }
+}
+
+/* ---------- Step 5: the playlist page (the player view, #musicPlayerView) ----------
+   Opening a playlist shows one full-width page beside the sidebar: a
+   header (a big cover, "Playlist", the name, the count and, when every
+   song's length is known, the total; a round Play, shuffle, ⋯ and "Find in
+   these songs") over a table of songs: #, cover, title and artist, album
+   and length when the library has them, then ♥ and ⋯ (shown on hover or
+   focus; a liked ♥ always). The playing row shows the bars in the # column,
+   only on the playing list. The turntable (.music-main) leaves this page:
+   it shows instead, full width, in deck mode (#musicPlayerView.dv-deck,
+   the bar's turntable and lyrics buttons). The phone's playlist screen
+   uses the same DOM; everything here is html.dv2 only. */
+html.dv2 #musicPlayerView { background: var(--dv-side-bg); }
+html.dv2 #musicPlayerView:not(.dv-deck) .music-main { display: none; }
+html.dv2 #musicPlayerView.dv-deck #musicSidebar { display: none; }
+
+html.dv2 #musicSidebar {
+    /* The song table's columns: drag handle, #, cover, title (+ artist
+       under it), [album], [length], ♥, ⋯, remove */
+    --dv-cols: 16px 32px 40px minmax(0, 1fr) 32px 32px 28px;
+    --dv-a1: "grab num art title  fav more del";
+    --dv-a2: "grab num art artist fav more del";
+    --dv-page-pad: clamp(16px, 2.2vw, 32px);
+    flex: 1 1 auto;
+    width: auto !important; /* (the old resizable sidebar's inline width) */
+    min-width: 0;
+    max-width: none;
+    margin: 8px;
+    padding: 0 0 40px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: var(--dv-panel);
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-gutter: stable;
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in srgb, var(--cream) 16%, transparent) transparent;
+    transition: none;
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+}
+html.dv2 #musicSidebar.dv-has-album {
+    --dv-cols: 16px 32px 40px minmax(0, 4fr) minmax(0, 3fr) 32px 32px 28px;
+    --dv-a1: "grab num art title  album fav more del";
+    --dv-a2: "grab num art artist album fav more del";
+}
+html.dv2 #musicSidebar.dv-has-dur {
+    --dv-cols: 16px 32px 40px minmax(0, 1fr) 56px 32px 32px 28px;
+    --dv-a1: "grab num art title  dur fav more del";
+    --dv-a2: "grab num art artist dur fav more del";
+}
+html.dv2 #musicSidebar.dv-has-album.dv-has-dur {
+    --dv-cols: 16px 32px 40px minmax(0, 4fr) minmax(0, 3fr) 56px 32px 32px 28px;
+    --dv-a1: "grab num art title  album dur fav more del";
+    --dv-a2: "grab num art artist album dur fav more del";
+}
+html.dv2 #musicSidebar .sidebar-resize-handle,
+html.dv2 #musicSidebar .sidebar-collapse-btn { display: none; }
+
+/* ---- The header ---- */
+html.dv2 #musicSidebar .sidebar-header-area {
+    display: grid;
+    grid-template-columns: auto auto auto auto minmax(0, 1fr) minmax(150px, 280px);
+    grid-template-areas:
+        "head head    head head head head"
+        "play shuffle more done .    find"
+        "note note    note note note note";
+    align-items: center;
+    column-gap: 8px;
+    height: auto;
+    margin: 0;
+    padding: calc(var(--dv-page-pad) + 8px) var(--dv-page-pad) 20px;
+    border: 0;
+    opacity: 1;
+    background: linear-gradient(180deg,
+        color-mix(in srgb, var(--dv-pl-color, #d4a574) 40%, var(--dv-panel)) 0,
+        color-mix(in srgb, var(--dv-pl-color, #d4a574) 14%, var(--dv-panel)) 72%,
+        var(--dv-panel) 100%);
+    transition: none;
+}
+/* The old header's title, count and icon circles: the page header and
+   the ⋯ menu have them now */
+html.dv2 #musicSidebar .sidebar-header-row,
+html.dv2 #musicSidebar .sidebar-track-count { display: none; }
+
+html.dv2 #dvPlHead {
+    grid-area: head;
+    display: flex;
+    align-items: flex-end;
+    gap: clamp(16px, 2vw, 28px);
+    min-width: 0;
+    margin-bottom: 24px;
+}
+html.dv2 #dvPlHead .dv-pl-cover {
+    flex: 0 0 auto;
+    width: clamp(120px, 15vw, 232px);
+    aspect-ratio: 1;
+    border-radius: 8px;
+    overflow: hidden;
+    background: color-mix(in srgb, var(--dv-pl-color, #d4a574) 70%, #000);
+    box-shadow: 0 8px 40px rgba(0, 0, 0, 0.5);
+}
+html.dv2 #dvPlHead .dv-pl-cover img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+html.dv2 #dvPlHead .dv-pl-cover-empty {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    height: 100%;
+    color: color-mix(in srgb, var(--cream) 80%, transparent);
+}
+html.dv2 #dvPlHead .dv-pl-cover-empty svg { width: 38%; height: 38%; }
+/* (its right padding keeps a long name clear of the avatar, step 9) */
+html.dv2 #dvPlHead .dv-pl-info { flex: 1 1 auto; min-width: 0; padding-right: 40px; }
+html.dv2 #dvPlHead .dv-pl-kicker {
+    margin: 0 0 6px;
+    font-weight: 600;
+    color: var(--cream);
+}
+html.dv2 #dvPlHead .dv-pl-name {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    overflow: hidden;
+    margin: 0;
+    font-family: var(--display);
+    font-size: clamp(2rem, 0.9rem + 3.4vw, 4.75rem);
+    font-weight: 800;
+    line-height: 1.04;
+    letter-spacing: -0.03em;
+    color: var(--cream);
+    overflow-wrap: anywhere;
+}
+html.dv2 #dvPlHead .dv-pl-meta {
+    margin: 12px 0 0;
+    color: color-mix(in srgb, var(--cream) 72%, transparent);
+}
+
+/* ---- The action row: a big round Play, shuffle, ⋯, Done, find ---- */
+html.dv2 #dvPlPlay {
+    grid-area: play;
+    justify-content: center;
+    width: 56px;
+    height: 56px;
+    margin: 0 8px 0 0;
+    padding: 0;
+    border-radius: 50%;
+    box-shadow: 0 8px 18px rgba(0, 0, 0, 0.3);
+}
+html.dv2 #dvPlPlay:hover:not(:disabled) { transform: scale(1.05); }
+html.dv2 #dvPlPlay svg { width: 22px; height: 22px; }
+html.dv2 #dvPlPlay .dv-pl-ic-play { margin-left: 3px; }
+/* The word stays for screen readers ("Play" / "Pause") */
+html.dv2 #dvPlPlay .dv-pl-play-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+    border: 0;
+}
+
+html.dv2 #musicSidebar .dv-pl-tool {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: none;
+    color: color-mix(in srgb, var(--cream) 70%, transparent);
+    cursor: pointer;
+    transition: color 0.15s ease, transform 0.15s ease;
+}
+html.dv2 #musicSidebar .dv-pl-tool:hover { color: var(--cream); transform: scale(1.05); }
+html.dv2 #musicSidebar .dv-pl-tool:focus-visible,
+html.dv2 #musicSidebar .dv-pl-menu button:focus-visible,
+html.dv2 #dvPlDone:focus-visible {
+    outline: 2px solid var(--amber);
+    outline-offset: 2px;
+}
+html.dv2 #dvPlShuffle { grid-area: shuffle; }
+html.dv2 #dvPlShuffle[aria-pressed="true"] { color: var(--amber); }
+html.dv2 #dvPlShuffle .dv-pl-dot {
+    position: absolute;
+    left: 50%;
+    bottom: 4px;
+    width: 4px;
+    height: 4px;
+    margin-left: -2px;
+    border-radius: 50%;
+    background: currentColor;
+    opacity: 0;
+}
+html.dv2 #dvPlShuffle[aria-pressed="true"] .dv-pl-dot { opacity: 1; }
+html.dv2 #dvPlShuffle[data-mode="smart"] .dv-pl-dot { box-shadow: 0 0 6px 1px rgba(var(--amber-rgb), 0.8); }
+
+html.dv2 #dvPlMoreWrap {
+    grid-area: more;
+    position: relative;
+    display: block;
+}
+html.dv2 #dvPlMore[aria-expanded="true"] { color: var(--cream); }
+html.dv2 #musicSidebar .dv-pl-menu {
+    position: absolute;
+    top: calc(100% + 6px);
+    left: 0;
+    z-index: 30;
+    min-width: 230px;
+    display: flex;
+    flex-direction: column;
+    padding: 6px;
+    border-radius: 12px;
+    background: var(--sleeve);
+    border: 1px solid var(--line);
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
+}
+html.dv2 #musicSidebar .dv-pl-menu[hidden],
+html.dv2 #musicSidebar .dv-pl-menu [hidden] { display: none; }
+html.dv2 #musicSidebar .dv-pl-menu button {
+    padding: 9px 12px;
+    border: 0;
+    border-radius: 8px;
+    background: none;
+    color: var(--cream);
+    font: 400 0.875rem/1.2 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    text-align: left;
+    white-space: nowrap;
+    cursor: pointer;
+}
+html.dv2 #musicSidebar .dv-pl-menu button:hover,
+html.dv2 #musicSidebar .dv-pl-menu button:focus-visible { background: var(--dv-hover); }
+html.dv2 #musicSidebar .dv-pl-menu button:disabled { opacity: 0.55; cursor: default; }
+html.dv2 #musicSidebar .dv-pl-menu-sep { height: 1px; margin: 4px 6px; background: var(--line); }
+html.dv2 #musicSidebar .dv-pl-menu .dv-pl-menu-danger { color: #f0a29a; }
+html.dv2 #musicSidebar .dv-pl-menu .dv-pl-menu-danger.is-armed {
+    background: rgba(200, 70, 60, 0.22);
+    color: #ffd3cc;
+    font-weight: 600;
+}
+
+html.dv2 #dvPlDone:not([hidden]) {
+    grid-area: done;
+    display: inline-flex;
+    align-items: center;
+    height: 34px;
+    margin-left: 4px;
+    padding: 0 16px;
+    border: 1px solid color-mix(in srgb, var(--cream) 40%, transparent);
+    border-radius: 999px;
+    background: none;
+    color: var(--cream);
+    font: 600 0.85rem/1 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    cursor: pointer;
+}
+html.dv2 #dvPlDone:hover { border-color: var(--cream); }
+
+html.dv2 #musicSidebar #mFilterInput {
+    grid-area: find;
+    justify-self: end;
+    width: 100%;
+    height: 36px;
+    margin: 0;
+    padding: 0 12px;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    background: color-mix(in srgb, var(--cream) 9%, transparent);
+    color: var(--cream);
+    font: 400 0.85rem/1 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+}
+html.dv2 #musicSidebar #mFilterInput::placeholder { color: color-mix(in srgb, var(--cream) 55%, transparent); }
+html.dv2 #musicSidebar #mFilterInput:focus {
+    border-color: color-mix(in srgb, var(--cream) 35%, transparent);
+    background: color-mix(in srgb, var(--cream) 12%, transparent);
+}
+html.dv2 #musicSidebar #mFilterInput:focus-visible { outline: 2px solid var(--amber); outline-offset: 1px; }
+/* "No songs here match …" (the phone's line, shown here too) */
+html.dv2 #musicSidebar #mFilterEmpty {
+    grid-area: note;
+    display: block;
+    margin: 16px 0 0;
+    font-size: 0.9rem;
+    color: color-mix(in srgb, var(--cream) 72%, transparent);
+}
+html.dv2 #musicSidebar #mFilterEmpty:empty { display: none; }
+/* An empty playlist or one still loading: nothing to find yet */
+html.dv2 #musicSidebar.m-pl-empty #mFilterInput,
+html.dv2 #musicSidebar.m-pl-loading #mFilterInput { display: none; }
+
+/* ---- The song table ---- */
+html.dv2 #dvPlCols,
+html.dv2 #musicSidebar #songList > .song-list-item:not(.discover-item):not(.radio-song-item) {
+    display: grid;
+    grid-template-columns: var(--dv-cols);
+    column-gap: 12px;
+    align-items: center;
+}
+html.dv2 #dvPlCols {
+    position: sticky;
+    z-index: 3;
+    grid-template-areas: var(--dv-a1);
+    margin: 0 var(--dv-page-pad) 8px;
+    padding: 8px 8px;
+    border-bottom: 1px solid var(--line);
+    background: var(--dv-panel);
+    color: color-mix(in srgb, var(--cream) 60%, transparent);
+}
+html.dv2 #dvPlCols .dv-col-num { grid-area: num; justify-self: center; }
+html.dv2 #dvPlCols .dv-col-title { grid-column: art-start / title-end; }
+html.dv2 #dvPlCols .dv-col-album { grid-area: album; display: none; }
+html.dv2 #dvPlCols .dv-col-dur { grid-area: dur; display: none; justify-self: end; }
+html.dv2 #dvPlCols .dv-col-dur svg { display: block; }
+html.dv2 #musicSidebar.dv-has-album .dv-col-album { display: block; }
+html.dv2 #musicSidebar.dv-has-dur .dv-col-dur { display: block; }
+html.dv2 #musicSidebar.m-pl-empty #dvPlCols,
+html.dv2 #musicSidebar.m-pl-loading #dvPlCols { display: none; }
+
+html.dv2 #musicSidebar .song-list {
+    gap: 0;
+    padding: 0 var(--dv-page-pad);
+}
+html.dv2 #musicSidebar #songList > .song-list-item:not(.discover-item):not(.radio-song-item) {
+    grid-template-rows: auto auto;
+    grid-template-areas: var(--dv-a1) var(--dv-a2);
+    row-gap: 1px;
+    min-height: 56px;
+    padding: 6px 8px;
+    border: 0;
+    border-radius: 6px;
+    background: none;
+    transition: background-color 0.12s ease;
+}
+/* (Find: rows that don't match go, as everywhere else) */
+html.dv2 #musicSidebar #songList > .song-list-item.m-filtered-out:not(.discover-item):not(.radio-song-item) { display: none; }
+html.dv2 #musicSidebar #songList > .song-list-item:hover,
+html.dv2 #musicSidebar #songList > .song-list-item:focus-within { background: var(--dv-hover); }
+html.dv2 #musicSidebar #songList > .song-list-item.active { background: color-mix(in srgb, var(--cream) 10%, transparent); }
+html.dv2 #musicSidebar #songList > .song-list-item:focus-visible {
+    outline: 2px solid var(--amber);
+    outline-offset: -2px;
+}
+html.dv2 #musicSidebar #songList .song-list-item button:focus-visible,
+html.dv2 #musicSidebar #songList .song-drag-handle:focus-visible {
+    outline: 2px solid var(--amber);
+    outline-offset: 1px;
+}
+
+/* Cells: the info block's title and artist become cells of their own */
+html.dv2 #musicSidebar #songList > .song-list-item:not(.discover-item):not(.radio-song-item) .song-list-info { display: contents; }
+html.dv2 #musicSidebar #songList .song-list-item .song-list-title {
+    grid-area: title;
+    align-self: end;
+    font-weight: 400;
+    color: var(--cream);
+}
+html.dv2 #musicSidebar #songList .song-list-item .song-list-artist {
+    grid-area: artist;
+    align-self: start;
+    margin: 0;
+    letter-spacing: 0;
+    text-transform: none;
+    color: color-mix(in srgb, var(--cream) 62%, transparent);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+html.dv2 #musicSidebar #songList > .song-list-item.active .song-list-title { color: var(--amber); }
+
+html.dv2 #musicSidebar #songList .song-list-item .song-list-vinyl {
+    grid-area: art;
+    width: 40px;
+    height: 40px;
+    border-radius: 4px;
+}
+html.dv2 #musicSidebar #songList .song-list-item .song-list-cover { border-radius: 4px; }
+
+html.dv2 #musicSidebar #songList .song-list-num {
+    grid-area: num;
+    justify-self: center;
+    font-weight: 400;
+    font-variant-numeric: tabular-nums;
+    color: color-mix(in srgb, var(--cream) 62%, transparent);
+}
+/* Hovering a row: its number turns into a play triangle */
+html.dv2 #musicSidebar:not(.dv-reordering) #songList > .song-list-item:not(.active):hover .song-list-num {
+    width: 14px;
+    height: 14px;
+    font-size: 0;
+    background: var(--cream);
+    -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6.4 5.6a1.1 1.1 0 0 1 1.68-.94l9.6 6.4a1.1 1.1 0 0 1 0 1.88l-9.6 6.4a1.1 1.1 0 0 1-1.68-.94z'/%3E%3C/svg%3E") center / contain no-repeat;
+            mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6.4 5.6a1.1 1.1 0 0 1 1.68-.94l9.6 6.4a1.1 1.1 0 0 1 0 1.88l-9.6 6.4a1.1 1.1 0 0 1-1.68-.94z'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+/* The playing row (only on the playing list): the bars instead of its
+   number, moving only while music plays */
+html.dv2 #musicSidebar #songList > .song-list-item.active .song-list-num { display: none; }
+html.dv2 #musicSidebar #songList > .song-list-item:not(.discover-item):not(.radio-song-item) .song-list-playing-indicator {
+    grid-area: num;
+    justify-self: center;
+    align-self: center;
+    height: 12px;
+    margin: 0;
+}
+html.dv2 #musicSidebar #songList .song-list-playing-indicator span { background: var(--amber); }
+html.dv2 body:not(.m-playing) #musicSidebar #songList .song-list-playing-indicator span { animation-play-state: paused; }
+
+html.dv2 #musicSidebar.dv-has-album #songList .song-list-album,
+html.dv2 #musicSidebar.dv-has-dur #songList .song-list-dur {
+    display: block;
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    color: color-mix(in srgb, var(--cream) 62%, transparent);
+}
+html.dv2 #musicSidebar #songList .song-list-album { grid-area: album; }
+html.dv2 #musicSidebar #songList .song-list-dur {
+    grid-area: dur;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+}
+
+/* ♥, ⋯ and remove: on hover or focus (a liked ♥ always) */
+html.dv2 #musicSidebar #songList .song-actions {
+    display: contents;
+    position: static;
+    opacity: 1;
+    pointer-events: auto;
+}
+html.dv2 #musicSidebar #songList .song-fav-btn,
+html.dv2 #musicSidebar #songList .song-send-btn,
+html.dv2 #musicSidebar #songList .song-delete-btn,
+html.dv2 #musicSidebar #songList .song-drag-handle {
+    justify-self: center;
+    opacity: 0;
+    transition: opacity 0.12s ease;
+}
+html.dv2 #musicSidebar #songList .song-fav-btn { grid-area: fav; width: 32px; height: 32px; }
+html.dv2 #musicSidebar #songList .song-fav-btn.is-fav { opacity: 1; color: var(--amber); }
+html.dv2 #musicSidebar #songList .song-send-btn,
+html.dv2 #musicSidebar #songList .song-delete-btn {
+    width: 28px;
+    height: 28px;
+    background: none;
+    color: color-mix(in srgb, var(--cream) 70%, transparent);
+    transform: none;
+}
+html.dv2 #musicSidebar #songList .song-send-btn { grid-area: more; }
+html.dv2 #musicSidebar #songList .song-send-btn svg { display: none; }
+html.dv2 #musicSidebar #songList .song-send-btn::after {
+    content: '\22EF';
+    font-size: 1.3rem;
+    line-height: 1;
+}
+html.dv2 #musicSidebar #songList .song-delete-btn { grid-area: del; font-size: 1.2rem; }
+html.dv2 #musicSidebar #songList .song-send-btn:hover,
+html.dv2 #musicSidebar #songList .song-delete-btn:hover { color: var(--cream); background: var(--dv-hover); }
+html.dv2 #musicSidebar #songList .song-drag-handle {
+    grid-area: grab;
+    width: 16px;
+    margin: 0;
+    color: color-mix(in srgb, var(--cream) 55%, transparent);
+}
+html.dv2 #musicSidebar #songList > .song-list-item:hover :is(.song-fav-btn, .song-send-btn, .song-delete-btn, .song-drag-handle),
+html.dv2 #musicSidebar #songList > .song-list-item:focus-within :is(.song-fav-btn, .song-send-btn, .song-delete-btn, .song-drag-handle),
+html.dv2 #musicSidebar.dv-reordering #songList .song-drag-handle { opacity: 1; }
+/* Reorder mode: a row is a thing to drag, not to play */
+html.dv2 #musicSidebar.dv-reordering #songList > .song-list-item { cursor: default; }
+html.dv2 #musicSidebar.dv-reordering #songList .song-drag-handle { color: var(--cream); }
+html.dv2 #musicSidebar #songList > .song-list-item.dragging {
+    background: color-mix(in srgb, var(--cream) 14%, transparent);
+    box-shadow: 0 8px 22px rgba(0, 0, 0, 0.45);
+}
+
+/* Discover and the now-playing suggestion keep their own rows, on the
+   page's margins, in the page's colours */
+html.dv2 #musicSidebar #songList > .discover-header { margin-top: 32px; }
+html.dv2 #musicSidebar #songList .discover-label { color: var(--cream); }
+html.dv2 #musicSidebar #songList .discover-note { color: color-mix(in srgb, var(--cream) 72%, transparent); }
+
+/* A row's ⋯ popover (hosted in the page's main landmark on the desktop):
+   its "Send to…" label readable on the panel colours */
+html.dv2 .send-menu-title { color: color-mix(in srgb, var(--cream) 70%, transparent); }
+
+/* ---- Empty, loading, couldn't load ---- */
+html.dv2 #musicSidebar #songList > .song-list-empty {
+    align-items: flex-start;
+    gap: 12px;
+    padding: 24px 8px 40px;
+    text-align: left;
+}
+html.dv2 #musicSidebar .song-list-empty-icon { display: none; }
+html.dv2 #musicSidebar .song-list-empty-text {
+    font-family: var(--display);
+    font-size: 1.5rem;
+    font-weight: 700;
+    color: var(--cream);
+}
+html.dv2 #musicSidebar .song-list-empty-sub {
+    max-width: 46ch;
+    font-size: 0.95rem;
+    line-height: 1.5;
+    color: color-mix(in srgb, var(--cream) 72%, transparent);
+}
+html.dv2 #musicSidebar .song-list-empty-actions { display: flex; gap: 8px; margin-top: 8px; }
+html.dv2 #musicSidebar .song-list-empty-actions button {
+    height: 40px;
+    padding: 0 20px;
+    border-radius: 999px;
+    font: 600 0.9rem/1 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    cursor: pointer;
+}
+html.dv2 #musicSidebar .song-list-empty-add { background: var(--amber); color: var(--on-amber); border: 0; }
+html.dv2 #musicSidebar .song-list-empty-add:hover { background: var(--amber-hi); }
+html.dv2 #musicSidebar .song-list-empty-import {
+    background: none;
+    border: 1px solid color-mix(in srgb, var(--cream) 40%, transparent);
+    color: var(--cream);
+}
+html.dv2 #musicSidebar .song-list-empty-import:hover { border-color: var(--cream); }
+html.dv2 #musicSidebar .song-list-empty-actions button:focus-visible,
+html.dv2 #musicSidebar .song-list-retry:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
+
+html.dv2 #musicSidebar #songList > .song-list-loading {
+    justify-content: flex-start;
+    gap: 16px;
+    padding: 24px 8px;
+    font-size: 0.95rem;
+    color: color-mix(in srgb, var(--cream) 72%, transparent);
+}
+html.dv2 #musicSidebar #songList > .song-list-loading.is-failed { color: var(--cream); }
+html.dv2 #musicSidebar .song-list-retry {
+    height: 36px;
+    padding: 0 18px;
+    border-radius: 999px;
+    font-weight: 600;
+}
+
+/* ---- 601-900px (beside the icon rail): a smaller header, no remove column */
+@media (max-width: 900px) {
+    html.dv2 #musicSidebar {
+        --dv-cols: 16px 28px 40px minmax(0, 1fr) 32px 32px 0;
+        --dv-page-pad: 16px;
+    }
+    html.dv2 #musicSidebar.dv-has-album { --dv-cols: 16px 28px 40px minmax(0, 3fr) minmax(0, 2fr) 32px 32px 0; }
+    html.dv2 #musicSidebar.dv-has-dur { --dv-cols: 16px 28px 40px minmax(0, 1fr) 48px 32px 32px 0; }
+    html.dv2 #musicSidebar.dv-has-album.dv-has-dur { --dv-cols: 16px 28px 40px minmax(0, 3fr) minmax(0, 2fr) 48px 32px 32px 0; }
+    html.dv2 #musicSidebar #songList .song-delete-btn { display: none; }
+    html.dv2 #dvPlHead { margin-bottom: 18px; }
+    html.dv2 #musicSidebar .sidebar-header-area {
+        grid-template-columns: auto auto auto auto minmax(0, 1fr) minmax(120px, 220px);
+    }
+    html.dv2 #musicSidebar #songList > .song-list-item:not(.discover-item):not(.radio-song-item),
+    html.dv2 #dvPlCols { column-gap: 8px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    html.dv2 #musicSidebar #songList .song-list-playing-indicator span { animation: none; }
+    html.dv2 #musicSidebar .dv-pl-tool,
+    html.dv2 #musicSidebar #songList > .song-list-item,
+    html.dv2 #musicSidebar #songList .song-fav-btn,
+    html.dv2 #musicSidebar #songList .song-send-btn,
+    html.dv2 #musicSidebar #songList .song-delete-btn,
+    html.dv2 #musicSidebar #songList .song-drag-handle { transition: none; }
+    html.dv2 #musicSidebar .dv-pl-tool:hover { transform: none; }
+}
+
+/* ---------- Step 6: Now Playing (the player view's deck mode) ----------
+   #musicPlayerView.dv-deck: a rounded page beside the sidebar, over the
+   playing cover blurred and darkened. A header (back, "Now Playing"), then
+   .turntable-area as a grid: the turntable centred (zoomed by desktop.js's
+   desktopNowPlaying to --dv-np-zoom: it's 1000x700 fixed-pixel art), the
+   song under it, and the lyrics sleeve beside both when the page is wide
+   (.dv-np-wide), below them otherwise, gone while lyrics are off
+   (.dv-np-nolyrics). The deck's transport, song panel and volume knob hide
+   (the bar has them); its bay keeps pitch and gets crackle and ⋯. */
+html.dv2 #musicPlayerView.dv-deck .music-main {
+    --dv-np-pad: clamp(16px, 2.2vw, 32px);
+    --dv-np-lyrics-w: clamp(260px, 26%, 340px);
+    flex: 1 1 auto;
+    min-width: 0;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: flex-start;
+    margin: 8px;
+    padding: 0;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: var(--dv-panel);
+    overflow: hidden;
+    isolation: isolate;
+    color: var(--cream);
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+}
+/* The room's dressing goes: vignette, orbs, the EQ wash, the shelf glow */
+html.dv2 #musicPlayerView.dv-deck .music-main::after,
+html.dv2 #musicPlayerView.dv-deck .player-eq-visualizer,
+html.dv2 #musicPlayerView.dv-deck .turntable-area::after { display: none; }
+
+/* The backdrop: the cover, blurred and darkened (none: the panel colour) */
+html.dv2 #musicPlayerView.dv-deck .music-main-backdrop { z-index: 0; pointer-events: none; }
+html.dv2 #musicPlayerView.dv-deck .music-main-backdrop img {
+    filter: blur(70px) saturate(1.5) brightness(0.5);
+    transform: scale(1.4);
+    opacity: 0.85;
+    animation: none;
+}
+html.dv2 #musicPlayerView.dv-deck .music-main-backdrop::after {
+    background:
+        linear-gradient(180deg, rgba(10, 8, 6, 0.35) 0%, rgba(10, 8, 6, 0.6) 100%),
+        radial-gradient(ellipse 80% 70% at 50% 45%, transparent 20%, rgba(10, 8, 6, 0.45) 100%);
+}
+
+/* ---- Header: back, the page heading ---- */
+html.dv2 #musicPlayerView.dv-deck #dvNpHead {
+    position: relative;
+    z-index: 2;
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 14px var(--dv-np-pad) 6px;
+}
+html.dv2 #dvNpHead .dv-np-back {
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 34px;
+    height: 34px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: rgba(0, 0, 0, 0.35);
+    color: var(--cream);
+    cursor: pointer;
+    transition: background-color 0.15s ease;
+}
+html.dv2 #dvNpHead .dv-np-back:hover { background: rgba(0, 0, 0, 0.55); }
+html.dv2 #dvNpHead .dv-np-back svg { display: block; }
+html.dv2 #dvNpHead .dv-np-heading {
+    margin: 0;
+    font-family: var(--display);
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    color: var(--cream);
+}
+/* Focus lands here on open (for screen readers); it isn't a control */
+html.dv2 #dvNpHead .dv-np-heading:focus { outline: none; }
+
+/* ---- The stage: turntable, song, lyrics ---- */
+html.dv2 #musicPlayerView.dv-deck .turntable-area {
+    zoom: 1;
+    position: relative;
+    z-index: 1;
+    flex: 1 1 auto;
+    min-height: 0;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "deck" "info" "lyrics";
+    align-content: start;
+    justify-items: center;
+    row-gap: 14px;
+    column-gap: 32px;
+    padding: 8px var(--dv-np-pad) var(--dv-np-pad);
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-gutter: stable;
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in srgb, var(--cream) 16%, transparent) transparent;
+}
+html.dv2 #musicPlayerView.dv-deck .dv-np-wide .turntable-area {
+    grid-template-columns: minmax(0, 1fr) var(--dv-np-lyrics-w);
+    grid-template-areas: "deck lyrics" "info lyrics";
+    align-content: center;
+}
+html.dv2 #musicPlayerView.dv-deck .dv-np-nolyrics .turntable-area { align-content: center; }
+
+html.dv2 #musicPlayerView.dv-deck .record-player {
+    grid-area: deck;
+    zoom: var(--dv-np-zoom, 0.66);
+    filter: none;
+}
+
+/* The deck's own song panel, transport and volume knob: the bar has them */
+html.dv2 #musicPlayerView.dv-deck .rp-song-info,
+html.dv2 #musicPlayerView.dv-deck .record-player-controls,
+html.dv2 #musicPlayerView.dv-deck .record-player-volume { display: none; }
+/* The bay now holds pitch and the extras: shorter, centred */
+html.dv2 #musicPlayerView.dv-deck .record-player-right { gap: 22px; }
+html.dv2 #musicPlayerView.dv-deck .record-player-right::before { top: 50%; height: 330px; }
+
+/* ---- Turntable extras: crackle and ⋯ (true size whatever the zoom) ---- */
+html.dv2 #musicPlayerView.dv-deck #dvNpExtras {
+    position: relative;
+    z-index: 1;
+    zoom: var(--dv-np-unzoom, 1);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+html.dv2 #dvNpExtras .dv-np-x {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    height: 34px;
+    min-width: 34px;
+    padding: 0 12px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: rgba(242, 232, 216, 0.06);
+    color: var(--cream-60);
+    font: 600 0.78rem/1 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    cursor: pointer;
+    transition: color 0.15s ease, background-color 0.15s ease, border-color 0.15s ease;
+}
+html.dv2 #dvNpExtras .dv-np-x:hover { color: var(--cream); background: rgba(242, 232, 216, 0.12); }
+html.dv2 #dvNpExtras .dv-np-x svg { display: block; flex: 0 0 auto; }
+html.dv2 #dvNpExtras .dv-np-more { padding: 0; }
+html.dv2 #dvNpExtras #dvNpCrackle[aria-pressed="true"] {
+    color: var(--amber);
+    border-color: color-mix(in srgb, var(--amber) 55%, transparent);
+    background: rgba(var(--amber-rgb), 0.12);
+}
+/* A small deck: crackle shows its icon only (the name stays for screen readers) */
+html.dv2 .dv-np-compact #dvNpExtras #dvNpCrackle { padding: 0; }
+html.dv2 .dv-np-compact #dvNpExtras #dvNpCrackle span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+
+/* Pitch is a keyboard slider here too */
+html.dv2 #musicPlayerView.dv-deck #pitchTrack:focus-visible,
+html.dv2 #dvNpHead .dv-np-back:focus-visible,
+html.dv2 #dvNpExtras .dv-np-x:focus-visible,
+html.dv2 #musicPlayerView.dv-deck .vinyl-sleeve button:focus-visible,
+/* (the lyrics fade at their edges, so the ring goes on the panel) */
+html.dv2 #musicPlayerView.dv-deck .vinyl-sleeve:has(#sleeveLyrics:focus-visible) {
+    outline: 2px solid var(--amber);
+    outline-offset: 2px;
+}
+
+/* ---- The ⋯ menu (fixed; placed under ⋯ by desktop.js) ---- */
+html.dv2 #dvNpMenu:not([hidden]) {
+    position: fixed;
+    z-index: 320; /* over the bar (300), under every modal */
+    min-width: 190px;
+    display: flex;
+    flex-direction: column;
+    padding: 6px;
+    border-radius: 12px;
+    background: var(--sleeve);
+    border: 1px solid var(--line);
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+}
+html.dv2 #dvNpMenu button {
+    padding: 9px 12px;
+    border: 0;
+    border-radius: 8px;
+    background: none;
+    text-align: left;
+    font: inherit;
+    font-size: 0.85rem;
+    color: var(--cream);
+    white-space: nowrap;
+    cursor: pointer;
+}
+html.dv2 #dvNpMenu button:hover,
+html.dv2 #dvNpMenu button:focus-visible { background: var(--dv-hover); outline: none; }
+
+/* ---- The song under the turntable ---- */
+html.dv2 #musicPlayerView.dv-deck #dvNpInfo {
+    grid-area: info;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    width: 100%;
+    min-width: 0;
+    text-align: center;
+}
+html.dv2 #dvNpInfo .dv-np-song {
+    max-width: 100%;
+    margin: 0;
+    font-family: var(--display);
+    font-size: clamp(1.25rem, 1.9vw, 1.9rem);
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    line-height: 1.2;
+}
+html.dv2 #dvNpInfo .song-title,
+html.dv2 #dvNpInfo .song-artist,
+html.dv2 #dvNpInfo .song-album {
+    /* (undo the deck's global .song-title / .song-artist look) */
+    display: inline;
+    -webkit-line-clamp: unset;
+    margin: 0;
+    font: inherit;
+    font-style: normal;
+    letter-spacing: inherit;
+    text-transform: none;
+    color: inherit;
+}
+html.dv2 #dvNpInfo .dv-np-song .song-title {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+}
+html.dv2 #dvNpInfo .dv-np-by {
+    max-width: 100%;
+    margin: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    color: var(--cream-60);
+}
+html.dv2 #dvNpInfo .dv-np-by .song-album:not(:empty)::before { content: ' \00b7  '; }
+html.dv2 #dvNpInfo .dv-np-by .song-artist:empty + .song-album::before { content: none; }
+html.dv2 #dvNpInfo .dv-np-from {
+    max-width: 100%;
+    margin: 4px 0 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    color: var(--cream-60);
+}
+html.dv2 #dvNpInfo .dv-np-from[hidden] { display: none; }
+html.dv2 #dvNpInfo #dvNpFromName { color: var(--cream); font-weight: 600; }
+
+/* ---- Lyrics: the sleeve as a panel (its cover, timeline and catalog go) ---- */
+html.dv2 #musicPlayerView.dv-deck .vinyl-sleeve,
+html.dv2[data-sleeve="lean"] #musicPlayerView.dv-deck .vinyl-sleeve {
+    grid-area: lyrics;
+    justify-self: stretch;
+    width: auto;
+    min-width: 0;
+    max-width: 720px;
+    height: clamp(280px, 48vh, 440px);
+    margin: 0;
+    transform: none;
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    background: rgba(10, 8, 6, 0.42);
+    box-shadow: none;
+    flex-direction: column;
+    contain: size;
+}
+html.dv2 #musicPlayerView.dv-deck .dv-np-wide .vinyl-sleeve { height: auto; max-width: none; align-self: stretch; }
+html.dv2 #musicPlayerView.dv-deck .dv-np-nolyrics .vinyl-sleeve { display: none; }
+html.dv2 #musicPlayerView.dv-deck .vinyl-sleeve::before,
+html.dv2 #musicPlayerView.dv-deck .vinyl-sleeve::after,
+html.dv2 #musicPlayerView.dv-deck .sleeve-art,
+html.dv2 #musicPlayerView.dv-deck .sleeve-mobile-nowplaying,
+html.dv2 #musicPlayerView.dv-deck .sleeve-progress,
+html.dv2 #musicPlayerView.dv-deck .sleeve-catalog { display: none; }
+html.dv2 #musicPlayerView.dv-deck .sleeve-lyrics {
+    outline: none;
+    padding: 22px 20px;
+    border-top: 0;
+    gap: 2px;
+}
+html.dv2 #musicPlayerView.dv-deck .lyrics-line {
+    font-size: 1.02rem;
+    line-height: 1.5;
+    padding: 6px 0;
+    filter: none;
+    color: color-mix(in srgb, var(--cream) 52%, transparent);
+}
+html.dv2 #musicPlayerView.dv-deck .lyrics-line:hover { color: var(--cream-60); }
+html.dv2 #musicPlayerView.dv-deck .lyrics-line.active {
+    color: var(--cream);
+    transform: scale(1.04);
+    text-shadow: 0 0 18px rgba(var(--amber-rgb), 0.35);
+}
+html.dv2 #musicPlayerView.dv-deck .lyrics-line.active ~ .lyrics-line { filter: none; }
+html.dv2 #musicPlayerView.dv-deck .lyrics-line.lyrics-line-plain { color: color-mix(in srgb, var(--cream) 78%, transparent); }
+html.dv2 #musicPlayerView.dv-deck .lyrics-placeholder {
+    font-size: 0.9rem;
+    font-style: normal;
+    letter-spacing: 0;
+    color: var(--cream-60);
+}
+html.dv2 #musicPlayerView.dv-deck .lyrics-controls { gap: 10px; padding: 8px 0 12px; }
+html.dv2 #musicPlayerView.dv-deck .lyrics-ctrl-btn { width: 30px; height: 26px; color: var(--cream-60); }
+html.dv2 #musicPlayerView.dv-deck .lyrics-ctrl-sync { color: var(--cream-60); font-size: 0.75rem; }
+
+@media (prefers-reduced-motion: reduce) {
+    /* The platter stands still (the bar's record already does) */
+    html.dv2 #musicPlayerView .record,
+    html.dv2 #musicPlayerView .record.playing { animation: none; }
+    html.dv2 #musicPlayerView.dv-deck .lyrics-line { transition: none; }
+    html.dv2 #musicPlayerView.dv-deck .lyrics-line.active { transform: none; }
+    html.dv2 #musicPlayerView.dv-deck .sleeve-lyrics { scroll-behavior: auto; }
+    html.dv2 #dvBar .dv-bar-open,
+    html.dv2 #dvNpHead .dv-np-back,
+    html.dv2 #dvNpExtras .dv-np-x { transition: none; }
+}
+
+/* ---------- Step 7: one Search page (#mSearchPage under html.dv-search) ----------
+   The phone's Search page (same DOM, same script) as a page beside the
+   sidebar while html.dv-search is on (desktopSearch): one rounded panel
+   with a big field at the top that stays put while the results scroll.
+   Empty field: recent searches as chips, then your playlists as tiles.
+   Typing: "In your library" as a list of rows (cover, title and artist,
+   the playlist chip at the right) and "From YouTube" as a grid of cards
+   with a + on each. A pasted link: its import / add rows. The phone's
+   heading stays for screen readers only. Everything here is html.dv2 only. */
+html.dv2 { --dv-search-top: color-mix(in srgb, var(--surface-hi) 55%, var(--ink)); }
+html.dv2.dv-search #vinylCrateView { visibility: hidden; }
+
+html.dv2.dv-search #mSearchPage {
+    --dv-search-pad: clamp(20px, 2.4vw, 36px);
+    display: block;
+    position: absolute;
+    inset: 8px;
+    z-index: 15; /* over the crate (10) */
+    padding: 0 var(--dv-search-pad) 48px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    /* flat under the field's band, then Home's fade */
+    background: linear-gradient(180deg, var(--dv-search-top) 0, var(--dv-search-top) 100px, var(--dv-panel) 360px);
+    color: var(--cream);
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-gutter: stable;
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in srgb, var(--cream) 16%, transparent) transparent;
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+}
+html.dv2 #mSearchPage button {
+    font: inherit;
+    color: inherit;
+    background: none;
+    border: 0;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+}
+html.dv2 #mSearchPage button:focus-visible {
+    outline: 2px solid var(--amber);
+    outline-offset: -2px;
+}
+html.dv2 #mSearchPage [hidden] { display: none !important; }
+
+/* The heading: for screen readers (the field says what the page is) */
+html.dv2 #mSearchPage .m-search-head {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+    border: 0;
+}
+
+/* ---- The field: big, at the top, staying there on a full-width band
+   (the panel's top colour) that the results scroll under */
+html.dv2 #mSearchPage .m-search-field {
+    position: sticky;
+    top: 20px;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    max-width: 680px;
+    height: 56px;
+    margin: 20px 40px 0 0; /* clear of the avatar (step 9) on a narrow page */
+    padding: 0 6px 0 18px;
+    border: 1px solid color-mix(in srgb, var(--cream) 14%, transparent);
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--cream) 9%, var(--ink));
+    color: var(--cream-60);
+    box-shadow: 0 0 0 100vmax var(--dv-search-top);
+    clip-path: inset(-20px -100vmax -12px -100vmax);
+    transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+html.dv2 #mSearchPage .m-search-field:hover { border-color: color-mix(in srgb, var(--cream) 26%, transparent); }
+html.dv2 #mSearchPage .m-search-field:focus-within {
+    border-color: var(--amber);
+    background: color-mix(in srgb, var(--cream) 12%, var(--ink));
+    color: var(--cream);
+}
+html.dv2 #mSearchPage .m-search-field svg { flex: 0 0 auto; }
+html.dv2 #mSearchInput {
+    flex: 1 1 auto;
+    min-width: 0;
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    outline: none;
+    background: transparent;
+    color: var(--cream);
+    font: 500 1.05rem/1.2 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    -webkit-appearance: none;
+    appearance: none;
+}
+html.dv2 #mSearchInput::placeholder { color: color-mix(in srgb, var(--cream) 55%, transparent); }
+html.dv2 #mSearchInput::-webkit-search-cancel-button { -webkit-appearance: none; display: none; }
+html.dv2 #mSearchPage .m-search-clear {
+    flex: 0 0 auto;
+    width: 44px;
+    height: 44px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    color: var(--cream-60);
+}
+html.dv2 #mSearchPage .m-search-clear:hover { color: var(--cream); background: var(--dv-hover); }
+html.dv2 #mSearchPage .m-search-clear:focus-visible { outline-offset: 0; }
+
+/* ---- Results */
+html.dv2 #mSearchResults {
+    display: block;
+    max-width: 1880px;
+    padding: 12px 0 0;
+}
+html.dv2 #mSearchResults:focus { outline: none; }
+html.dv2 #mSearchResults .m-search-section {
+    display: flex;
+    align-items: baseline;
+    gap: 12px;
+}
+html.dv2 #mSearchResults > .m-search-section:first-child,
+html.dv2 #mSearchResults .m-sr-lib > .m-search-section:first-child { margin-top: 12px; }
+html.dv2 #mSearchResults .m-search-heading {
+    margin: 0;
+    font-family: var(--display);
+    font-size: 1.375rem;
+    font-weight: 700;
+    line-height: 1.3;
+    letter-spacing: -0.01em;
+    color: var(--cream);
+}
+html.dv2 #mSearchResults .m-search-count {
+    display: inline;
+    color: var(--cream-60);
+}
+html.dv2 #mSearchResults .m-search-clear-all {
+    margin-left: auto;
+    padding: 6px 12px;
+    border-radius: 999px;
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: var(--cream-60);
+}
+html.dv2 #mSearchResults .m-search-clear-all:hover { color: var(--cream); background: var(--dv-hover); }
+html.dv2 #mSearchResults .m-search-hint {
+    padding: 56px 12px;
+    text-align: center;
+    line-height: 1.45;
+    color: var(--cream-60);
+}
+html.dv2 #mSearchResults .m-search-hint-sm {
+    padding: 4px 0 8px;
+    text-align: left;
+    font-size: 0.9rem;
+}
+
+/* Recent searches: chips */
+html.dv2 #mSearchResults .m-recent-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+html.dv2 #mSearchResults .m-recent-row {
+    display: flex;
+    align-items: center;
+    min-width: 0;
+    max-width: 100%;
+    border: 1px solid color-mix(in srgb, var(--cream) 16%, transparent);
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--cream) 5%, transparent);
+    transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+html.dv2 #mSearchResults .m-recent-row:hover {
+    background: var(--dv-hover);
+    border-color: color-mix(in srgb, var(--cream) 26%, transparent);
+}
+html.dv2 #mSearchResults .m-recent-q {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    height: 36px;
+    padding: 0 4px 0 12px;
+    border-radius: 999px 0 0 999px;
+    font-size: 0.9rem;
+    font-weight: 500;
+    color: var(--cream);
+}
+html.dv2 #mSearchResults .m-recent-q svg { flex: 0 0 auto; width: 16px; height: 16px; color: var(--cream-60); }
+html.dv2 #mSearchResults .m-recent-q span { max-width: 32ch; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+html.dv2 #mSearchResults .m-recent-x {
+    flex: 0 0 auto;
+    width: 32px;
+    height: 32px;
+    margin-right: 2px;
+    border-radius: 50%;
+    font-size: 1.2rem;
+    line-height: 1;
+    color: var(--cream-60);
+}
+html.dv2 #mSearchResults .m-recent-x:hover { color: var(--cream); background: var(--dv-hover); }
+
+/* Your playlists: tiles (cover + name), as many columns as fit */
+html.dv2 #mSearchResults .m-search-browse {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    gap: 8px;
+}
+html.dv2 #mSearchResults .m-rp-tile {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+    height: 64px;
+    padding: 0 12px 0 0;
+    border-radius: 8px;
+    overflow: hidden;
+    background: color-mix(in srgb, var(--cream) 7%, transparent);
+    text-align: left;
+    transition: background-color 0.15s ease;
+}
+html.dv2 #mSearchResults .m-rp-tile:hover { background: color-mix(in srgb, var(--cream) 13%, transparent); }
+html.dv2 #mSearchResults .m-rp-art {
+    flex: 0 0 auto;
+    width: 64px;
+    height: 64px;
+    display: grid;
+    place-items: center;
+    overflow: hidden;
+    background: color-mix(in srgb, var(--pl-color, var(--amber)) 30%, var(--ink));
+    color: var(--cream-60);
+}
+html.dv2 #mSearchResults .m-rp-art img { width: 100%; height: 100%; object-fit: cover; }
+html.dv2 #mSearchResults .m-rp-art img[src*="hqdefault"],
+html.dv2 #mSearchResults .m-rp-art img[src*="sddefault"] { transform: scale(1.34); }
+html.dv2 #mSearchResults .m-rp-art-empty svg { width: 24px; height: 24px; }
+html.dv2 #mSearchResults .m-rp-name {
+    min-width: 0;
+    font-weight: 600;
+    color: var(--cream);
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+html.dv2 #mSearchResults .m-rp-tile.is-active .m-rp-name { color: var(--amber); }
+
+/* In your library: rows (the song plays here; the chip opens its playlist) */
+html.dv2 #mSearchResults .m-sr-lib .m-sr-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 56px;
+    padding: 0 12px 0 0;
+    border-radius: 6px;
+    transition: background-color 0.15s ease;
+}
+html.dv2 #mSearchResults .m-sr-lib .m-sr-row:hover,
+html.dv2 #mSearchResults .m-sr-lib .m-sr-row:focus-within { background: var(--dv-hover); }
+html.dv2 #mSearchResults .m-sr-lib .search-result {
+    flex: 1 1 auto;
+    min-width: 0;
+    width: auto;
+    min-height: 56px;
+    gap: 12px;
+    margin: 0;
+    padding: 8px 12px;
+    border-radius: 6px;
+}
+html.dv2 #mSearchResults .search-result:hover { background: none; }
+html.dv2 #mSearchResults .m-sr-lib .search-result-cover { width: 40px; height: 40px; border-radius: 4px; }
+html.dv2 #mSearchResults .search-result-cover-empty svg { width: 20px; height: 20px; }
+html.dv2 #mSearchResults .search-result .search-result-title { font-weight: 500; color: var(--cream); }
+html.dv2 #mSearchResults .search-result .search-result-artist { color: var(--cream-60); }
+html.dv2 #mSearchResults .search-result:hover .search-result-title { text-decoration: underline; text-underline-offset: 2px; }
+html.dv2 #mSearchResults .m-sr-open {
+    flex: 0 1 auto;
+    max-width: 40%;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    padding: 4px;
+    border-radius: 999px;
+}
+html.dv2 #mSearchResults .m-sr-open .search-result-pl {
+    max-width: 100%;
+    padding: 5px 12px;
+    font-size: 0.78rem;
+    transition: background-color 0.15s ease;
+}
+html.dv2 #mSearchResults .m-sr-open:hover .search-result-pl { background: color-mix(in srgb, var(--pl-color, var(--amber)) 30%, transparent); }
+html.dv2 #mSearchResults .m-sr-open:focus-visible { outline-offset: 0; }
+
+/* From YouTube: a grid of cards (the card previews; + adds) */
+html.dv2 #mSearchResults .m-sr-yt {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(176px, 1fr));
+    gap: 8px;
+    margin: 0 -12px;
+}
+html.dv2 #mSearchResults .m-sr-yt > .m-search-section,
+html.dv2 #mSearchResults .m-sr-yt > .m-search-hint {
+    grid-column: 1 / -1;
+    padding-left: 12px;
+    padding-right: 12px;
+}
+html.dv2 #mSearchResults .m-sr-yt > .m-search-section { margin-bottom: 2px; }
+html.dv2 #mSearchResults .m-sr-yt .m-sr-row {
+    position: relative;
+    min-width: 0;
+    border-radius: 10px;
+    transition: background-color 0.15s ease;
+}
+html.dv2 #mSearchResults .m-sr-yt .m-sr-row:hover,
+html.dv2 #mSearchResults .m-sr-yt .m-sr-row:focus-within { background: var(--dv-hover); }
+html.dv2 #mSearchResults .m-sr-yt .search-result {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    padding: 12px;
+    border-radius: 10px;
+}
+html.dv2 #mSearchResults .m-sr-yt .search-result-cover {
+    width: 100%;
+    height: auto;
+    aspect-ratio: 16 / 9;
+    border-radius: 8px;
+    object-fit: cover;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.32);
+}
+html.dv2 #mSearchResults .m-sr-yt .search-result-cover-empty { display: grid; place-items: center; }
+html.dv2 #mSearchResults .m-sr-yt .search-result-info { gap: 3px; }
+html.dv2 #mSearchResults .m-sr-yt .search-result-title {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    white-space: normal;
+    line-height: 1.3;
+}
+html.dv2 #mSearchResults .m-sr-add {
+    position: absolute;
+    top: 18px;
+    right: 18px;
+    width: 36px;
+    height: 36px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    background: color-mix(in srgb, var(--ink) 78%, transparent);
+    color: var(--cream);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
+    transition: background-color 0.15s ease, color 0.15s ease, transform 0.15s ease;
+}
+html.dv2 #mSearchResults .m-sr-add svg { width: 20px; height: 20px; }
+html.dv2 #mSearchResults .m-sr-add:hover {
+    background: var(--amber);
+    color: var(--on-amber);
+    transform: scale(1.06);
+}
+html.dv2 #mSearchResults .m-sr-add:focus-visible { outline-offset: 2px; }
+
+/* A pasted link: its rows */
+html.dv2 #mSearchResults .m-search-link {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    width: 100%;
+    max-width: 680px;
+    min-height: 64px;
+    padding: 8px 12px;
+    border-radius: 10px;
+    text-align: left;
+    transition: background-color 0.15s ease;
+}
+html.dv2 #mSearchResults .m-search-link:hover { background: var(--dv-hover); }
+html.dv2 #mSearchResults .m-search-link-ic {
+    flex: 0 0 auto;
+    width: 44px;
+    height: 44px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 10px;
+    background: rgba(var(--amber-rgb), 0.14);
+    color: var(--amber);
+}
+html.dv2 #mSearchResults .m-search-link-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+html.dv2 #mSearchResults .m-search-link-text b { font-size: 0.98rem; font-weight: 600; }
+html.dv2 #mSearchResults .m-search-link-text small { font-size: 0.85rem; color: var(--cream-60); }
+
+/* "Add to playlist" (the phone's sheet): a centred window here */
+html.dv2 #mAddToSheet .m-addto-row { gap: 12px; }
+html.dv2 #mAddToSheet .m-addto-row:hover { background: rgba(255, 245, 233, 0.06); }
+html.dv2 #mAddToSheet .m-addto-row:focus-visible { outline: 2px solid var(--amber); outline-offset: -2px; }
+html.dv2 #mAddToSheet .m-addto-song { margin-top: -6px; overflow-wrap: anywhere; }
+html.dv2 #mAddToSheet .m-addto-list { max-height: min(60vh, 520px); overflow-y: auto; }
+
+@media (prefers-reduced-motion: reduce) {
+    html.dv2 #mSearchPage .m-search-field,
+    html.dv2 #mSearchResults .m-recent-row,
+    html.dv2 #mSearchResults .m-rp-tile,
+    html.dv2 #mSearchResults .m-sr-row,
+    html.dv2 #mSearchResults .m-sr-open .search-result-pl,
+    html.dv2 #mSearchResults .m-sr-add,
+    html.dv2 #mSearchResults .m-search-link { transition: none; }
+}

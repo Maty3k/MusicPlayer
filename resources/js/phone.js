@@ -63,7 +63,7 @@
     };
 
     // One frame without transitions when the 600px breakpoint flips (see
-    // .m-mq-flip in styles.css): the playlist fade and the Now Playing slide
+    // .m-mq-flip in phone.css): the playlist fade and the Now Playing slide
     // would otherwise play across a rotation. Registered before the app-shell
     // gate: the phone CSS applies inside the app's WebView too.
     window.matchMedia('(max-width: 600px)').addEventListener('change', () => {
@@ -480,7 +480,7 @@
         }
         // The browser's own back (on iPhone, the edge swipe that already
         // slid the screen away): the closes below skip their animation
-        // (styles.css, IPHONE; nothing changes elsewhere)
+        // (iphone.css; nothing changes elsewhere)
         if (!fromApp) {
             htmlEl.classList.add('m-ua-back');
             requestAnimationFrame(() => requestAnimationFrame(() => htmlEl.classList.remove('m-ua-back')));

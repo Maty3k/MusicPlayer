@@ -29,11 +29,14 @@ use RuntimeException;
  * serves one on its own, and the address is the one script.js always had,
  * so that a server from before the split still answers it, with the whole
  * app.
+ *
+ * The stylesheet is one file for the browser in the same way:
+ * /css/styles.css (AppStylesController), the STYLES files joined in order.
  */
 class AppBuild
 {
     /** Under public/: what player.blade.php loads with ?v=<its time> (AppVersionTest keeps the two in step). */
-    public const ASSETS = ['css/styles.css', 'vendor/gif.js/gif.js', 'js/player-debug.js', 'js/cloud-music.js'];
+    public const ASSETS = ['vendor/gif.js/gif.js', 'js/player-debug.js', 'js/cloud-music.js'];
 
     /**
      * From the project's root: the app's script (/js/script.js), these files
@@ -53,11 +56,32 @@ class AppBuild
      */
     public const SCRIPT = ['resources/js/gif-maker.js', 'resources/js/song-scanner.js', 'resources/js/spotify-playback.js', 'resources/js/queue.js', 'resources/js/playlist-import.js', 'resources/js/lyrics.js', 'resources/js/desktop.js', 'resources/js/script.js', 'resources/js/phone.js'];
 
+    /**
+     * From the project's root: the stylesheet (/css/styles.css), these files
+     * joined in this order. The order is part of the styles: of two rules
+     * that weigh the same, the later one wins, and the later files count on
+     * it (the phone's and the desktop's restyle what the first ones set).
+     * So a new file goes where its rules have to win, mostly at the end, and
+     * moving one changes how the app looks. Each has to close every block
+     * and comment it opens, or it would swallow the files after it
+     * (AppStylesTest).
+     */
+    public const STYLES = [
+        'resources/css/room.css', 'resources/css/song-list.css', 'resources/css/windows.css',
+        'resources/css/turntable.css', 'resources/css/song-scanner.css', 'resources/css/gif-maker.css',
+        'resources/css/crate.css', 'resources/css/auth.css', 'resources/css/uploads-and-playlists.css',
+        'resources/css/themes.css', 'resources/css/phone.css', 'resources/css/quiet.css',
+        'resources/css/quiet-windows.css', 'resources/css/desktop-crate.css', 'resources/css/phone-tabs.css',
+        'resources/css/first-run.css', 'resources/css/desktop.css', 'resources/css/desktop-pages.css',
+        'resources/css/desktop-panel.css', 'resources/css/desktop-polish.css', 'resources/css/iphone.css',
+        'resources/css/phone-landscape.css',
+    ];
+
     /** The build's number: a Unix time. */
     public static function id(): int
     {
         $times = array_map(fn (string $file): int => (int) filemtime(public_path($file)), self::ASSETS);
-        foreach (self::SCRIPT as $file) {
+        foreach ([...self::SCRIPT, ...self::STYLES] as $file) {
             $times[] = (int) filemtime(base_path($file));
         }
         foreach (self::templates() as $file) {
@@ -90,7 +114,16 @@ class AppBuild
     {
         return implode('', array_map(
             fn (array $part): string => "/* ==== {$part[0]} ==== */\n{$part[1]}\n;\n",
-            self::parts(),
+            self::parts(self::SCRIPT),
+        ));
+    }
+
+    /** The stylesheet: each STYLES file after a line naming it. */
+    public static function styles(): string
+    {
+        return implode('', array_map(
+            fn (array $part): string => "/* ==== {$part[0]} ==== */\n{$part[1]}\n",
+            self::parts(self::STYLES),
         ));
     }
 
@@ -105,7 +138,7 @@ class AppBuild
     public static function source(int $line): ?array
     {
         $at = 1; // the line naming the next file
-        foreach (self::parts() as [$file, $code]) {
+        foreach (self::parts(self::SCRIPT) as [$file, $code]) {
             $lines = substr_count($code, "\n") + 1;
             if ($line > $at && $line <= $at + $lines) {
                 return [$file, $line - $at];
@@ -122,14 +155,17 @@ class AppBuild
         return gmdate('Y-m-d H:i', self::id()).' UTC';
     }
 
-    /** @return list<array{0: string, 1: string}> each SCRIPT file, and its code without its last newlines */
-    private static function parts(): array
+    /**
+     * @param  list<string>  $files
+     * @return list<array{0: string, 1: string}> each file, and its code without its last newlines
+     */
+    private static function parts(array $files): array
     {
         $parts = [];
-        foreach (self::SCRIPT as $file) {
+        foreach ($files as $file) {
             $code = @file_get_contents(base_path($file));
             if ($code === false) {
-                throw new RuntimeException("The app's script is missing {$file}");
+                throw new RuntimeException("The app is missing {$file}");
             }
             $parts[] = [$file, rtrim($code, "\n")];
         }

@@ -1,0 +1,543 @@
+/* ============================================================
+   QUIET ROOM — a calmer collection view and simpler shared controls
+   Hides the wall/floor scenery; keeps every working control. After
+   room.css, song-list.css and turntable.css, which it overrides by order.
+   ============================================================ */
+#music-section {
+    background:
+        radial-gradient(ellipse 70% 55% at 50% -10%, rgba(var(--amber-rgb), 0.2), transparent 70%),
+        var(--ink);
+}
+
+.greeting-text h1 {
+    font-family: var(--display);
+    font-weight: 600;
+    font-size: clamp(2.2rem, 1.4rem + 2vw, 3.2rem);
+    letter-spacing: -0.03em;
+    color: var(--cream);
+}
+
+.greeting-text p {
+    font-size: 1rem;
+    letter-spacing: 0;
+    text-transform: none;
+    color: var(--cream-60);
+}
+
+.source-filter {
+    padding: 3px;
+    background: rgba(242, 232, 216, 0.05);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+}
+
+.source-filter-btn {
+    padding: 6px 14px;
+    border-radius: 9px;
+    font-size: 0.85rem;
+    font-weight: 500;
+    letter-spacing: 0;
+    text-transform: none;
+    color: var(--cream-60);
+}
+
+.source-filter-btn.active {
+    background: rgba(242, 232, 216, 0.12);
+    color: var(--cream);
+}
+
+.new-playlist-btn {
+    padding: 8px 16px;
+    background: rgba(242, 232, 216, 0.06);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    box-shadow: none;
+    color: var(--cream);
+    font-size: 0.85rem;
+    font-weight: 500;
+    letter-spacing: 0;
+    text-transform: none;
+}
+
+.new-playlist-btn:hover {
+    background: rgba(242, 232, 216, 0.1);
+    border-color: rgba(242, 232, 216, 0.28);
+    color: var(--cream);
+    transform: none;
+    box-shadow: none;
+}
+
+.collection-stats {
+    gap: 28px;
+    padding: 6px 0;
+    background: transparent;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+}
+
+.stat-icon { display: none; }
+
+.stat-num {
+    font-family: var(--display);
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    color: var(--cream);
+}
+
+.stat-text {
+    font-size: 0.78rem;
+    letter-spacing: 0;
+    text-transform: none;
+    color: var(--cream-40);
+}
+
+/* "∞ vibes" is filler; the real counts stay. */
+.stat-item:has(.stat-num-infinity),
+.stat-divider:has(+ .stat-item .stat-num-infinity) { display: none; }
+
+.room-left .stand-shelf,
+.room-left .loop-btn {
+    background: var(--sleeve);
+    border-radius: 14px;
+    box-shadow: none;
+}
+
+.room-left .loop-btn:hover {
+    background: rgba(242, 232, 216, 0.06);
+    transform: none;
+}
+
+.room-left .loop-btn-label {
+    font-size: 0.68rem;
+    letter-spacing: 0;
+    text-transform: none;
+    color: rgba(242, 232, 216, 0.5);
+}
+
+/* Shared form + modal primitives: sentence case, flat amber, softer corners */
+.add-song-form-group label {
+    font-size: 0.78rem;
+    letter-spacing: 0;
+    text-transform: none;
+    color: var(--cream-60);
+}
+
+.add-song-form-group input {
+    background: var(--sleeve);
+    border-color: var(--line);
+    border-radius: 12px;
+}
+
+.add-song-form-group input:focus {
+    border-color: var(--amber);
+    box-shadow: 0 0 0 3px rgba(212, 165, 116, 0.18);
+}
+
+.add-song-btn-save {
+    background: var(--amber);
+    border-radius: 12px;
+    color: var(--on-amber);
+}
+
+.add-song-btn-save:hover { background: var(--amber-hi); }
+
+.add-song-btn-cancel {
+    border-radius: 12px;
+    color: var(--cream-60);
+}
+
+.add-song-modal-panel {
+    background: var(--sleeve);
+    border-color: var(--line);
+    border-radius: 20px;
+}
+
+.add-song-modal-title {
+    font-family: var(--display);
+    font-size: 1.35rem;
+    letter-spacing: -0.02em;
+}
+
+/* ============================================================
+   QUIET DECK — the turntable view
+   Same geometry as before (the JS rotates the tonearm and the knob and
+   reads the knob's box), flatter surfaces: one dark slab, a real record,
+   plain controls, a straight sleeve, a calmer cover glow. Deck rules are
+   scoped to desktop so the phone's now-playing sheet keeps its own layout.
+   ============================================================ */
+
+/* Stage */
+.music-main-backdrop img {
+    filter: blur(60px) saturate(1.8) brightness(0.55);
+    opacity: 0.9;
+    animation: none;
+}
+
+/* Sidebar (also the phone's playlist screen) */
+.music-sidebar {
+    background: var(--ink);
+    border-right: 1px solid var(--line);
+}
+
+.back-to-crate {
+    margin: 16px 20px 12px;
+    padding: 8px 14px;
+    background: rgba(242, 232, 216, 0.06);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    color: var(--cream);
+    font-size: 0.85rem;
+}
+
+.back-to-crate:hover {
+    background: rgba(242, 232, 216, 0.1);
+    border-color: rgba(242, 232, 216, 0.28);
+    color: var(--cream);
+}
+
+.sidebar-header-area { border-bottom-color: var(--line); }
+
+.music-sidebar-title {
+    font-family: var(--display);
+    font-size: 1.25rem;
+    letter-spacing: -0.02em;
+}
+
+.sidebar-track-count {
+    font-size: 0.78rem;
+    letter-spacing: 0;
+    text-transform: none;
+    color: var(--cream-40);
+}
+
+.add-song-btn,
+.scan-songs-btn {
+    width: 28px;
+    height: 28px;
+    background: rgba(242, 232, 216, 0.06);
+    border-color: var(--line);
+    color: var(--cream-60);
+}
+
+.add-song-btn:hover,
+.scan-songs-btn:hover {
+    background: rgba(242, 232, 216, 0.12);
+    border-color: rgba(242, 232, 216, 0.3);
+    color: var(--cream);
+}
+
+.song-list-item { border-radius: 12px; }
+
+.song-list-item:hover {
+    background: rgba(242, 232, 216, 0.05);
+    border-color: transparent;
+}
+
+.song-list-item.active {
+    background: rgba(212, 165, 116, 0.12);
+    border-color: transparent;
+}
+
+/* Square covers instead of tiny spinning records */
+.song-list-vinyl,
+.song-list-item.active .song-list-vinyl {
+    border-radius: 10px;
+    background: var(--sleeve);
+    box-shadow: none;
+    animation: none;
+    transform: none;
+}
+
+.song-list-cover {
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    transform: none;
+    border-radius: 10px;
+    box-shadow: none;
+}
+
+.song-list-cover-empty {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--cream-40);
+}
+
+/* Collapsed sidebar: one clean column of cover tiles. The collapsed rules
+   up top size the cover as a 24px record label, which left these square
+   covers shrunk into the corner of an empty tile. */
+.music-sidebar.collapsed .song-list { padding: 0 8px; }
+
+.music-sidebar.collapsed .song-drag-handle,
+.music-sidebar.collapsed .song-fav-btn { display: none; }
+
+.music-sidebar.collapsed .song-list-item,
+.music-sidebar.collapsed .song-list-item.active {
+    padding: 4px;
+    margin: 0;
+    background: transparent;
+}
+
+.music-sidebar.collapsed .song-list-vinyl {
+    width: 46px;
+    height: 46px;
+    flex: 0 0 46px;
+    transition: box-shadow 0.2s ease, transform 0.2s ease;
+}
+
+.music-sidebar.collapsed .song-list-cover {
+    width: 100%;
+    height: 100%;
+}
+
+.music-sidebar.collapsed .song-list-item:hover .song-list-vinyl { transform: scale(1.06); }
+
+.music-sidebar.collapsed .song-list-item.active .song-list-vinyl {
+    box-shadow: 0 0 0 2px var(--amber), 0 0 14px rgba(242, 180, 92, 0.35);
+}
+
+.song-list-title {
+    font-size: 0.88rem;
+    color: var(--cream);
+}
+
+.song-list-artist {
+    font-size: 0.75rem;
+    letter-spacing: 0;
+    text-transform: none;
+    color: var(--cream-40);
+}
+
+.song-list-num {
+    font-family: inherit;
+    font-size: 0.72rem;
+    font-variant-numeric: tabular-nums;
+    color: var(--cream-40);
+}
+
+.sidebar-collapse-btn {
+    background: var(--sleeve);
+    border: 1px solid var(--line);
+    color: var(--cream-60);
+    font-weight: 500;
+}
+
+.sidebar-resize-handle:hover,
+.sidebar-resize-handle.dragging { background: rgba(242, 232, 216, 0.2); }
+
+@media (min-width: 601px) {
+    /* Deck */
+    .record-player { filter: none; }
+
+    .record-player-body {
+        background: var(--sleeve);
+        border-radius: 24px;
+        box-shadow: 0 30px 80px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(242, 232, 216, 0.08);
+    }
+
+    .record-player-platter {
+        background: color-mix(in srgb, var(--sleeve) 55%, #000);
+        box-shadow: inset 0 0 0 1px rgba(242, 232, 216, 0.06), inset 0 10px 30px rgba(0, 0, 0, 0.5);
+    }
+
+    .record {
+        background:
+            radial-gradient(circle at center, #181513 0 12%, transparent 12%),
+            repeating-radial-gradient(circle at center, #1a1715 0 1px, #100e0c 1px 2.5px);
+        box-shadow: 0 8px 30px rgba(0, 0, 0, 0.6);
+    }
+
+    .record-label {
+        box-shadow:
+            0 0 0 2px #100e0c,
+            0 0 0 3px rgba(242, 232, 216, 0.14),
+            inset 0 0 0 1px rgba(0, 0, 0, 0.25);
+    }
+
+    /* Tonearm: same pivot and lengths, plainer metal */
+    .tonearm {
+        background: linear-gradient(to bottom, #d9d2c8, #9a928a);
+        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
+    }
+
+    .tonearm-base {
+        background: var(--surface-hi);
+        box-shadow: 0 6px 16px rgba(0, 0, 0, 0.6), inset 0 0 0 1px rgba(242, 232, 216, 0.12);
+        animation: none;
+    }
+
+    .tonearm-counterweight {
+        background: color-mix(in srgb, var(--surface-hi) 85%, #fff);
+        box-shadow: 0 3px 8px rgba(0, 0, 0, 0.5), inset 0 0 0 1px rgba(242, 232, 216, 0.1);
+    }
+
+    .tonearm-rest {
+        background: color-mix(in srgb, var(--surface-hi) 85%, #fff);
+        box-shadow: none;
+    }
+
+    .record-player-led {
+        box-shadow: 0 0 0 1.5px var(--sleeve), 0 0 0 2.5px rgba(242, 232, 216, 0.12);
+    }
+
+    /* Control bay */
+    .rp-song-info .sleeve-now-playing {
+        font-size: 0.72rem;
+        letter-spacing: 0;
+        text-transform: none;
+        color: var(--cream-40);
+    }
+
+    .rp-song-info .song-title {
+        font-family: var(--display);
+        font-size: 1.15rem;
+        font-weight: 600;
+        letter-spacing: -0.02em;
+        color: var(--cream);
+    }
+
+    .rp-song-info .song-artist {
+        font-size: 0.85rem;
+        letter-spacing: 0;
+        text-transform: none;
+        color: var(--cream-60);
+    }
+
+    .rp-song-info .song-album {
+        font-size: 0.75rem;
+        font-style: normal;
+        color: var(--cream-40);
+    }
+
+    .rp-btn {
+        background: rgba(242, 232, 216, 0.06);
+        border: 1px solid var(--line);
+        color: var(--cream);
+        box-shadow: none;
+    }
+
+    .rp-btn:hover {
+        background: rgba(242, 232, 216, 0.12);
+        border-color: rgba(242, 232, 216, 0.3);
+        color: var(--cream);
+        box-shadow: none;
+    }
+
+    .rp-btn.rp-play {
+        background: var(--amber);
+        border-color: var(--amber);
+        color: var(--on-amber);
+    }
+
+    .rp-btn.rp-play:hover {
+        background: var(--amber-hi);
+        border-color: var(--amber-hi);
+        color: var(--on-amber);
+    }
+
+    .pitch-track {
+        background: rgba(242, 232, 216, 0.1);
+        box-shadow: none;
+    }
+
+    .pitch-thumb {
+        background: var(--cream);
+        box-shadow: 0 2px 6px rgba(0, 0, 0, 0.5);
+    }
+
+    .pitch-value {
+        font-size: 0.7rem;
+        letter-spacing: 0;
+        color: var(--cream-60);
+    }
+
+    .pitch-label,
+    .volume-label {
+        font-size: 0.7rem;
+        letter-spacing: 0;
+        text-transform: lowercase;
+        color: var(--cream-40);
+    }
+
+    .volume-knob {
+        background: var(--surface-hi);
+        background-blend-mode: normal;
+        box-shadow: 0 6px 16px rgba(0, 0, 0, 0.6), inset 0 0 0 1px rgba(242, 232, 216, 0.12);
+    }
+
+    .knob-ring {
+        border-color: rgba(242, 232, 216, 0.08);
+        box-shadow: none;
+    }
+
+    .knob-indicator {
+        background: var(--amber);
+        box-shadow: 0 0 6px rgba(212, 165, 116, 0.5);
+    }
+
+    /* Sleeve: straight, same height as the deck */
+    .vinyl-sleeve {
+        height: 700px;
+        margin-right: 16px;
+        transform: none;
+        background: var(--sleeve);
+        border-right: 0;
+        border-radius: 20px;
+        box-shadow: 0 30px 80px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(242, 232, 216, 0.08);
+    }
+
+    /* Settings → Appearance → "Leaning": the original pose, the sleeve
+       tipped against the deck's edge (html[data-sleeve], set before paint) */
+    html[data-sleeve="lean"] .vinyl-sleeve {
+        margin-right: -8px;
+        transform: rotate(-2deg);
+        transform-origin: bottom right;
+        border-radius: 4px 16px 16px 4px;
+        box-shadow: 6px 4px 18px rgba(0, 0, 0, 0.5), 0 30px 80px rgba(0, 0, 0, 0.45), 0 0 0 1px rgba(242, 232, 216, 0.08);
+    }
+
+    .sleeve-art { background: color-mix(in srgb, var(--sleeve) 70%, #000); }
+    .sleeve-lyrics { border-top-color: var(--line); }
+
+    .lyrics-placeholder {
+        font-size: 0.8rem;
+        font-style: normal;
+        letter-spacing: 0;
+        color: var(--cream-40);
+    }
+
+    .lyrics-ctrl-btn {
+        background: rgba(242, 232, 216, 0.06);
+        border-color: var(--line);
+        border-radius: 8px;
+        color: var(--cream-60);
+    }
+
+    .sleeve-progress-bar { background: rgba(242, 232, 216, 0.12); }
+    .sleeve-progress-fill { background: var(--amber); }
+
+    .sleeve-catalog {
+        border-top-color: var(--line);
+        font-size: 0.72rem;
+        font-weight: 500;
+        letter-spacing: 0;
+        text-transform: lowercase;
+        color: var(--cream-40);
+    }
+}
+
+/* Eyebrow above the deck's song title: the markup shouts it, the deck doesn't. */
+@media (min-width: 601px) {
+    .rp-song-info .sleeve-now-playing { text-transform: lowercase; }
+}
+
+/* Phone dock: artist in sentence case like the list above it. */
+#mDock .song-artist {
+    letter-spacing: 0;
+    text-transform: none;
+}

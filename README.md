@@ -73,9 +73,9 @@ Resend, Spotify/Gemini keys).
 - `app/Http/Controllers` — player page + JSON endpoints (`/save-music`,
   `/spotify`, `/spotify-library`, `/spotify-resolve`, `/search-youtube`, `/scan-cover`).
 - `resources/js` — the app's script, which the page loads joined as
-  `/js/script.js` (`AppBuild::SCRIPT`).
-- `public/css`, `public/js`, `public/vendor/gif.js` — the rest of the vinyl
-  UI's files, and `public/sw.js`, the service worker.
+  `/js/script.js` (`AppBuild::SCRIPT`), and `resources/css` its styles, joined
+  as `/css/styles.css` (`AppBuild::STYLES`).
+- `public/js`, `public/vendor/gif.js` — the rest of the vinyl UI's files, and `public/sw.js`, the service worker.
 - `database/legacy/music.json` — library snapshot used by `music:import`.
 - `MusicPlayerMobile/` — Expo/React Native shell (targets the legacy API;
   needs a Sanctum flow before it works against this backend).

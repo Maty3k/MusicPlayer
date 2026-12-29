@@ -1,0 +1,311 @@
+/* ==== Phase C: scan importer ==== */
+
+/* ============================================================
+   SONG SCANNER (folder-scan local import)
+   The modal frame reuses the .add-song-modal shell; only the scan-specific
+   inner content and the sidebar trigger button are styled here.
+   ============================================================ */
+
+.scan-songs-btn {
+    width: 24px;
+    height: 24px;
+    border: 1px solid rgba(212, 165, 116, 0.3);
+    background: rgba(212, 165, 116, 0.08);
+    color: rgba(212, 165, 116, 0.5);
+    border-radius: 50%;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.25s ease;
+    padding: 0;
+}
+
+.scan-songs-btn:hover {
+    background: rgba(212, 165, 116, 0.2);
+    color: #d4a574;
+    border-color: rgba(212, 165, 116, 0.5);
+}
+
+/* Scan modal: widen the shared shell panel and allow it to scroll. */
+#scanModal .add-song-modal-panel {
+    width: 560px;
+    max-height: 80vh;
+    overflow-y: auto;
+}
+
+#scanModal .add-song-btn-save:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+}
+
+.scan-step-desc {
+    color: rgba(212, 165, 116, 0.5);
+    font-size: 0.85rem;
+    margin: 0 0 20px;
+    line-height: 1.5;
+}
+
+.scan-folder-btn {
+    width: 100%;
+    padding: 28px;
+    background: rgba(212, 165, 116, 0.05);
+    border: 2px dashed rgba(212, 165, 116, 0.2);
+    border-radius: 12px;
+    color: rgba(212, 165, 116, 0.6);
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    font-size: 0.9rem;
+    transition: all 0.25s;
+}
+
+.scan-folder-btn:hover {
+    background: rgba(212, 165, 116, 0.1);
+    border-color: rgba(212, 165, 116, 0.4);
+    color: #d4a574;
+}
+
+.scan-or-divider {
+    text-align: center;
+    color: rgba(212, 165, 116, 0.25);
+    font-size: 0.75rem;
+    margin: 12px 0;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+}
+
+.scan-files-btn {
+    width: 100%;
+    padding: 12px;
+    background: rgba(212, 165, 116, 0.04);
+    border: 1px solid rgba(212, 165, 116, 0.12);
+    border-radius: 8px;
+    color: rgba(212, 165, 116, 0.45);
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    font-size: 0.8rem;
+    transition: all 0.25s;
+}
+
+.scan-files-btn:hover {
+    background: rgba(212, 165, 116, 0.08);
+    border-color: rgba(212, 165, 116, 0.3);
+    color: #d4a574;
+}
+
+.scan-capture-row {
+    display: flex;
+    gap: 10px;
+}
+
+.scan-capture-btn {
+    flex: 1;
+    padding: 14px 12px;
+    background: rgba(212, 165, 116, 0.04);
+    border: 1px solid rgba(212, 165, 116, 0.12);
+    border-radius: 8px;
+    color: rgba(212, 165, 116, 0.45);
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.78rem;
+    transition: all 0.25s;
+}
+
+.scan-capture-btn:hover {
+    background: rgba(212, 165, 116, 0.1);
+    border-color: rgba(212, 165, 116, 0.3);
+    color: #d4a574;
+}
+
+/* Progress */
+.scan-progress-label {
+    color: #f2e8d8;
+    font-size: 0.9rem;
+    font-weight: 500;
+    margin-bottom: 12px;
+}
+
+.scan-progress-bar {
+    width: 100%;
+    height: 6px;
+    background: rgba(212, 165, 116, 0.1);
+    border-radius: 3px;
+    overflow: hidden;
+    margin-bottom: 10px;
+}
+
+.scan-progress-fill {
+    height: 100%;
+    background: linear-gradient(90deg, #d4a574, #e8c49a);
+    border-radius: 3px;
+    width: 0%;
+    transition: width 0.3s ease;
+}
+
+.scan-progress-detail {
+    color: rgba(212, 165, 116, 0.4);
+    font-size: 0.78rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* Results */
+.scan-results-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 14px;
+}
+
+.scan-results-count {
+    color: rgba(212, 165, 116, 0.6);
+    font-size: 0.8rem;
+}
+
+.scan-select-all {
+    color: rgba(212, 165, 116, 0.5);
+    font-size: 0.78rem;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    cursor: pointer;
+}
+
+.scan-select-all input {
+    accent-color: #d4a574;
+}
+
+.scan-results-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    max-height: 45vh;
+    overflow-y: auto;
+    padding-right: 4px;
+}
+
+.scan-result-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 12px;
+    background: rgba(212, 165, 116, 0.04);
+    border: 1px solid rgba(212, 165, 116, 0.1);
+    border-radius: 10px;
+    transition: background 0.2s;
+}
+
+.scan-result-item:hover {
+    background: rgba(212, 165, 116, 0.08);
+}
+
+.scan-result-item.no-match {
+    opacity: 0.4;
+}
+
+.scan-result-check {
+    flex-shrink: 0;
+}
+
+.scan-result-check input {
+    accent-color: #d4a574;
+    width: 15px;
+    height: 15px;
+    cursor: pointer;
+}
+
+.scan-result-cover {
+    width: 44px;
+    height: 44px;
+    border-radius: 6px;
+    overflow: hidden;
+    flex-shrink: 0;
+    background: rgba(0, 0, 0, 0.3);
+}
+
+.scan-result-cover img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.scan-result-no-cover {
+    width: 100%;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: rgba(212, 165, 116, 0.3);
+    font-size: 1.2rem;
+}
+
+.scan-result-info {
+    flex: 1;
+    min-width: 0;
+}
+
+.scan-result-title {
+    color: #f2e8d8;
+    font-size: 0.85rem;
+    font-weight: 500;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.scan-result-artist {
+    color: rgba(212, 165, 116, 0.5);
+    font-size: 0.75rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.scan-result-source {
+    color: rgba(212, 165, 116, 0.25);
+    font-size: 0.65rem;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    margin-top: 2px;
+}
+
+.scan-result-youtube {
+    flex-shrink: 0;
+    max-width: 160px;
+    text-align: right;
+}
+
+.scan-result-yt-title {
+    color: rgba(212, 165, 116, 0.45);
+    font-size: 0.7rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.scan-result-yt-channel {
+    color: rgba(212, 165, 116, 0.25);
+    font-size: 0.65rem;
+}
+
+.scan-result-yt-select {
+    margin-top: 4px;
+    background: rgba(0, 0, 0, 0.3);
+    border: 1px solid rgba(212, 165, 116, 0.15);
+    color: rgba(212, 165, 116, 0.6);
+    font-size: 0.65rem;
+    padding: 3px 6px;
+    border-radius: 4px;
+    max-width: 150px;
+    cursor: pointer;
+}

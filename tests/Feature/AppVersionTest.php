@@ -73,16 +73,17 @@ class AppVersionTest extends TestCase
 
     // Every file the page loads with ?v= counts, so a deploy changing any of
     // them is noticed; the app's script is the files AppBuild::SCRIPT lists
-    // (AppScriptTest)
+    // (AppScriptTest), the stylesheet those in AppBuild::STYLES (AppStylesTest)
     public function test_every_versioned_file_counts_toward_the_build(): void
     {
         config(['services.cloud_music.url' => 'https://worker.example', 'services.cloud_music.token' => 'test-token']);
         $html = $this->actingAs($this->listener())->get('/')->assertOk()->getContent();
 
         preg_match_all('#/((?:css|js|vendor)/[^"?]+)\?v=\d+#', $html, $found);
-        $this->assertEqualsCanonicalizing([...AppBuild::ASSETS, 'js/script.js'], array_values(array_unique($found[1])));
-        // The app's script is no file in public/ (AppScriptTest)
+        $this->assertEqualsCanonicalizing([...AppBuild::ASSETS, 'js/script.js', 'css/styles.css'], array_values(array_unique($found[1])));
+        // The app's script and stylesheet are no files in public/ (AppScriptTest, AppStylesTest)
         $this->assertNotContains('js/script.js', AppBuild::ASSETS);
+        $this->assertNotContains('css/styles.css', AppBuild::ASSETS);
     }
 
     // The page is kept in several templates: a deploy that changes only a
@@ -120,7 +121,7 @@ class AppVersionTest extends TestCase
 
     public function test_a_newer_file_makes_a_newer_build(): void
     {
-        $file = public_path('css/styles.css');
+        $file = public_path('js/player-debug.js');
         $was = filemtime($file);
         $later = AppBuild::id() + 60;
         try {

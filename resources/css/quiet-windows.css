@@ -1,0 +1,1733 @@
+/* ============================================================
+   MODALS — settings, add music, and the rest of the sheet family
+   ============================================================ */
+.add-song-modal-backdrop {
+    background: rgba(18, 12, 8, 0.6);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+}
+
+.add-song-modal-panel {
+    padding: 28px 28px 24px;
+    background: var(--sleeve);
+    border: 1px solid var(--line);
+    border-radius: 22px;
+    box-shadow: 0 40px 100px rgba(0, 0, 0, 0.55);
+}
+
+@media (min-width: 601px) {
+    .add-song-modal-panel { width: 520px; }
+    .settings-modal-panel { max-width: 520px; }
+}
+
+.add-song-modal-close {
+    top: 18px;
+    right: 18px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 34px;
+    height: 34px;
+    padding: 0;
+    background: rgba(255, 245, 233, 0.06);
+    border: 1px solid var(--line);
+    border-radius: 50%;
+    color: var(--cream-60);
+    font-size: 1.2rem;
+    line-height: 1;
+}
+
+.add-song-modal-close:hover {
+    background: rgba(255, 245, 233, 0.12);
+    color: var(--cream);
+}
+
+.add-song-modal-header {
+    gap: 0;
+    margin-bottom: 20px;
+}
+
+.add-song-modal-icon { display: none; }
+.add-song-modal-title { font-size: 1.5rem; }
+
+/* Settings */
+.settings-tabs {
+    margin: 0 0 6px;
+    padding: 4px;
+    background: rgba(255, 245, 233, 0.06);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+}
+
+.settings-tab {
+    padding: 10px 8px;
+    border-radius: 10px;
+    color: var(--cream-60);
+    font-weight: 500;
+}
+
+.settings-tab:hover { color: var(--cream); }
+
+.settings-tab.active {
+    background: rgba(255, 245, 233, 0.14);
+    color: var(--cream);
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+}
+
+.settings-panel-scroll { max-height: 56vh; }
+
+.settings-panel .add-song-form-group {
+    margin: 0;
+    padding: 18px 0;
+    border-top: 1px solid var(--line);
+}
+
+.settings-panel .add-song-form-group:first-child {
+    padding-top: 12px;
+    border-top: 0;
+}
+
+.settings-panel .add-song-form-group > label:first-child {
+    margin-bottom: 10px;
+    font-size: 0.95rem;
+    font-weight: 600;
+    color: var(--cream);
+}
+
+.settings-hint {
+    font-size: 0.8rem;
+    color: var(--cream-40);
+}
+
+.settings-source-options {
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.settings-source-btn {
+    flex: 1 1 auto;
+    padding: 9px 12px;
+    background: rgba(255, 245, 233, 0.06);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    color: var(--cream-60);
+    font-size: 0.85rem;
+    font-weight: 500;
+}
+
+.settings-source-btn:hover {
+    background: rgba(255, 245, 233, 0.1);
+    color: var(--cream);
+}
+
+.settings-source-btn.active {
+    background: rgba(var(--amber-rgb), 0.18);
+    border-color: var(--amber);
+    color: var(--cream);
+}
+
+.settings-toggle-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 0;
+    font-size: 0.92rem;
+    color: var(--cream);
+    cursor: pointer;
+}
+
+.settings-toggle-row + .settings-toggle-row { border-top: 1px solid var(--line); }
+
+.settings-switch {
+    width: 44px;
+    height: 26px;
+    background: rgba(255, 245, 233, 0.12);
+    border: 1px solid var(--line);
+    border-radius: 13px;
+}
+
+.settings-switch::after {
+    top: 3px;
+    left: 3px;
+    width: 18px;
+    height: 18px;
+    background: var(--cream);
+}
+
+.settings-toggle-row input:checked + .settings-switch {
+    background: var(--amber);
+    border-color: var(--amber);
+}
+
+.settings-toggle-row input:checked + .settings-switch::after {
+    transform: translateX(18px);
+    background: var(--on-amber);
+}
+
+.theme-swatch-row { gap: 10px; }
+
+.theme-swatch-btn {
+    padding: 10px 8px;
+    border-radius: 14px;
+    color: var(--cream-60);
+    font-size: 0.78rem;
+    letter-spacing: 0;
+}
+
+.theme-swatch-btn:hover { background: rgba(255, 245, 233, 0.06); }
+
+.theme-swatch-btn .theme-swatch {
+    width: 46px;
+    height: 46px;
+}
+
+.theme-swatch-btn.active {
+    background: rgba(255, 245, 233, 0.06);
+    color: var(--cream);
+}
+
+.settings-inline-form {
+    gap: 8px;
+    margin-top: 10px;
+}
+
+.settings-password-details { margin-top: 12px; }
+
+.settings-password-details summary {
+    font-size: 0.88rem;
+    color: var(--amber);
+}
+
+.settings-logout-form { margin-top: 16px; }
+
+.spotify-connect-btn {
+    padding: 11px 18px;
+    background: #1db954;
+    border-radius: 12px;
+}
+
+.spotify-connected-actions { margin-top: 8px; }
+
+.add-song-modal-buttons {
+    margin-top: 20px;
+    padding-top: 18px;
+    border-top: 1px solid var(--line);
+}
+
+.add-song-btn-cancel {
+    padding: 11px 18px;
+    background: rgba(255, 245, 233, 0.06);
+    border: 1px solid var(--line);
+    color: var(--cream);
+    font-weight: 500;
+}
+
+.add-song-btn-cancel:hover {
+    background: rgba(255, 245, 233, 0.1);
+    color: var(--cream);
+}
+
+.add-song-btn-save { padding: 11px 20px; }
+
+/* Add music: the search box is the whole point, so it leads */
+#addSongModal label[for="addSongSearch"] {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+}
+
+#addSongSearch {
+    height: 54px;
+    padding-left: 46px;
+    font-size: 1rem;
+    background-color: rgba(255, 245, 233, 0.06);
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff5e9' stroke-opacity='0.55' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m20 20-3.5-3.5'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: 16px center;
+    background-size: 18px 18px;
+}
+
+.add-song-search-results {
+    gap: 2px;
+    max-height: 340px;
+    margin: 8px 0 4px;
+}
+
+.search-result-row {
+    padding: 8px 10px;
+    background: transparent;
+    border: 0;
+    border-radius: 12px;
+}
+
+.search-result-row:hover { background: rgba(255, 245, 233, 0.07); }
+
+.search-result-thumb {
+    width: 48px;
+    height: 48px;
+    border-radius: 10px;
+}
+
+.search-result-title {
+    font-size: 0.95rem;
+    color: var(--cream);
+}
+
+.search-result-artist {
+    font-size: 0.8rem;
+    color: var(--cream-40);
+}
+
+.search-result-play {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 34px;
+    height: 34px;
+    padding: 0;
+    border-radius: 50%;
+    background: rgba(255, 245, 233, 0.08);
+    color: var(--cream);
+}
+
+.search-result-row:hover .search-result-play {
+    background: var(--amber);
+    color: var(--on-amber);
+}
+
+.search-result-status {
+    font-style: normal;
+    color: var(--cream-40);
+}
+
+.bulk-import-btn {
+    margin: 14px 0 6px;
+    padding: 13px 14px;
+    background: rgba(255, 245, 233, 0.05);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    color: var(--cream);
+    font-size: 0.9rem;
+}
+
+.bulk-import-btn:hover {
+    background: rgba(255, 245, 233, 0.09);
+    border-color: rgba(255, 245, 233, 0.28);
+    color: var(--cream);
+}
+
+.bulk-import-btn svg { color: var(--amber); }
+
+.add-song-manual {
+    margin-top: 14px;
+    padding-top: 14px;
+    border-top-color: var(--line);
+}
+
+.add-song-manual summary {
+    padding: 6px 0;
+    font-size: 0.88rem;
+    color: var(--amber);
+}
+
+.add-song-manual[open] summary { margin-bottom: 12px; }
+
+.upload-audio-btn {
+    background: rgba(255, 245, 233, 0.04);
+    border: 1px dashed rgba(255, 245, 233, 0.3);
+    border-radius: 12px;
+    color: var(--cream);
+}
+
+.wizard-step-chip {
+    font-size: 0.75rem;
+    letter-spacing: 0;
+    text-transform: none;
+}
+
+.playlist-wizard-hint { color: var(--cream-60); }
+
+/* ============================================================
+   QUEUE + STATS MODALS
+   ============================================================ */
+.queue-panel,
+.stats-panel { max-width: 520px; }
+
+#queueBody,
+#statsBody {
+    max-height: 66vh;
+    padding-right: 4px;
+}
+
+.queue-count-badge {
+    background: var(--amber);
+    color: var(--on-amber);
+    box-shadow: none;
+}
+
+/* Queue */
+.queue-section-label {
+    margin: 4px 0 10px;
+    font-size: 0.85rem;
+    font-weight: 600;
+    letter-spacing: 0;
+    text-transform: none;
+    color: var(--cream-60);
+}
+
+.queue-section-head {
+    margin-top: 20px;
+    margin-bottom: 8px;
+}
+
+.queue-clear-btn {
+    padding: 6px 12px;
+    background: rgba(255, 245, 233, 0.06);
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    color: var(--cream-60);
+    font-size: 0.8rem;
+    font-weight: 500;
+}
+
+.queue-clear-btn:hover {
+    background: rgba(255, 245, 233, 0.12);
+    border-color: rgba(255, 245, 233, 0.28);
+    color: var(--cream);
+}
+
+.queue-now {
+    gap: 14px;
+    padding: 12px;
+    background: rgba(var(--amber-rgb), 0.1);
+    border: 1px solid rgba(var(--amber-rgb), 0.35);
+    border-radius: 14px;
+}
+
+.queue-now-cover,
+.queue-item-cover {
+    width: 48px;
+    height: 48px;
+    border-radius: 10px;
+    background: var(--surface-hi);
+}
+
+.queue-now .queue-item-title {
+    font-size: 1rem;
+    font-weight: 600;
+}
+
+.queue-cover-empty { color: var(--cream-40); }
+
+.queue-list {
+    gap: 2px;
+    margin-top: 4px;
+}
+
+.queue-item {
+    gap: 12px;
+    padding: 6px 8px;
+    border-radius: 12px;
+}
+
+.queue-item:hover { background: rgba(255, 245, 233, 0.06); }
+
+.queue-drag-handle {
+    width: 18px;
+    color: var(--cream-40);
+}
+
+.queue-drag-handle:hover { color: var(--cream); }
+
+.queue-item.dragging {
+    background: rgba(var(--amber-rgb), 0.18);
+    box-shadow: 0 10px 24px rgba(0, 0, 0, 0.4);
+}
+
+.queue-item-play,
+.queue-item-playicon { border-radius: 10px; }
+
+.queue-item-playicon {
+    background: rgba(20, 14, 8, 0.55);
+    color: var(--cream);
+}
+
+.queue-item-title {
+    font-size: 0.95rem;
+    color: var(--cream);
+}
+
+.queue-item-artist {
+    font-size: 0.8rem;
+    color: var(--cream-40);
+}
+
+.queue-item-remove {
+    width: 30px;
+    height: 30px;
+    color: var(--cream-40);
+    font-size: 1.1rem;
+}
+
+.queue-item-remove:hover {
+    background: rgba(232, 93, 117, 0.22);
+    color: #ffb3bf;
+}
+
+.queue-empty {
+    padding: 28px 16px;
+    color: var(--cream-40);
+    font-size: 0.9rem;
+}
+
+/* Clear, armed: a second tap within 3 s clears (there's no undo) */
+.queue-clear-btn.is-armed,
+[data-theme] .queue-clear-btn.is-armed,
+html.dv2 #dvPanel .queue-clear-btn.is-armed {
+    background: rgba(232, 93, 117, 0.18);
+    border-color: rgba(232, 93, 117, 0.45);
+    color: #ffb3bf;
+}
+
+/* "Next from <the playlist, or Cloudflare>" under the queue, in the window
+   (the desktop's side panel styles its own) */
+#queueModal .dv-nf-label {
+    margin-top: 20px;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+#queueModal .dv-nf-item { padding: 0; }
+#queueModal .dv-nf-row {
+    flex: 1 1 auto;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin: 0;
+    padding: 6px 8px;
+    border: 0;
+    border-radius: 12px;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+}
+#queueModal .dv-nf-row:active { background: rgba(255, 245, 233, 0.07); }
+#queueModal .dv-nf-row .queue-item-info { display: flex; flex-direction: column; }
+#queueModal .dv-nf-note {
+    margin: 0 4px;
+    font-size: 0.85rem;
+    line-height: 1.45;
+    color: var(--cream-60);
+}
+
+/* Phones: a 44px handle at the row's right edge, clear of the cover (a near
+   miss there plays the song now and drops the ones above it), and a 44px ×
+   beside it */
+@media (max-width: 600px), (max-height: 500px) and (pointer: coarse) {
+    #queueModal .queue-drag-handle {
+        order: 1;
+        width: 44px;
+        height: 44px;
+        margin: 0 -4px 0 0;
+    }
+    #queueModal .queue-drag-handle svg { width: 18px; height: 18px; }
+    #queueModal .queue-item-remove {
+        width: 44px;
+        height: 44px;
+    }
+}
+
+/* Stats */
+.stats-range { margin: 0 0 18px; }
+
+.stats-loading,
+.stats-empty { color: var(--cream-60); }
+
+.stats-empty-icon { color: var(--cream-40); }
+
+.stats-summary {
+    gap: 8px;
+    margin-bottom: 22px;
+}
+
+.stats-stat {
+    gap: 4px;
+    padding: 16px 8px 14px;
+    background: rgba(255, 245, 233, 0.05);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+}
+
+.stats-stat-num {
+    font-family: var(--display);
+    font-size: 1.9rem;
+    font-weight: 600;
+    letter-spacing: -0.03em;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+    color: var(--cream);
+}
+
+.stats-stat-label {
+    font-size: 0.8rem;
+    letter-spacing: 0;
+    text-transform: none;
+    color: var(--cream-40);
+}
+
+.stats-section {
+    margin-bottom: 22px;
+    padding-top: 16px;
+    border-top: 1px solid var(--line);
+}
+
+.stats-section-label {
+    margin-bottom: 12px;
+    font-size: 0.85rem;
+    font-weight: 600;
+    letter-spacing: 0;
+    text-transform: none;
+    color: var(--cream-60);
+}
+
+.stats-song-list { gap: 4px; }
+
+.stats-song {
+    gap: 12px;
+    padding: 4px 6px;
+    border-radius: 12px;
+}
+
+.stats-song:hover { background: rgba(255, 245, 233, 0.05); }
+
+.stats-rank {
+    width: 20px;
+    font-size: 0.8rem;
+    font-variant-numeric: tabular-nums;
+    color: var(--cream-40);
+}
+
+.stats-song-cover {
+    width: 44px;
+    height: 44px;
+    border-radius: 10px;
+    background: var(--surface-hi);
+}
+
+.stats-song-cover-empty { color: var(--cream-40); }
+
+.stats-song-title {
+    font-size: 0.95rem;
+    color: var(--cream);
+}
+
+.stats-song-artist {
+    font-size: 0.8rem;
+    color: var(--cream-40);
+}
+
+.stats-song-plays {
+    font-size: 0.85rem;
+    font-variant-numeric: tabular-nums;
+    color: var(--cream-60);
+}
+
+.stats-plays-unit {
+    font-size: 0.75rem;
+    color: var(--cream-40);
+}
+
+.stats-artist-list { gap: 10px; }
+
+.stats-artist-name {
+    font-size: 0.9rem;
+    color: var(--cream);
+}
+
+.stats-artist-bar {
+    height: 6px;
+    border-radius: 3px;
+    background: rgba(255, 245, 233, 0.1);
+}
+
+.stats-artist-bar-fill {
+    border-radius: 3px;
+    background: var(--amber);
+}
+
+.stats-artist-plays {
+    font-size: 0.85rem;
+    font-variant-numeric: tabular-nums;
+    color: var(--cream-60);
+}
+
+/* ============================================================
+   PLAYLIST EDIT + IMPORT MODALS
+   ============================================================ */
+:root { --app-text-dim: var(--cream-60); }
+
+#playlistEditModal .add-song-form-group { margin-bottom: 20px; }
+
+/* Colour swatches: a ring marks the pick instead of a white border + zoom */
+.color-swatch-grid {
+    gap: 12px;
+    padding: 2px 0;
+}
+
+.color-swatch {
+    width: 34px;
+    height: 34px;
+    border: 0;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
+}
+
+.color-swatch:hover {
+    transform: scale(1.08);
+    box-shadow: 0 0 0 2px var(--sleeve), 0 0 0 4px rgba(255, 245, 233, 0.4);
+}
+
+.color-swatch.selected {
+    transform: none;
+    box-shadow: 0 0 0 2px var(--sleeve), 0 0 0 4px var(--cream);
+}
+
+/* Cover picker */
+.cover-picker-grid {
+    gap: 10px;
+    max-height: 160px;
+}
+
+.cover-picker-item {
+    width: 56px;
+    height: 56px;
+    border: 0;
+    border-radius: 12px;
+    background: rgba(255, 245, 233, 0.05);
+}
+
+.cover-picker-item:hover {
+    transform: none;
+    box-shadow: 0 0 0 2px var(--sleeve), 0 0 0 4px rgba(255, 245, 233, 0.4);
+}
+
+.cover-picker-item.selected {
+    transform: none;
+    box-shadow: 0 0 0 2px var(--sleeve), 0 0 0 4px var(--cream);
+}
+
+.cover-picker-auto {
+    border: 1px dashed rgba(255, 245, 233, 0.3);
+    border-radius: 12px;
+    background: transparent;
+    font-size: 0.7rem;
+    letter-spacing: 0;
+    text-transform: lowercase;
+    color: var(--cream-60);
+}
+
+.cover-picker-hint {
+    font-size: 0.8rem;
+    font-style: normal;
+    color: var(--cream-40);
+}
+
+/* Share */
+.share-create-btn {
+    padding: 12px 14px;
+    background: rgba(255, 245, 233, 0.06);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    color: var(--cream);
+    font-weight: 500;
+}
+
+.share-create-btn:hover {
+    background: rgba(255, 245, 233, 0.1);
+    border-color: rgba(255, 245, 233, 0.28);
+}
+
+#shareLinkInput {
+    height: 46px;
+    padding: 0 14px;
+    background: rgba(0, 0, 0, 0.18);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    color: var(--cream);
+    font-size: 0.88rem;
+}
+
+.share-copy-btn,
+.share-stop-btn {
+    height: 46px;
+    padding: 0 16px;
+    border-radius: 12px;
+    font-size: 0.88rem;
+    font-weight: 600;
+}
+
+.share-copy-btn {
+    background: var(--amber);
+    border-color: var(--amber);
+    color: var(--on-amber);
+}
+
+.share-copy-btn:hover { background: var(--amber-hi); }
+
+.share-stop-btn {
+    background: rgba(255, 245, 233, 0.06);
+    border-color: var(--line);
+    color: #ffb3bf;
+    font-weight: 500;
+}
+
+.share-stop-btn:hover { background: rgba(232, 93, 117, 0.2); }
+
+.playlist-delete-btn {
+    padding: 11px 16px;
+    background: rgba(255, 245, 233, 0.06);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    color: #ffb3bf;
+    font-size: 0.85rem;
+    font-weight: 500;
+}
+
+.playlist-delete-btn:hover {
+    background: rgba(232, 93, 117, 0.2);
+    border-color: rgba(232, 93, 117, 0.45);
+    color: #ffd0d8;
+}
+
+/* Import: segmented tabs like Settings */
+.import-tabs {
+    margin-bottom: 18px;
+    padding: 4px;
+    background: rgba(255, 245, 233, 0.06);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+}
+
+.import-tab {
+    padding: 10px 8px;
+    border-radius: 10px;
+    color: var(--cream-60);
+    font-size: 0.85rem;
+    font-weight: 500;
+    letter-spacing: 0;
+}
+
+.import-tab:hover { color: var(--cream); }
+
+.import-tab.active {
+    background: rgba(255, 245, 233, 0.14);
+    color: var(--cream);
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+}
+
+.import-textarea {
+    min-height: 140px;
+    padding: 12px 14px;
+    background: rgba(0, 0, 0, 0.18);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    color: var(--cream);
+    font-size: 0.92rem;
+}
+
+.import-textarea:focus {
+    border-color: var(--amber);
+    box-shadow: 0 0 0 3px rgba(var(--amber-rgb), 0.18);
+}
+
+.import-textarea::placeholder { color: rgba(255, 245, 233, 0.3); }
+
+.spotify-import-url-row { gap: 8px; }
+
+.spotify-import-url-row input {
+    height: 46px;
+    padding: 0 14px;
+    background: rgba(0, 0, 0, 0.18);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    color: var(--cream);
+    font-size: 0.92rem;
+}
+
+.spotify-import-url-row input:focus {
+    border-color: var(--amber);
+    box-shadow: 0 0 0 3px rgba(var(--amber-rgb), 0.18);
+}
+
+#spotifyImportModal .add-song-form-group { margin-bottom: 18px; }
+#spotifyImportModal .add-song-form-group .settings-hint { margin-top: 8px; }
+#spotifyImportModal .import-pane > .settings-hint { margin: 8px 0 18px; }
+
+.spotify-import-all-status { color: var(--amber); }
+
+.spotify-playlists-list {
+    gap: 6px;
+    max-height: 260px;
+}
+
+.spotify-playlist-item {
+    gap: 12px;
+    padding: 8px 10px;
+    background: rgba(255, 245, 233, 0.05);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+}
+
+.spotify-playlist-item:hover {
+    background: rgba(255, 245, 233, 0.09);
+    border-color: rgba(255, 245, 233, 0.28);
+}
+
+.spotify-playlist-img {
+    width: 44px;
+    height: 44px;
+    border-radius: 10px;
+    background: var(--surface-hi);
+}
+
+.spotify-playlist-name {
+    font-size: 0.92rem;
+    color: var(--cream);
+}
+
+.spotify-playlist-meta {
+    font-size: 0.78rem;
+    color: var(--cream-40);
+}
+
+.spotify-import-loading {
+    padding: 24px;
+    color: var(--cream-60);
+    font-size: 0.9rem;
+}
+
+.spotify-spinner {
+    border-color: rgba(var(--amber-rgb), 0.25);
+    border-top-color: var(--amber);
+}
+
+/* Import preview: the checklist */
+.spotify-import-info {
+    margin-bottom: 14px;
+    color: var(--cream);
+}
+
+.spotify-import-info strong {
+    font-family: var(--display);
+    font-size: 1.15rem;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+}
+
+.import-checklist {
+    gap: 2px;
+    max-height: 46vh;
+}
+
+.import-check-row {
+    gap: 12px;
+    padding: 8px 10px;
+    background: transparent;
+    border-radius: 12px;
+}
+
+.import-check-row:hover { background: rgba(255, 245, 233, 0.06); }
+
+.import-check-row input[type="checkbox"] {
+    width: 18px;
+    height: 18px;
+    accent-color: var(--amber);
+}
+
+.import-track-title {
+    font-size: 0.95rem;
+    color: var(--cream);
+}
+
+.import-track-match,
+.import-track-sub {
+    font-size: 0.8rem;
+    color: var(--cream-40);
+}
+
+.no-match .import-track-match { color: #ffb3bf; }
+
+/* A song that couldn't play this session (its row's title says why) */
+.song-list-item.song-unplayable { opacity: 0.5; }
+.song-list-item.song-unplayable .song-list-title { text-decoration: line-through; text-decoration-color: rgba(255, 245, 233, 0.35); }
+
+/* Import: what didn't come through, said plainly under the count */
+.import-note {
+    display: inline-block;
+    margin-top: 4px;
+    font-size: 0.78rem;
+    line-height: 1.35;
+    color: var(--amber-hi);
+}
+
+/* Import: where the songs land — a new playlist or the one that's open */
+.import-target {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-top: 14px;
+}
+
+.import-target-label {
+    font-size: 0.8rem;
+    color: var(--cream-60);
+}
+
+.import-target-options {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.import-target-option {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    max-width: 100%;
+    padding: 8px 14px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: rgba(255, 245, 233, 0.04);
+    color: var(--cream-60);
+    font-size: 0.85rem;
+    cursor: pointer;
+    transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.import-target-option input {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
+}
+
+.import-target-option span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.import-target-option:hover { color: var(--cream); }
+
+.import-target-option:has(input:checked) {
+    background: rgba(var(--amber-rgb), 0.14);
+    border-color: rgba(var(--amber-rgb), 0.45);
+    color: var(--cream);
+}
+
+.import-target-option:has(input:focus-visible) {
+    outline: 2px solid var(--cream-60);
+    outline-offset: 2px;
+}
+
+.import-target-name-group { margin: 0; }
+.import-target-name-group[hidden] { display: none; }
+
+/* ============================================================
+   ROOM THEMES FOLLOW THE TOKENS
+   The theme blocks tint chrome with each room's accent through gradients
+   and accent-coloured text; the redesign reads the same accent through the
+   tokens instead. Reassert the token look for the controls both touch, so
+   Golden Hour, After Hours, Velvet and Greenroom all get the same design.
+   ============================================================ */
+[data-theme] body { background: var(--ink); }
+
+[data-theme] #music-section {
+    background:
+        radial-gradient(ellipse 70% 55% at 50% -10%, rgba(var(--amber-rgb), 0.2), transparent 70%),
+        var(--ink);
+}
+
+[data-theme] .greeting-text p { color: var(--cream-60); }
+
+[data-theme] .source-filter,
+[data-theme] .settings-tabs,
+[data-theme] .import-tabs {
+    background: rgba(255, 245, 233, 0.05);
+    border-color: var(--line);
+}
+
+[data-theme] .source-filter-btn,
+[data-theme] .settings-tab,
+[data-theme] .import-tab { color: var(--cream-60); }
+
+[data-theme] .source-filter-btn:hover,
+[data-theme] .settings-tab:hover,
+[data-theme] .import-tab:hover { color: var(--cream); }
+
+[data-theme] .source-filter-btn.active,
+[data-theme] .settings-tab.active,
+[data-theme] .import-tab.active {
+    background: rgba(255, 245, 233, 0.13);
+    color: var(--cream);
+}
+
+[data-theme] .new-playlist-btn,
+[data-theme] .back-to-crate,
+[data-theme] .add-song-btn-cancel,
+[data-theme] .share-create-btn,
+[data-theme] .bulk-import-btn,
+[data-theme] .queue-clear-btn {
+    background: rgba(255, 245, 233, 0.06);
+    border-color: var(--line);
+    color: var(--cream);
+}
+
+[data-theme] .new-playlist-btn:hover,
+[data-theme] .back-to-crate:hover {
+    background: rgba(255, 245, 233, 0.1);
+    border-color: rgba(255, 245, 233, 0.28);
+    color: var(--cream);
+}
+
+[data-theme] .settings-source-btn {
+    background: rgba(255, 245, 233, 0.06);
+    border-color: var(--line);
+    color: var(--cream-60);
+}
+
+[data-theme] .settings-source-btn.active {
+    background: rgba(var(--amber-rgb), 0.18);
+    border-color: var(--amber);
+    color: var(--cream);
+}
+
+[data-theme] .add-song-btn-save,
+[data-theme] .share-copy-btn,
+[data-theme] .queue-count-badge {
+    background: var(--amber);
+    border-color: var(--amber);
+    color: var(--on-amber);
+}
+
+[data-theme] .add-song-btn-save:hover { background: var(--amber-hi); }
+
+[data-theme] .song-list-item:hover {
+    background: rgba(255, 245, 233, 0.05);
+    border-color: transparent;
+}
+
+[data-theme] .song-list-item.active {
+    background: rgba(var(--amber-rgb), 0.12);
+    border-color: transparent;
+}
+
+[data-theme] .song-list-artist,
+[data-theme] .song-list-item.active .song-list-artist,
+[data-theme] .song-list-item.active .song-list-num,
+[data-theme] .queue-item-artist,
+[data-theme] .queue-drag-handle,
+[data-theme] .queue-empty,
+[data-theme] .stats-song-artist,
+[data-theme] .stats-stat-label,
+[data-theme] .stats-rank,
+[data-theme] .stats-plays-unit,
+[data-theme] .search-result-artist { color: var(--cream-40); }
+
+[data-theme] .queue-section-label,
+[data-theme] .stats-section-label,
+[data-theme] .stats-song-plays,
+[data-theme] .stats-artist-plays,
+[data-theme] .sleeve-progress-times { color: var(--cream-60); }
+
+[data-theme] .stat-num,
+[data-theme] .stats-stat-num,
+[data-theme] .queue-item-title,
+[data-theme] .stats-song-title,
+[data-theme] .stats-artist-name,
+[data-theme] .search-result-title { color: var(--cream); }
+
+[data-theme] .queue-now {
+    background: rgba(var(--amber-rgb), 0.1);
+    border-color: rgba(var(--amber-rgb), 0.35);
+}
+
+[data-theme] .queue-item:hover { background: rgba(255, 245, 233, 0.06); }
+
+[data-theme] .stats-stat {
+    background: rgba(255, 245, 233, 0.05);
+    border-color: var(--line);
+}
+
+[data-theme] .stats-artist-bar,
+[data-theme] .sleeve-progress-bar { background: rgba(255, 245, 233, 0.1); }
+
+[data-theme] .stats-artist-bar-fill,
+[data-theme] .sleeve-progress-fill,
+[data-theme] .sleeve-progress:hover .sleeve-progress-fill { background: var(--amber); }
+
+[data-theme] #mFilterInput,
+[data-theme] #librarySearchInput,
+[data-theme] #shareLinkInput {
+    background: rgba(0, 0, 0, 0.18);
+    border-color: var(--line);
+    color: var(--cream);
+}
+
+/* ============================================================
+   LIBRARY SEARCH MODAL
+   ============================================================ */
+.search-panel {
+    max-width: 520px;
+    padding-top: 24px;
+}
+
+.search-panel .search-modal-input-wrap {
+    height: 54px;
+    gap: 12px;
+    margin: 0 46px 12px 0;
+    padding: 0 16px;
+    background: rgba(255, 245, 233, 0.06);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    color: var(--cream-60);
+}
+
+.search-panel .search-modal-input-wrap:focus-within {
+    border-color: var(--amber);
+    box-shadow: 0 0 0 3px rgba(var(--amber-rgb), 0.18);
+}
+
+#librarySearchInput {
+    color: var(--cream);
+    font-size: 1rem;
+}
+
+#librarySearchInput::placeholder { color: rgba(255, 245, 233, 0.35); }
+
+.search-results {
+    gap: 2px;
+    max-height: 60vh;
+}
+
+.search-hint {
+    padding: 28px 12px;
+    color: var(--cream-40);
+    font-size: 0.9rem;
+}
+
+.search-result {
+    gap: 12px;
+    padding: 8px 10px;
+    border-radius: 12px;
+}
+
+.search-result:hover { background: rgba(255, 245, 233, 0.07); }
+
+.search-result-cover {
+    width: 48px;
+    height: 48px;
+    border-radius: 10px;
+    background: var(--surface-hi);
+}
+
+.search-result-cover-empty { color: var(--cream-40); }
+
+.search-result .search-result-title {
+    font-size: 0.95rem;
+    color: var(--cream);
+}
+
+.search-result .search-result-artist {
+    font-size: 0.8rem;
+    color: var(--cream-40);
+}
+
+/* Playlist chip keeps its playlist's colour, as a tint instead of an outline */
+.search-result-pl {
+    max-width: 34%;
+    padding: 4px 10px;
+    font-size: 0.74rem;
+    font-weight: 600;
+    color: var(--pl-color, var(--amber));
+    background: color-mix(in srgb, var(--pl-color, var(--amber)) 16%, transparent);
+    border: 1px solid color-mix(in srgb, var(--pl-color, var(--amber)) 40%, transparent);
+    border-radius: 999px;
+}
+
+/* ============================================================
+   SONG SCANNER + MEMBER WELCOME
+   ============================================================ */
+.scan-step-desc {
+    margin: 0 0 18px;
+    font-size: 0.9rem;
+    color: var(--cream-60);
+}
+
+.scan-folder-btn {
+    padding: 30px 20px;
+    background: rgba(255, 245, 233, 0.04);
+    border: 1px dashed rgba(255, 245, 233, 0.3);
+    border-radius: 16px;
+    color: var(--cream);
+    font-size: 0.95rem;
+    font-weight: 500;
+}
+
+.scan-folder-btn:hover {
+    background: rgba(var(--amber-rgb), 0.08);
+    border-color: var(--amber);
+    color: var(--cream);
+}
+
+.scan-folder-btn svg { color: var(--amber); }
+
+.scan-or-divider {
+    margin: 14px 0;
+    font-size: 0.8rem;
+    letter-spacing: 0;
+    text-transform: none;
+    color: var(--cream-40);
+}
+
+.scan-files-btn,
+.scan-capture-btn {
+    background: rgba(255, 245, 233, 0.06);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    color: var(--cream);
+    font-size: 0.9rem;
+    font-weight: 500;
+}
+
+.scan-files-btn { padding: 13px; }
+
+.scan-capture-btn {
+    gap: 8px;
+    padding: 14px 12px;
+    font-size: 0.88rem;
+}
+
+.scan-files-btn:hover,
+.scan-capture-btn:hover {
+    background: rgba(255, 245, 233, 0.1);
+    border-color: rgba(255, 245, 233, 0.28);
+    color: var(--cream);
+}
+
+.scan-files-btn svg,
+.scan-capture-btn svg { color: var(--cream-60); }
+
+.scan-progress-label {
+    font-size: 0.95rem;
+    color: var(--cream);
+}
+
+.scan-progress-bar {
+    height: 6px;
+    background: rgba(255, 245, 233, 0.1);
+    border-radius: 3px;
+}
+
+.scan-progress-fill { background: var(--amber); }
+
+.scan-progress-detail {
+    font-size: 0.8rem;
+    color: var(--cream-40);
+}
+
+.scan-results-header { margin-bottom: 10px; }
+
+.scan-results-count {
+    font-size: 0.9rem;
+    font-weight: 600;
+    color: var(--cream);
+}
+
+.scan-select-all {
+    font-size: 0.85rem;
+    color: var(--cream-60);
+}
+
+.scan-select-all input,
+.scan-result-check input {
+    width: 18px;
+    height: 18px;
+    accent-color: var(--amber);
+}
+
+.scan-results-list {
+    gap: 2px;
+    max-height: 48vh;
+}
+
+.scan-result-item {
+    gap: 12px;
+    padding: 8px 10px;
+    background: transparent;
+    border: 0;
+    border-radius: 12px;
+}
+
+.scan-result-item:hover { background: rgba(255, 245, 233, 0.06); }
+.scan-result-item.no-match { opacity: 0.5; }
+
+.scan-result-cover {
+    width: 48px;
+    height: 48px;
+    border-radius: 10px;
+    background: var(--surface-hi);
+}
+
+.scan-result-no-cover { color: var(--cream-40); }
+
+.scan-result-title {
+    font-size: 0.95rem;
+    color: var(--cream);
+}
+
+.scan-result-artist {
+    font-size: 0.8rem;
+    color: var(--cream-40);
+}
+
+.scan-result-source {
+    margin-top: 3px;
+    font-size: 0.72rem;
+    letter-spacing: 0;
+    text-transform: none;
+    color: var(--cream-40);
+}
+
+.scan-result-youtube { max-width: 180px; }
+
+.scan-result-yt-title {
+    font-size: 0.78rem;
+    color: var(--cream-60);
+}
+
+.scan-result-yt-channel {
+    font-size: 0.72rem;
+    color: var(--cream-40);
+}
+
+.scan-result-yt-select {
+    max-width: 180px;
+    margin-top: 6px;
+    padding: 5px 8px;
+    background: rgba(0, 0, 0, 0.18);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    color: var(--cream);
+    font-size: 0.75rem;
+}
+
+/* Member welcome: the card is the hero, printed in brass */
+.member-card {
+    margin: 8px 0 16px;
+    padding: 22px 20px 18px;
+    background: linear-gradient(135deg, var(--amber-hi), var(--amber));
+    border: 0;
+    border-radius: 18px;
+    color: var(--on-amber);
+    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.4);
+}
+
+.member-card-label {
+    margin-bottom: 14px;
+    font-size: 0.78rem;
+    font-weight: 600;
+    letter-spacing: 0;
+    text-transform: none;
+    color: rgba(36, 26, 15, 0.7);
+}
+
+.member-card-number {
+    margin-bottom: 8px;
+    font-family: var(--display);
+    font-size: 2.8rem;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+    color: var(--on-amber);
+    text-shadow: none;
+}
+
+.member-card-pin {
+    font-size: 0.9rem;
+    color: rgba(36, 26, 15, 0.75);
+}
+
+.member-card-pin span {
+    margin-left: 6px;
+    padding: 2px 8px;
+    border-radius: 8px;
+    background: rgba(36, 26, 15, 0.12);
+    letter-spacing: 0.2em;
+    font-variant-numeric: tabular-nums;
+    color: var(--on-amber);
+}
+
+.member-card-copy {
+    margin-top: 16px;
+    padding: 8px 14px;
+    background: rgba(36, 26, 15, 0.14);
+    border: 0;
+    border-radius: 10px;
+    color: var(--on-amber);
+    font-size: 0.82rem;
+    font-weight: 600;
+}
+
+.member-card-copy:hover {
+    background: rgba(36, 26, 15, 0.22);
+    color: var(--on-amber);
+}
+
+/* ============================================================
+   FIRST-RUN WIZARD + SEND-TO MENU
+   ============================================================ */
+.wizard-step-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 14px;
+    padding: 5px 12px 5px 10px;
+    background: rgba(var(--amber-rgb), 0.14);
+    border: 1px solid rgba(var(--amber-rgb), 0.35);
+    color: var(--cream);
+    font-size: 0.78rem;
+    font-weight: 600;
+}
+
+.wizard-step-chip::before {
+    content: '';
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--amber);
+}
+
+.playlist-wizard-hint {
+    margin: 0 0 18px;
+    font-size: 0.92rem;
+    line-height: 1.55;
+    color: var(--cream-60);
+}
+
+/* Popover (desktop) */
+.send-menu {
+    min-width: 240px;
+    padding: 8px;
+    background: var(--sleeve);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5);
+}
+
+.send-menu-title {
+    padding: 8px 10px 6px;
+    font-size: 0.78rem;
+    font-weight: 600;
+    letter-spacing: 0;
+    text-transform: none;
+    color: var(--cream-40);
+}
+
+.send-menu-item {
+    gap: 10px;
+    padding: 9px 10px;
+    border-radius: 10px;
+}
+
+.send-menu-item:hover { background: rgba(255, 245, 233, 0.07); }
+
+.send-menu-name {
+    font-size: 0.9rem;
+    color: var(--cream);
+}
+
+.send-menu-qicon { color: var(--cream-60); }
+
+.send-menu-divider {
+    height: 1px;
+    margin: 6px 4px;
+    background: var(--line);
+}
+
+.send-menu-dot { box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.08); }
+
+/* Bottom sheet (phones) */
+.send-menu-sheet {
+    padding: 14px 16px calc(16px + env(safe-area-inset-bottom, 0px));
+    background: var(--sleeve);
+    border-top: 1px solid var(--line);
+    border-radius: 22px 22px 0 0;
+}
+
+.send-menu-sheet::before { background: rgba(255, 245, 233, 0.25); }
+
+.send-menu-sheet .send-menu-title {
+    padding: 8px 10px 6px;
+    font-size: 0.8rem;
+    font-weight: 600;
+    letter-spacing: 0;
+    text-transform: none;
+    color: var(--cream-40);
+}
+
+.send-menu-sheet .send-menu-item {
+    min-height: 52px;
+    border-radius: 12px;
+}
+
+.send-menu-sheet .send-menu-name { font-size: 1rem; }
+
+.send-menu-song {
+    margin-bottom: 8px;
+    padding: 4px 6px 14px;
+    border-bottom: 1px solid var(--line);
+}
+
+.send-menu-song-cover {
+    width: 48px;
+    height: 48px;
+    border-radius: 10px;
+}
+
+.send-menu-song-cover-empty {
+    background: var(--surface-hi);
+    color: var(--cream-40);
+}
+
+.send-menu-song-title { color: var(--cream); }
+.send-menu-song-artist { color: var(--cream-60); }
+
+.send-menu-sheet .send-menu-delete .send-menu-name,
+.send-menu-sheet .send-menu-delete-icon { color: #ffb3bf; }
+
+.send-menu-sheet .send-menu-delete.m-confirm-armed { background: rgba(232, 93, 117, 0.18); }
+
+.send-menu-sheet .send-menu-cancel {
+    margin-top: 8px;
+    background: rgba(255, 245, 233, 0.06);
+    border-radius: 12px;
+    color: var(--cream);
+    font-weight: 500;
+}
+
+.send-menu-backdrop {
+    background: rgba(18, 12, 8, 0.55);
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+}
+
+/* ============================================================
+   WIZARD STEP 1 — the member card as a real club card
+   ============================================================ */
+#memberWelcomeModal .member-card {
+    position: relative;
+    display: grid;
+    grid-template-columns: 1fr auto;
+    grid-template-areas:
+        "label label"
+        "number number"
+        "pin copy";
+    align-items: end;
+    gap: 10px 16px;
+    min-height: 196px;
+    padding: 20px 22px 18px;
+    overflow: hidden;
+    text-align: left;
+}
+
+/* A record sliding out of the card's corner, like the one on the login page */
+#memberWelcomeModal .member-card::before {
+    content: '';
+    position: absolute;
+    top: -64px;
+    right: -64px;
+    width: 176px;
+    height: 176px;
+    border-radius: 50%;
+    z-index: 0;
+    background:
+        radial-gradient(circle at center, var(--amber-hi) 0 15%, #100e0c 15.5% 17.5%, transparent 18%),
+        repeating-radial-gradient(circle at center, #131110 0 1.5px, #1d1915 1.5px 3.5px);
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+}
+
+#memberWelcomeModal .member-card-label {
+    grid-area: label;
+    align-self: start;
+    margin: 0;
+}
+
+#memberWelcomeModal .member-card-number {
+    grid-area: number;
+    margin: 0;
+    font-size: 2.6rem;
+}
+
+#memberWelcomeModal .member-card-pin {
+    grid-area: pin;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+    font-size: 0.7rem;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+}
+
+#memberWelcomeModal .member-card-pin span {
+    margin: 0;
+    padding: 4px 10px;
+    font-size: 1.1rem;
+    letter-spacing: 0.25em;
+}
+
+#memberWelcomeModal .member-card > * {
+    position: relative;
+    z-index: 1;
+}
+
+#memberWelcomeModal .member-card-copy {
+    grid-area: copy;
+    justify-self: end;
+    margin-top: 0;
+}
+
+.member-card-notes {
+    display: grid;
+    gap: 6px;
+    margin: 0 0 18px;
+    padding: 0;
+    list-style: none;
+    font-size: 0.88rem;
+    line-height: 1.5;
+    color: var(--cream-60);
+}
+
+.member-card-notes li {
+    position: relative;
+    padding-left: 14px;
+}
+
+.member-card-notes li::before {
+    content: '';
+    position: absolute;
+    top: 0.6em;
+    left: 0;
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: var(--amber);
+}

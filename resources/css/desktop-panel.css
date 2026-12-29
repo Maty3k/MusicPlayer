@@ -1,0 +1,514 @@
+/* ---------- Step 8: the side panel (#dvPanel: Up next and Lyrics) ----------
+   One rounded panel on the right, from the top of the window to the bar,
+   while html.dv-panel is on (desktopPanel: open, on the desktop, with the
+   bar showing). Two tabs: Up next (the queue window's #queueBody, moved in,
+   then "Next from <playlist>") and Lyrics (the sleeve's lyrics zone, moved
+   in while Now Playing is closed). The page narrows to make room at every
+   desktop width (a narrower panel beside the icon rail). Everything here
+   is html.dv2 only. */
+html.dv2 { --dv-panel-w: clamp(300px, 24vw, 360px); }
+
+html.dv2.dv2-bar.dv-panel #dvPanel {
+    position: fixed;
+    top: 0;
+    right: 0;
+    bottom: var(--dv-bar-h);
+    z-index: 250; /* over #music-section (200), under the bar (300) and every modal */
+    width: var(--dv-panel-w);
+    display: flex;
+    flex-direction: column;
+    padding: 8px 8px 8px 0;
+    background: var(--dv-side-bg);
+    color: var(--cream);
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+}
+/* The page narrows to make room (every desktop page reflows down to the
+   ~420px left at 800px; floating over the page would hide its right-hand
+   controls, e.g. a song row's ⋯) */
+html.dv2.dv2-bar.dv-panel #music-section { right: var(--dv-panel-w); }
+@media (max-width: 900px) {
+    html.dv2 { --dv-panel-w: 280px; }
+}
+
+html.dv2 #dvPanel [hidden] { display: none !important; }
+html.dv2 #dvPanel button {
+    font: inherit;
+    color: inherit;
+    background: none;
+    border: 0;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+}
+html.dv2 #dvPanel button:focus-visible,
+html.dv2 #dvPanel .dv-panel-body:focus-visible,
+html.dv2 #dvPanel .sleeve-lyrics:focus-visible {
+    outline: 2px solid var(--amber);
+    outline-offset: -2px;
+}
+
+html.dv2 #dvPanel .dv-panel-box {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    background: var(--dv-panel);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    overflow: hidden;
+}
+
+/* ---- Head: the two tabs and × ---- */
+html.dv2 #dvPanel .dv-panel-head {
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 12px 10px 10px 14px;
+}
+html.dv2 #dvPanel .dv-panel-tabs {
+    flex: 1 1 auto;
+    min-width: 0;
+    display: flex;
+    gap: 6px;
+}
+html.dv2 #dvPanel .dv-panel-tab {
+    padding: 6px 14px;
+    border-radius: 999px;
+    background: rgba(255, 245, 233, 0.07);
+    font-weight: 600;
+    white-space: nowrap;
+    transition: background-color 0.15s ease, color 0.15s ease;
+}
+html.dv2 #dvPanel .dv-panel-tab:hover { background: rgba(255, 245, 233, 0.13); }
+html.dv2 #dvPanel .dv-panel-tab[aria-selected="true"] {
+    background: var(--cream);
+    color: var(--ink);
+}
+html.dv2 #dvPanel .dv-panel-tab[aria-selected="true"]:focus-visible { outline-offset: 2px; }
+html.dv2 #dvPanel .dv-panel-close {
+    flex: 0 0 auto;
+    width: 32px;
+    height: 32px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    color: var(--cream-60);
+    transition: background-color 0.15s ease, color 0.15s ease;
+}
+html.dv2 #dvPanel .dv-panel-close:hover { background: var(--dv-hover); color: var(--cream); }
+
+/* ---- The tab bodies: each scrolls on its own ---- */
+html.dv2 #dvPanel .dv-panel-body {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in srgb, var(--cream) 16%, transparent) transparent;
+}
+
+/* Up next: the queue window's list (its own styles), fitted to the column */
+html.dv2 #dvPanel #dvPanelQueue { padding: 2px 10px 24px; }
+html.dv2 #dvPanel #queueBody {
+    max-height: none;
+    overflow: visible;
+    padding: 0;
+}
+html.dv2 #dvPanel .queue-section-label { margin: 6px 4px 8px; color: var(--cream); }
+html.dv2 #dvPanel .queue-section-head { margin: 18px 0 6px; }
+html.dv2 #dvPanel .queue-section-head .queue-section-label { margin: 0 4px; }
+html.dv2 #dvPanel .queue-now { gap: 12px; padding: 8px; border-radius: 10px; }
+html.dv2 #dvPanel .queue-now-cover,
+html.dv2 #dvPanel .queue-item-cover { width: 44px; height: 44px; border-radius: 6px; }
+html.dv2 #dvPanel .queue-item { gap: 10px; padding: 4px 6px; border-radius: 8px; }
+html.dv2 #dvPanel .queue-item:focus-within { background: rgba(255, 245, 233, 0.06); }
+html.dv2 #dvPanel .queue-item-artist { color: var(--cream-60); }
+html.dv2 #dvPanel .queue-item-remove { width: 30px; height: 30px; border-radius: 50%; color: var(--cream-60); }
+html.dv2 #dvPanel .queue-item-remove:hover { background: rgba(232, 93, 117, 0.22); color: #ffb3bf; }
+html.dv2 #dvPanel .queue-clear-btn {
+    padding: 5px 12px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: rgba(255, 245, 233, 0.06);
+    color: var(--cream-60);
+    font-size: 0.8rem;
+}
+html.dv2 #dvPanel .queue-clear-btn:hover { background: rgba(255, 245, 233, 0.12); color: var(--cream); }
+html.dv2 #dvPanel .queue-item:focus-within .queue-item-playicon { opacity: 1; }
+html.dv2 #dvPanel .queue-empty { color: var(--cream-60); }
+/* "Next from <playlist>": a row is one button (cover, title and artist) */
+html.dv2 #dvPanel .dv-nf-label { margin-top: 20px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+html.dv2 #dvPanel .dv-nf-item { padding: 0; }
+html.dv2 #dvPanel .dv-nf-row {
+    flex: 1 1 auto;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 4px 6px;
+    border-radius: 8px;
+    text-align: left;
+}
+html.dv2 #dvPanel .dv-nf-row .queue-item-info { display: flex; flex-direction: column; }
+html.dv2 #dvPanel .dv-nf-note { margin: 0 4px; font-size: 0.85rem; line-height: 1.45; color: var(--cream-60); }
+
+/* Lyrics: the sleeve's zone (lines, then the offset and on/off controls) */
+html.dv2 #dvPanel #dvPanelLyrics {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+html.dv2 #dvPanel .dv-panel-note {
+    margin: auto 0;
+    padding: 24px 20px;
+    font-size: 0.9rem;
+    line-height: 1.5;
+    text-align: center;
+    color: var(--cream-60);
+}
+html.dv2 #dvPanel .sleeve-lyrics-zone {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+}
+html.dv2 #dvPanel .sleeve-lyrics {
+    flex: 1 1 auto;
+    min-height: 0;
+    padding: 18px 18px 24px;
+    border-top: 0;
+    gap: 2px;
+    outline: none;
+}
+html.dv2 #dvPanel .lyrics-line {
+    font-size: 1.05rem;
+    line-height: 1.45;
+    padding: 6px 0;
+    text-align: left;
+    transform-origin: left center;
+    filter: none;
+    color: var(--cream-60);
+}
+html.dv2 #dvPanel .lyrics-line:hover { color: var(--cream); }
+html.dv2 #dvPanel .lyrics-line.active {
+    color: var(--cream);
+    transform: none;
+    text-shadow: 0 0 18px rgba(var(--amber-rgb), 0.35);
+}
+html.dv2 #dvPanel .lyrics-line.active ~ .lyrics-line { filter: none; }
+html.dv2 #dvPanel .lyrics-line.lyrics-line-plain { color: color-mix(in srgb, var(--cream) 85%, transparent); cursor: default; }
+html.dv2 #dvPanel .lyrics-placeholder {
+    font-size: 0.9rem;
+    font-style: normal;
+    letter-spacing: 0;
+    color: var(--cream-60);
+}
+html.dv2 #dvPanel .lyrics-controls {
+    flex: 0 0 auto;
+    gap: 10px;
+    padding: 8px 0 10px;
+    border-top: 1px solid var(--line);
+}
+html.dv2 #dvPanel .lyrics-ctrl-btn {
+    width: 30px;
+    height: 26px;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    background: rgba(255, 245, 233, 0.06);
+    color: var(--cream-60);
+}
+html.dv2 #dvPanel .lyrics-ctrl-btn:hover,
+html.dv2 #dvPanel .lyrics-ctrl-sync:hover { color: var(--cream); }
+html.dv2 #dvPanel .lyrics-ctrl-sync { color: var(--cream-60); font-size: 0.75rem; }
+
+@media (prefers-reduced-motion: reduce) {
+    html.dv2 #dvPanel .dv-panel-tab,
+    html.dv2 #dvPanel .dv-panel-close,
+    html.dv2 #dvPanel .lyrics-line { transition: none; }
+    html.dv2 #dvPanel .sleeve-lyrics { scroll-behavior: auto; }
+}
+
+/* ---------- Step 9: the avatar menu (#dvAcct) ----------
+   The user's initial (the phone's avatar coin) at the top right of the
+   page, on every page (Home, a playlist, Search, Now Playing): inside
+   #music-section, so it follows the page as the side panel narrows it.
+   It opens a menu under it: who you are, Your listening, Bring your music
+   over, Settings (Playback, Appearance, Account: its tabs), Install the
+   app (while the browser offers it) and Log out. Home's Stats and
+   Settings buttons go (they live here now). Everything here is html.dv2
+   only. */
+html.dv2 #dvAcct {
+    position: absolute;
+    top: 22px;
+    right: 24px;
+    z-index: 40; /* over every page in #music-section (the Search page is 15) */
+    display: block;
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+}
+html.dv2 #dvAcct [hidden] { display: none !important; }
+html.dv2 #dvAcct button {
+    font: inherit;
+    color: inherit;
+    border: 0;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+}
+
+html.dv2 #dvAcctBtn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    border-radius: 50%;
+    background: rgba(0, 0, 0, 0.45);
+    transition: background-color 0.15s ease, transform 0.15s ease;
+}
+html.dv2 #dvAcctBtn:hover,
+html.dv2 #dvAcctBtn[aria-expanded="true"] { background: rgba(0, 0, 0, 0.7); transform: scale(1.04); }
+html.dv2 #dvAcctBtn:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
+html.dv2 #dvAcctBtn .m-avatar {
+    width: 30px;
+    height: 30px;
+    font-size: 0.9rem;
+    box-shadow: none;
+}
+
+/* ---- The menu ---- */
+html.dv2 #dvAcctPop {
+    position: absolute;
+    top: calc(100% + 8px);
+    right: 0;
+    width: max-content;
+    min-width: 240px;
+    max-width: 300px;
+    max-height: calc(100vh - var(--dv-bar-h) - 90px);
+    overflow-y: auto;
+    padding: 6px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: var(--sleeve);
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
+    color: var(--cream);
+    scrollbar-width: thin;
+}
+html.dv2 #dvAcct .dv-acct-who {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 8px 10px 12px;
+    margin-bottom: 6px;
+    border-bottom: 1px solid var(--line);
+}
+html.dv2 #dvAcct .dv-acct-who .m-avatar { box-shadow: none; }
+html.dv2 #dvAcct .dv-acct-id {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+html.dv2 #dvAcct .dv-acct-id b,
+html.dv2 #dvAcct .dv-acct-id small {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+html.dv2 #dvAcct .dv-acct-id b { font-size: 0.95rem; font-weight: 600; }
+html.dv2 #dvAcct .dv-acct-id small { font-size: 0.8rem; color: var(--cream-60); }
+
+html.dv2 #dvAcctMenu { display: flex; flex-direction: column; }
+html.dv2 #dvAcct .dv-acct-group { display: flex; flex-direction: column; }
+html.dv2 #dvAcctMenu [role="menuitem"] {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    background: none;
+    text-align: left;
+    white-space: nowrap;
+}
+html.dv2 #dvAcctMenu [role="menuitem"] svg { flex: 0 0 auto; color: var(--cream-60); }
+html.dv2 #dvAcctMenu [role="menuitem"]:hover,
+html.dv2 #dvAcctMenu [role="menuitem"]:focus-visible { background: var(--dv-hover); }
+html.dv2 #dvAcctMenu [role="menuitem"]:hover svg,
+html.dv2 #dvAcctMenu [role="menuitem"]:focus-visible svg { color: var(--cream); }
+html.dv2 #dvAcctMenu [role="menuitem"]:focus-visible { outline: 2px solid var(--amber); outline-offset: -2px; }
+html.dv2 #dvAcct .dv-acct-sep {
+    height: 1px;
+    margin: 6px 4px;
+    background: var(--line);
+}
+html.dv2 #dvAcct .dv-acct-label {
+    padding: 4px 12px 4px;
+    font-weight: 600;
+    color: var(--cream-60);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    html.dv2 #dvAcctBtn { transition: none; }
+    html.dv2 #dvAcctBtn:hover,
+    html.dv2 #dvAcctBtn[aria-expanded="true"] { transform: none; }
+}
+
+/* ---------- Step 10: keyboard and accessibility ----------
+   "Skip to content" (the first Tab stop, shown while it has focus; it
+   moves focus to the page's heading), the Keyboard shortcuts window
+   (#dvKeysModal: "?" and the avatar menu), one focus ring for every
+   control (2px amber), only the page that shows in the Tab order and the
+   accessibility tree (the others fade out, then go), AA muted text in the
+   windows (as on the phone sheets) and no motion when the system asks for
+   less. Everything here is html.dv2 only. */
+
+/* ---- Skip to content: off screen until Tab reaches it ---- */
+html.dv2 #dvSkip {
+    display: block;
+    position: fixed;
+    top: 10px;
+    left: 10px;
+    z-index: 400; /* over the sidebar, the page, the side panel and the bar */
+    padding: 10px 18px;
+    border-radius: 999px;
+    background: var(--amber);
+    color: var(--ink);
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    font-size: 0.875rem;
+    font-weight: 600;
+    line-height: 1.2;
+    text-decoration: none;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+    transform: translateY(calc(-100% - 60px)); /* (its shadow too) */
+}
+html.dv2 #dvSkip:focus { transform: none; }
+html.dv2 #dvSkip:focus-visible { outline: 2px solid var(--amber); outline-offset: 3px; }
+
+/* ---- A page that isn't showing: out of the Tab order and the
+   accessibility tree once it has faded out (it shows at once) ---- */
+html.dv2 #vinylCrateView.hidden {
+    visibility: hidden;
+    transition: opacity 0.6s ease, transform 0.6s ease, visibility 0s linear 0.6s;
+}
+html.dv2 #musicPlayerView:not(.active) {
+    visibility: hidden;
+    transition: opacity 0.5s ease, transform 0.5s ease, visibility 0s linear 0.5s;
+}
+/* (the hidden YouTube player in it plays on as before) */
+html.dv2 #musicPlayerView:not(.active) #youtubeContainer { visibility: visible; }
+
+/* ---- One focus ring: 2px amber, outside the control (inside it in
+   menus, rows and lists, where the box clips) ---- */
+html.dv2 :is(button, a[href], input, select, textarea, summary, [tabindex]:not([tabindex="-1"]), [role="button"], [role="tab"], [role="menuitem"], [role="slider"]):focus-visible {
+    outline: 2px solid var(--amber);
+    outline-offset: 2px;
+}
+html.dv2 :is(#dvSideAddMenu, #dvBarSleepMenu, #dvPlMenu, #dvNpMenu, #dvAcctMenu) [role="menuitem"]:focus-visible,
+html.dv2 .send-menu .send-menu-item:focus-visible {
+    outline: 2px solid var(--amber);
+    outline-offset: -2px;
+}
+/* The turntable is zoomed to the page: its ring keeps its 2px */
+html.dv2 #musicPlayerView.dv-deck #pitchTrack:focus-visible,
+html.dv2 #musicPlayerView.dv-deck #dvNpExtras .dv-np-x:focus-visible {
+    outline-width: calc(2px * var(--dv-np-unzoom, 1));
+}
+/* The lyrics fade at their edges: their ring is on their panel (step 6, 8) */
+html.dv2 #musicPlayerView.dv-deck #sleeveLyrics:focus-visible { outline: none; }
+/* The Search page's field: the ring goes round the field */
+html.dv2 #mSearchPage #mSearchInput:focus-visible { outline: none; }
+html.dv2 #mSearchPage .m-search-field:has(#mSearchInput:focus-visible) {
+    outline: 2px solid var(--amber);
+    outline-offset: 2px;
+}
+/* A heading that takes focus (Skip to content, Now Playing opening) is no
+   control: no ring */
+html.dv2 :is(#mGreeting, #dvPlName, #dvNpHeading):focus { outline: none; }
+
+/* ---- Muted text in the windows reads at AA (the phone sheets' fix) ---- */
+html.dv2 .add-song-modal .settings-hint,
+html.dv2 .add-song-modal .search-result-artist,
+html.dv2 .add-song-modal .settings-account-group .settings-hint,
+html.dv2 .add-song-modal .stats-section-label,
+html.dv2 .add-song-modal .stats-stat-label,
+html.dv2 .add-song-modal .stats-song-artist,
+html.dv2 .add-song-modal .stats-plays-unit,
+html.dv2 .add-song-modal .stats-empty,
+html.dv2 .add-song-modal .playlist-wizard-hint { color: rgba(251, 245, 234, 0.72); }
+
+/* ---- The Keyboard shortcuts window ---- */
+html.dv2 #dvKeysModal .dv-keys-panel {
+    width: 680px;
+    max-width: calc(100vw - 48px);
+    max-height: calc(100vh - 48px);
+    overflow-y: auto;
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+}
+html.dv2 #dvKeysModal .add-song-modal-header { margin-bottom: 6px; }
+html.dv2 #dvKeysModal .dv-keys-note {
+    margin: 0 0 18px;
+    font-size: 0.85rem;
+    color: rgba(251, 245, 234, 0.72);
+}
+html.dv2 #dvKeysModal .dv-keys-cols {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 8px 32px;
+}
+html.dv2 #dvKeysModal h3 {
+    margin: 10px 0 6px;
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--amber);
+}
+html.dv2 #dvKeysModal .dv-keys-list { margin: 0; }
+html.dv2 #dvKeysModal .dv-keys-list > div {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 6px 0;
+    border-bottom: 1px solid var(--line);
+}
+html.dv2 #dvKeysModal .dv-keys-list > div:last-child { border-bottom: 0; }
+html.dv2 #dvKeysModal dt {
+    font-size: 0.875rem;
+    color: var(--cream);
+}
+html.dv2 #dvKeysModal dd {
+    margin: 0;
+    flex: 0 0 auto;
+    font-size: 0.8rem;
+    color: rgba(251, 245, 234, 0.72);
+    white-space: nowrap;
+}
+html.dv2 #dvKeysModal kbd {
+    display: inline-block;
+    min-width: 1.9em;
+    padding: 3px 7px;
+    border: 1px solid color-mix(in srgb, var(--cream) 28%, transparent);
+    border-bottom-width: 2px;
+    border-radius: 6px;
+    background: color-mix(in srgb, var(--cream) 8%, transparent);
+    font: 600 0.78rem/1.2 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    color: var(--cream);
+    text-align: center;
+}
+
+/* ---- Less motion: no transitions and no running animations anywhere on
+   the desktop (the turntable, the playing bars, the page fades, the
+   windows). Animations end at once rather than going (animationend still
+   fires for the script). ---- */
+@media (prefers-reduced-motion: reduce) {
+    html.dv2 *,
+    html.dv2 *::before,
+    html.dv2 *::after {
+        animation-duration: 0.01ms !important;
+        animation-delay: 0s !important;
+        animation-iteration-count: 1 !important;
+        transition: none !important;
+        scroll-behavior: auto !important;
+    }
+}

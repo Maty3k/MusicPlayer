@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\AppScriptController;
+use App\Http\Controllers\AppStylesController;
 use App\Http\Controllers\AppVersionController;
 use App\Http\Controllers\Auth\AccountController;
 use App\Http\Controllers\Auth\AuthenticatedSessionController;
@@ -50,6 +51,9 @@ Route::get('/version', AppVersionController::class)->withoutMiddleware('web');
 // at the address script.js always had (no file in public/ answers it).
 // Outside the web group like /version: a file, with no session or cookies.
 Route::get('/js/script.js', AppScriptController::class)->withoutMiddleware('web')->name('app-script');
+
+// The stylesheet, joined and answered the same way (AppBuild::STYLES)
+Route::get('/css/styles.css', AppStylesController::class)->withoutMiddleware('web')->name('app-styles');
 
 // Public read-only view of a shared playlist (no auth). Sessions stay on so
 // the page knows whether the viewer is logged in (for the "add" button).
