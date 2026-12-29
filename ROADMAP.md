@@ -135,15 +135,17 @@ Last reviewed: 2026-12-21.
       - [x] The phone shell (`mobileV2`) → `resources/js/phone.js`. It goes
         after script.js, not before it: it uses script.js's `let` and `const`
         as the page loads.
-- [ ] **Slim `resources/views/music/player.blade.php` (2.6k lines when this
-      started)** into partials, a piece at a time. The HTML stays the same,
-      and every template counts toward the build (`AppBuild`), so open pages
-      still notice a deploy.
+- [x] **Slim `resources/views/music/player.blade.php` (2.6k lines when this
+      started, 340 now)** into partials, a piece at a time. The HTML stays
+      the same, and every template counts toward the build (`AppBuild`), so
+      open pages still notice a deploy.
       - [x] The windows (Settings, Import, Add songs, the GIF maker, the
         first-run setup and the other sheets and dialogs) →
         `resources/views/music/windows`, one file each.
-      - [ ] The screens: Home and the Library, You, the player with its song
-        list, and the bar at the bottom.
+      - [x] The screens and bars (Home and the Library, Search, You, Now
+        Playing with its song list, the desktop's sidebar, side panel and
+        bar, the phone's dock and tabs) → `resources/views/music/page`, one
+        file each.
 - [x] **Split `MusicController` (1.3k lines)** by job: playlists, songs, and
       player state, in `app/Http/Controllers/Music`. The address
       (`POST /save-music`), its actions and their answers stay the same.
