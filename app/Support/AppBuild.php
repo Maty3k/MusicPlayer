@@ -60,9 +60,24 @@ class AppBuild
         foreach (self::SCRIPT as $file) {
             $times[] = (int) filemtime(base_path($file));
         }
-        $times[] = (int) filemtime(resource_path('views/music/player.blade.php'));
+        foreach (self::templates() as $file) {
+            $times[] = (int) filemtime($file);
+        }
 
         return max($times);
+    }
+
+    /**
+     * The page's templates: player.blade.php and those it includes, which
+     * are all kept beside it or in a folder there (AppVersionTest).
+     *
+     * @return list<string>
+     */
+    private static function templates(): array
+    {
+        $folder = resource_path('views/music');
+
+        return [...glob("$folder/*.blade.php") ?: [], ...glob("$folder/*/*.blade.php") ?: []];
     }
 
     /**

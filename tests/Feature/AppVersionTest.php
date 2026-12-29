@@ -6,6 +6,7 @@ use App\Models\User;
 use App\Support\AppBuild;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\View;
 use Tests\TestCase;
 
 // The build a page belongs to and the one the server runs (script.js,
@@ -82,6 +83,39 @@ class AppVersionTest extends TestCase
         $this->assertEqualsCanonicalizing([...AppBuild::ASSETS, 'js/script.js'], array_values(array_unique($found[1])));
         // The app's script is no file in public/ (AppScriptTest)
         $this->assertNotContains('js/script.js', AppBuild::ASSETS);
+    }
+
+    // The page is kept in several templates: a deploy that changes only a
+    // window, say, has to be noticed too
+    public function test_every_template_of_the_page_counts_toward_the_build(): void
+    {
+        $used = [];
+        View::composer('*', function ($view) use (&$used) {
+            $used[] = realpath($view->getPath());
+        });
+        // With the one window that isn't always there: a new member's card
+        $this->actingAs($this->listener())
+            ->withSession(['member_card' => ['number' => '0001', 'pin' => '123456']])
+            ->get('/')->assertOk()->assertSee('id="memberWelcomeModal"', false);
+
+        $folder = resource_path('views/music');
+        $kept = array_map(realpath(...), [...glob("$folder/*.blade.php"), ...glob("$folder/*/*.blade.php")]);
+        $this->assertContains(realpath("$folder/windows/settings.blade.php"), $kept);
+        // Every template is used, and the page uses no others
+        $this->assertEqualsCanonicalizing($kept, array_values(array_unique($used)));
+
+        foreach ($used as $path) {
+            $was = filemtime($path);
+            $later = AppBuild::id() + 60;
+            try {
+                touch($path, $later);
+                clearstatcache();
+                $this->assertSame($later, AppBuild::id(), $path);
+            } finally {
+                touch($path, $was);
+                clearstatcache();
+            }
+        }
     }
 
     public function test_a_newer_file_makes_a_newer_build(): void
