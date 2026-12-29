@@ -108,8 +108,8 @@ Last reviewed: 2026-12-21.
 
 ## Later: make it easier to change
 
-- [ ] **Split `resources/js/script.js` (15k lines) and `public/css/styles.css`
-      (20k lines).** Keep the no-build-step rule: pull out the self-contained
+- [x] **Split `resources/js/script.js` (15k lines when this started) and
+      `public/css/styles.css` (20k lines).** Keep the no-build-step rule: pull out the self-contained
       pieces first, such as the GIF maker, the Song Scanner, the Spotify
       player, the queue and the desktop and phone layouts. Do one piece per
       pull request, with the browser suites green each time. Each piece goes
@@ -135,6 +135,11 @@ Last reviewed: 2026-12-21.
       - [x] The phone shell (`mobileV2`) → `resources/js/phone.js`. It goes
         after script.js, not before it: it uses script.js's `let` and `const`
         as the page loads.
+      - [x] The stylesheet → 22 files in `resources/css`, which the browser
+        gets joined into one, `/css/styles.css`, like the script. They are
+        cut where one section ended and the next began, and
+        `AppBuild::STYLES` keeps the old order: later rules win over earlier
+        ones.
 - [x] **Slim `resources/views/music/player.blade.php` (2.6k lines when this
       started, 340 now)** into partials, a piece at a time. The HTML stays
       the same, and every template counts toward the build (`AppBuild`), so

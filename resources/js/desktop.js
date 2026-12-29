@@ -53,7 +53,7 @@ function desktopLayout(shell) {
     const dvCalm = window.matchMedia('(prefers-reduced-motion: reduce)');
     const dvMotion = () => htmlEl.classList.contains('dv2') && !dvCalm.matches;
     const DV_STAGGER_MAX = 12;
-    const DV_STAGGER_STEP = 24; // ms between items (matches styles.css)
+    const DV_STAGGER_STEP = 24; // ms between items (matches desktop-polish.css)
     const DV_STAGGER_DUR = 220;
     function dvStagger(els) {
         if (!dvMotion()) return;

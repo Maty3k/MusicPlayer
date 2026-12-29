@@ -3,7 +3,7 @@
 // IS_BRAVE, from navigator.brave or the user agent's " Brave"), and
 // Safari 26's edge strips stay out there. Chrome has no
 // -webkit-touch-callout, so the iPhone rules (the @supports
-// (-webkit-touch-callout: none) blocks of styles.css) are added to the page
+// (-webkit-touch-callout: none) blocks of iphone.css) are added to the page
 // without that gate: what an iPhone applies.
 //   A. Safari (no Brave): the strips show on Home, Search and Now Playing,
 //      Now Playing's header and Search's field move down by the strip, and

@@ -1,0 +1,378 @@
+/* Added with the Laravel version: a new member's card, creating and
+   deleting a playlist, uploading songs, and offline mode. */
+
+/* ---- Member welcome card (first load after instant signup) ---- */
+.member-card {
+    margin: 6px 0 14px;
+    padding: 18px 16px 16px;
+    border-radius: 12px;
+    border: 1px solid rgba(212, 165, 116, 0.4);
+    background:
+        radial-gradient(circle at 85% 15%, rgba(212, 165, 116, 0.18), transparent 55%),
+        linear-gradient(135deg, rgba(58, 42, 30, 0.9), rgba(30, 22, 16, 0.95));
+    text-align: center;
+    box-shadow: 0 6px 24px rgba(0, 0, 0, 0.35);
+}
+
+.member-card-label {
+    font-size: 0.65rem;
+    text-transform: uppercase;
+    letter-spacing: 0.14em;
+    color: rgba(212, 165, 116, 0.7);
+    margin-bottom: 10px;
+}
+
+.member-card-number {
+    font-size: 2.4rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    color: #f2e8d8;
+    text-shadow: 0 0 18px rgba(212, 165, 116, 0.35);
+    margin-bottom: 8px;
+}
+
+.member-card-pin {
+    font-size: 0.8rem;
+    color: rgba(242, 232, 216, 0.6);
+}
+
+.member-card-pin span {
+    font-weight: 700;
+    letter-spacing: 0.3em;
+    color: #d4a574;
+    margin-left: 4px;
+}
+
+.member-card-copy {
+    margin-top: 12px;
+    padding: 6px 14px;
+    border-radius: 999px;
+    border: 1px solid rgba(212, 165, 116, 0.4);
+    background: transparent;
+    color: rgba(212, 165, 116, 0.9);
+    font-size: 0.72rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.2s ease, color 0.2s ease;
+}
+
+.member-card-copy:hover {
+    background: rgba(212, 165, 116, 0.15);
+    color: #f2e8d8;
+}
+
+/* Setup wizard step indicator (member welcome + first-playlist modals) */
+.wizard-step-chip {
+    display: inline-block;
+    margin-bottom: 12px;
+    padding: 4px 12px;
+    border-radius: 999px;
+    border: 1px solid rgba(212, 165, 116, 0.3);
+    background: rgba(212, 165, 116, 0.1);
+    color: rgba(212, 165, 116, 0.9);
+    font-size: 0.68rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+}
+
+/* The deck is fixed-pixel art (300px sleeve + 1000px turntable, plus the
+   300px sidebar = ~1600px). Between phone and full desktop it clips the
+   controls off-screen — zoom the whole composition down to fit. */
+@media (min-width: 601px) and (max-width: 1700px) {
+    .turntable-area {
+        zoom: 0.8;
+    }
+}
+
+@media (min-width: 601px) and (max-width: 1440px) {
+    .turntable-area {
+        zoom: 0.66;
+    }
+}
+
+/* ============================================================
+   Phone layout for the player view (Laravel port).
+   The legacy @600px rules already restack everything (horizontal
+   song strip, sleeve as a wide card, shrunken deck) — this block
+   only trims what those rules assumed the WebView would provide.
+   ============================================================ */
+@media (max-width: 600px) {
+    .music-main {
+        padding: 16px 12px 24px;   /* desktop 40/32 overflows a 390px phone */
+        /* Centered flex + overflow:auto clips the sleeve off the top when the
+           deck is taller than the viewport — align to top and scroll. */
+        justify-content: flex-start;
+    }
+
+    .record-player {
+        width: min(94vw, 380px);   /* fixed 380px clips on small phones */
+    }
+
+    .vinyl-sleeve {
+        max-width: min(94vw, 380px);
+    }
+
+    .turntable-area::after {
+        display: none;             /* 1050px-wide shelf glow forces h-scroll */
+    }
+}
+
+/* Any touch device (incl. tablets wider than 600px): hover-revealed controls
+   would otherwise be unreachable — keep them visible. */
+@media (hover: none) and (pointer: coarse) {
+    .song-actions {
+        opacity: 1;
+        pointer-events: auto;
+        transition: none;
+    }
+
+    .playlist-edit-btn {
+        opacity: 0.9;
+    }
+}
+
+/* ============================================================
+   Playlist create / delete
+   ============================================================ */
+
+.crate-settings-btn {
+    border-style: solid;
+    border-color: rgba(212, 165, 116, 0.3);
+}
+
+.playlist-wizard-hint {
+    margin: -6px 0 16px;
+    font-size: 0.8rem;
+    line-height: 1.55;
+    color: rgba(242, 232, 216, 0.6);
+}
+
+.new-playlist-btn {
+    background: linear-gradient(180deg, rgba(212, 165, 116, 0.14), rgba(212, 165, 116, 0.06));
+    border: 1px solid rgba(212, 165, 116, 0.32);
+    color: #d4a574;
+    padding: 9px 18px;
+    border-radius: 999px;
+    font-size: 0.72rem;
+    font-weight: 600;
+    letter-spacing: 1.2px;
+    text-transform: uppercase;
+    font-family: inherit;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+}
+
+.new-playlist-btn:hover {
+    background: linear-gradient(180deg, rgba(212, 165, 116, 0.22), rgba(212, 165, 116, 0.12));
+    border-color: rgba(212, 165, 116, 0.6);
+}
+
+.playlist-delete-btn {
+    background: rgba(180, 60, 60, 0.12);
+    border: 1px solid rgba(200, 80, 80, 0.4);
+    color: #e88a9b;
+    padding: 10px 16px;
+    border-radius: 8px;
+    font-size: 0.85rem;
+    font-family: inherit;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    margin-right: auto;   /* park it left, away from Cancel/Save */
+}
+
+.playlist-delete-btn:hover {
+    background: rgba(200, 60, 60, 0.3);
+    color: #fff;
+}
+
+/* ============================================================
+   Uploads + offline (PWA)
+   ============================================================ */
+
+/* "Or upload an audio file" button in the Add Song modal (MP3 source) */
+.upload-audio-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    width: 100%;
+    padding: 12px;
+    background: rgba(212, 165, 116, 0.06);
+    border: 1px dashed rgba(212, 165, 116, 0.4);
+    border-radius: 10px;
+    color: #d4a574;
+    font-size: 0.85rem;
+    font-family: inherit;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.upload-audio-btn:hover {
+    background: rgba(212, 165, 116, 0.12);
+    border-color: #d4a574;
+}
+
+.upload-progress {
+    margin-top: 10px;
+    height: 6px;
+    border-radius: 3px;
+    background: rgba(212, 165, 116, 0.12);
+    overflow: hidden;
+}
+
+.upload-progress-fill {
+    height: 100%;
+    width: 0;
+    border-radius: 3px;
+    background: linear-gradient(90deg, #d4a574, #e8c398);
+    transition: width 0.15s ease;
+}
+
+.upload-status {
+    margin-top: 8px;
+    font-size: 0.75rem;
+    color: rgba(212, 165, 116, 0.7);
+    min-height: 1em;
+}
+
+.upload-status.upload-error {
+    color: #e88a9b;
+}
+
+.upload-hint {
+    margin-top: 8px;
+    font-size: 0.72rem;
+    color: rgba(242, 232, 216, 0.4);
+    line-height: 1.5;
+}
+
+/* Full-page drop zone for audio files */
+.drop-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 10005;
+    background: rgba(10, 8, 6, 0.82);
+    backdrop-filter: blur(4px);
+    -webkit-backdrop-filter: blur(4px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s ease;
+}
+
+.drop-overlay.visible {
+    opacity: 1;
+    /* Keep pointer-events off: drop fires on document; letting the overlay
+       swallow pointer events breaks dragleave depth tracking. */
+}
+
+.drop-overlay-box {
+    border: 2px dashed rgba(212, 165, 116, 0.6);
+    border-radius: 20px;
+    padding: 48px 64px;
+    text-align: center;
+    background: rgba(30, 24, 18, 0.6);
+}
+
+.drop-overlay-icon {
+    font-size: 2.4rem;
+    color: #d4a574;
+    margin-bottom: 12px;
+}
+
+.drop-overlay-title {
+    font-size: 1.3rem;
+    font-weight: 600;
+    color: #f2e8d8;
+    margin-bottom: 6px;
+}
+
+.drop-overlay-sub {
+    font-size: 0.8rem;
+    color: rgba(242, 232, 216, 0.55);
+}
+
+/* Import progress toast */
+.import-toast {
+    position: fixed;
+    left: 50%;
+    bottom: 28px;
+    transform: translate(-50%, 20px);
+    z-index: 10006;
+    max-width: min(92vw, 480px);
+    background: linear-gradient(180deg, #2c251d 0%, #1e1a14 100%);
+    border: 1px solid rgba(212, 165, 116, 0.35);
+    border-radius: 12px;
+    padding: 12px 20px;
+    color: #f2e8d8;
+    font-size: 0.82rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.6);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.25s ease, transform 0.25s ease;
+}
+
+.import-toast.visible {
+    opacity: 1;
+    transform: translate(-50%, 0);
+}
+
+.import-toast.import-toast-error {
+    border-color: rgba(232, 93, 117, 0.5);
+    color: #e88a9b;
+}
+
+/* Sidebar "save playlist offline" toggle */
+.offline-toggle-btn.offline-saved {
+    color: #5cba5c;
+    border-color: rgba(92, 186, 92, 0.5);
+}
+
+.offline-toggle-btn.offline-saving {
+    animation: offlineSavingPulse 1s ease-in-out infinite;
+    pointer-events: none;
+}
+
+@keyframes offlineSavingPulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.35; }
+}
+
+/* While disconnected: online-only songs (YouTube/Spotify) grey out.
+   Uploaded/MP3 songs stay fully interactive. */
+body.offline-mode .song-list-item:not([data-src="mp3"]) {
+    opacity: 0.35;
+    pointer-events: none;
+    filter: grayscale(0.7);
+}
+
+body.offline-mode .song-list-item:not([data-src="mp3"])::after {
+    content: 'online only';
+    position: absolute;
+    right: 8px;
+    top: 50%;
+    transform: translateY(-50%);
+    font-size: 0.55rem;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    color: rgba(242, 232, 216, 0.5);
+    background: rgba(0, 0, 0, 0.5);
+    padding: 2px 7px;
+    border-radius: 8px;
+    pointer-events: none;
+}
+
+@media (max-width: 600px) {
+    /* On the phone tiles the badge sits over the vinyl, not off-screen right */
+    body.offline-mode .song-list-item:not([data-src="mp3"])::after {
+        right: 50%;
+        transform: translate(50%, -50%);
+    }
+}

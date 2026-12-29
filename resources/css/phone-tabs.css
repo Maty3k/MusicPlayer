@@ -1,0 +1,2418 @@
+/* ============================================================
+   PHONE POLISH (<=600px) — after phone.css and quiet.css, so it
+   settles the earlier phone rules
+   ============================================================ */
+@media (max-width: 600px) {
+    /* Crate toolbar: two full-width rows on the 16px gutters instead of
+       two ragged centered ones — filter + "New" on top, then the three
+       tools in equal thirds */
+    .collection-toolbar {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 8px;
+        width: 100%;
+        padding: 0 4px; /* lines up with the shelves' own 4px inset */
+    }
+
+    .collection-toolbar .source-filter {
+        grid-column: span 2;
+        display: flex;
+        width: 100%;
+        margin: 0;
+        justify-self: stretch;
+    }
+
+    .collection-toolbar .source-filter-btn {
+        flex: 1 1 0;
+        min-width: 0;
+        padding-left: 4px;
+        padding-right: 4px;
+        text-align: center;
+    }
+
+    .collection-toolbar .new-playlist-btn {
+        width: 100%;
+        min-width: 0;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        padding-left: 6px;
+        padding-right: 6px;
+    }
+
+    .new-playlist-word { display: none; }
+
+    /* The playlist grid sat 16px further in than the shelves around it */
+    .crate-shelf .conveyor-rows {
+        padding: 0;
+    }
+
+    /* Playlist name: two lines before the ellipsis ("Spotify Lik…") */
+    .sidebar-header-row .music-sidebar-title {
+        white-space: normal;
+        display: -webkit-box;
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 2;
+        line-clamp: 2;
+        overflow-wrap: anywhere;
+    }
+
+    #playlistTitle {
+        font-size: 1.35rem;
+        line-height: 1.15;
+    }
+
+    /* Play and Shuffle share one height */
+    #mShuffleChip {
+        min-height: 44px;
+    }
+
+    /* The seek knob sits on the bar's ends; inset the bar so the sleeve's
+       overflow clip doesn't cut it in half at 0:00 */
+    .sleeve-progress {
+        padding-left: 8px;
+        padding-right: 8px;
+    }
+
+    /* Unsynced lyrics hide the offset nudges. visibility:hidden kept their
+       space (pushing the lyrics toggle off-center) and also caught the
+       expand chevron — the one way back out of full-screen lyrics */
+    .lyrics-controls.no-sync #mLyricsExpand {
+        visibility: visible;
+    }
+
+    body.m-lyrics-open .lyrics-controls.no-sync #lyricsOffsetMinus,
+    body.m-lyrics-open .lyrics-controls.no-sync #lyricsOffsetValue,
+    body.m-lyrics-open .lyrics-controls.no-sync #lyricsOffsetPlus {
+        display: none;
+    }
+}
+
+/* ============================================================
+   PHONE TABS — Home / Search / Library on portrait phones.
+   Followed by PHONE PLAYLIST SCREEN (later rules win equal-specificity
+   ties).
+   Gated on html[data-m-tab], which the pre-paint script in
+   player.blade.php sets on the web page but never in the React Native
+   app (?app=1) — the app's WebView matches (max-width: 600px) too.
+   Like the rest of the phone shell it is width-only: landscape phones
+   and windows wider than 600px keep the full crate; a landscape screen
+   600px wide or less (e.g. 568x320) gets the tabs. Not gated on
+   orientation or height on purpose: a keyboard that shrinks the layout
+   viewport would flip the whole layout mid-typing.
+   ============================================================ */
+
+/* The app has native transport: the dock (never wired there) and the
+   Play/Shuffle hero go, with the room they reserve. */
+html.app-shell #mDock,
+html.app-shell .m-hero-actions { display: none !important; }
+html.app-shell { --m-dock-h: 0px; }
+
+.m-sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+    border: 0;
+}
+
+/* Playing bars on the now-playing Library card */
+@keyframes mEqBar {
+    from { transform: scaleY(0.25); }
+    to { transform: scaleY(1); }
+}
+
+/* Avatar coin: the Home header and the You page */
+.m-avatar {
+    width: 36px;
+    height: 36px;
+    flex: 0 0 auto;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: radial-gradient(circle at 30% 25%, rgba(255, 255, 255, 0.25), transparent 55%), var(--amber);
+    color: var(--on-amber);
+    font: 600 1.05rem/1 var(--display);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+    transition: transform 120ms ease;
+}
+
+.m-avatar-xl {
+    width: 68px;
+    height: 68px;
+    font-size: 1.8rem;
+}
+
+/* Small menu sheets (the Library +, the playlist and song menus, …) */
+.m-menu-sheet .m-sheet-text small {
+    font-size: 0.8rem;
+    color: color-mix(in srgb, var(--cream) 65%, transparent);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.m-menu-sheet .m-sheet-row {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    width: 100%;
+    min-height: 60px;
+    padding: 8px 6px;
+    border: 0;
+    border-radius: 12px;
+    background: none;
+    color: var(--cream);
+    font-family: inherit;
+    text-align: left;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.m-menu-sheet .m-sheet-row:active { background: rgba(255, 245, 233, 0.08); }
+
+.m-menu-sheet .m-sheet-ic {
+    width: 40px;
+    height: 40px;
+    flex: 0 0 auto;
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(var(--amber-rgb), 0.12);
+    color: var(--amber);
+}
+
+.m-menu-sheet .m-sheet-text {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+.m-menu-sheet .m-sheet-text b { font-size: 0.98rem; font-weight: 600; }
+
+.m-menu-sheet .m-sheet-title {
+    margin: 0 44px 10px 4px;
+    overflow-wrap: anywhere;
+    font: 600 1.2rem/1.2 var(--display);
+    color: var(--cream);
+}
+
+@media (max-width: 600px) {
+    html[data-m-tab] {
+        --m-tabs-h: 56px;
+        --m-bar: color-mix(in srgb, var(--ink) 82%, #000);
+    }
+
+    /* Phone sheets clear the home indicator (a later unscoped panel rule
+       had dropped the safe area) */
+    .add-song-modal-panel {
+        padding-bottom: calc(24px + var(--m-safe-b));
+    }
+
+    /* ---- The tab bar: under every sheet and toast, over the page and the
+       dock's shadow. Hidden for Now Playing (it would cover the sheet,
+       which lives inside the page's stacking context) and while typing. */
+    html[data-m-tab] #mTabs {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        position: fixed;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        z-index: 9001;
+        height: calc(var(--m-tabs-h) + var(--m-safe-b));
+        padding: 0 8px var(--m-safe-b);
+        background: var(--m-bar);
+        border-top: 1px solid var(--line);
+        transition: transform 260ms cubic-bezier(0.32, 0.72, 0.28, 1), visibility 0s;
+    }
+
+    html[data-m-tab] body.m-np-open #mTabs,
+    html[data-m-tab] body.m-kb #mTabs {
+        transform: translateY(110%);
+        visibility: hidden;
+        transition: transform 260ms cubic-bezier(0.32, 0.72, 0.28, 1), visibility 0s 260ms;
+    }
+
+    #mTabs .m-tab {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 4px;
+        min-width: 0;
+        min-height: 44px;
+        margin: 0;
+        padding: 6px 0 4px;
+        border: 0;
+        border-radius: 0;
+        background: none;
+        box-shadow: none;
+        color: var(--cream);
+        opacity: 0.58;
+        font: 500 11px/1 Inter, -apple-system, BlinkMacSystemFont, sans-serif;
+        letter-spacing: 0.01em;
+        cursor: pointer;
+        -webkit-tap-highlight-color: transparent;
+    }
+
+    #mTabs .m-tab[aria-current="page"] {
+        color: var(--amber);
+        opacity: 1;
+        font-weight: 600;
+    }
+
+    #mTabs .m-tab-ic {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 28px;
+        height: 26px;
+        transition: transform 120ms ease;
+    }
+
+    #mTabs .m-tab:active .m-tab-ic { transform: scale(0.9); }
+
+    /* Library icon: the sleeve masks the record behind it, and fills in
+       when active; Home fills in; Search gets a heavier stroke. */
+    #mTabs .m-tab-sleeve { fill: var(--m-bar); }
+    #mTabs .m-tab[aria-current="page"] .m-tab-sleeve,
+    #mTabs .m-tab[aria-current="page"] .m-tab-fill { fill: currentColor; }
+    #mTabs .m-tab[data-tab="search"][aria-current="page"] svg { stroke-width: 2.4; }
+
+    /* ---- Home and Library: two views of the crate's one scroller. The
+       old crate furniture (title, toolbar tools, counts) makes way for the
+       tab headers; the tools now live in the tabs and the avatar. */
+    html[data-m-tab] #roomCenter > .greeting-text,
+    html[data-m-tab] #roomCenter > .collection-stats { display: none; }
+
+    html[data-m-tab] #roomCenter > .m-tab-head {
+        align-self: stretch;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        min-height: calc(48px + env(safe-area-inset-top, 0px));
+        flex-shrink: 0;
+        margin: 0;
+        padding: env(safe-area-inset-top, 0px) 4px 0;
+        order: -3;
+    }
+
+    html[data-m-tab="home"] #roomCenter > #mHomeHead,
+    html[data-m-tab="library"] #roomCenter > #mLibraryHead { display: flex; }
+
+    .m-tab-title {
+        margin: 0;
+        font: 600 1.75rem/1.05 var(--display);
+        letter-spacing: -0.02em;
+        color: var(--cream);
+    }
+
+    .m-avatar-btn,
+    .m-icon-btn {
+        width: 44px;
+        height: 44px;
+        flex: 0 0 auto;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        margin: 0 -4px 0 0;
+        padding: 0;
+        border: 0;
+        border-radius: 50%;
+        background: none;
+        color: var(--cream);
+        cursor: pointer;
+        -webkit-tap-highlight-color: transparent;
+    }
+
+    .m-icon-btn:active { background: rgba(255, 245, 233, 0.1); }
+    .m-avatar-btn:active .m-avatar { transform: scale(0.94); }
+
+    /* Home: recent playlists, the empty-library card, Jump back in */
+    html[data-m-tab="home"] #roomCenter .collection-toolbar,
+    html[data-m-tab="home"] #roomCenter > .crate-shelf { display: none; }
+
+    html[data-m-tab="home"] #mRecentPlaylists:not(.is-empty) {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px;
+        align-self: stretch;
+        padding: 0 4px;
+        order: -1;
+    }
+
+    .m-rp-tile {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        min-width: 0;
+        height: 56px;
+        margin: 0;
+        padding: 0 10px 0 0;
+        border: 0;
+        border-radius: 8px;
+        overflow: hidden;
+        background: color-mix(in srgb, var(--pl-color, #d4a574) 12%, rgba(255, 245, 233, 0.07));
+        color: var(--cream);
+        font: 600 0.84rem/1.2 Inter, -apple-system, BlinkMacSystemFont, sans-serif;
+        text-align: left;
+        cursor: pointer;
+        -webkit-tap-highlight-color: transparent;
+    }
+
+    .m-rp-tile:active { background: rgba(255, 245, 233, 0.14); }
+
+    .m-rp-art {
+        flex: 0 0 56px;
+        width: 56px;
+        height: 56px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        overflow: hidden;
+        background: color-mix(in srgb, var(--pl-color, #d4a574) 45%, var(--ink));
+    }
+
+    .m-rp-art img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+    }
+
+    /* YouTube thumbnails are 4:3 with the video letterboxed: zoom past the bars */
+    .m-rp-art img[src*="hqdefault"],
+    .m-rp-art img[src*="sddefault"] { transform: scale(1.34); }
+
+    .m-rp-art-empty {
+        display: flex;
+        color: rgba(255, 245, 233, 0.75);
+    }
+
+    .m-rp-name {
+        min-width: 0;
+        overflow: hidden;
+        display: -webkit-box;
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 2;
+        line-clamp: 2;
+        overflow-wrap: anywhere;
+    }
+
+    .m-rp-tile.is-active .m-rp-name { color: var(--amber); }
+
+    html[data-m-tab] #recentSongsShelf .recent-songs-label {
+        padding-left: 4px;
+        font: 600 1.2rem/1.2 var(--display);
+        letter-spacing: -0.01em;
+        text-transform: none;
+        color: var(--cream);
+    }
+
+    /* The first-run card (all playlists empty) is Home's empty state */
+    html[data-m-tab="home"] #roomCenter > #crateEmptyHint {
+        display: flex;
+        flex-direction: column;
+        align-items: stretch;
+        gap: 14px;
+        align-self: stretch;
+        order: -2;
+        margin: 0 4px;
+        padding: 20px 18px;
+        border-radius: 18px;
+        background: radial-gradient(120% 90% at 100% 0%, rgba(var(--amber-rgb), 0.16), transparent 60%), var(--sleeve);
+    }
+
+    #crateEmptyHint .crate-empty-disc { display: none; }
+    #crateEmptyHint .crate-empty-title { margin: 0 0 6px; font: 600 1.25rem/1.2 var(--display); color: var(--cream); }
+    #crateEmptyHint .crate-empty-text { margin: 0; font-size: 0.92rem; line-height: 1.45; color: var(--cream-60); }
+
+    #crateEmptyHint .crate-empty-actions {
+        display: flex;
+        gap: 10px;
+    }
+
+    #crateEmptyHint .crate-empty-actions button {
+        flex: 1 1 0;
+        min-height: 48px;
+        padding: 0 12px;
+        border-radius: 24px;
+        border: 1px solid var(--line);
+        background: none;
+        color: var(--cream);
+        font: 600 0.92rem/1 Inter, -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+
+    #crateEmptyHint .crate-empty-actions button.is-primary {
+        border-color: var(--amber);
+        background: var(--amber);
+        color: var(--on-amber);
+    }
+
+    /* Library: its header, the Local/Spotify chips and the grid */
+    html[data-m-tab="library"] #roomCenter > #recentSongsShelf,
+    html[data-m-tab="library"] #roomCenter > #crateEmptyHint,
+    html[data-m-tab="library"] #roomCenter .crate-shelf > .recent-songs-label,
+    html[data-m-tab="library"] #roomCenter .collection-toolbar .new-playlist-btn { display: none; }
+
+    html[data-m-tab="library"] #roomCenter .collection-toolbar { display: flex; }
+    html[data-m-tab="library"] #roomCenter .collection-toolbar .source-filter { flex: 1 1 auto; }
+
+    /* The chips only once there's a Spotify playlist to tell apart */
+    html[data-m-tab="library"]:not(.m-has-spotify) #roomCenter .collection-toolbar { display: none; }
+
+    /* Library cards: the art on its own, name and count underneath. The
+       pencil, count badge and colour dot over the art are gone — the
+       caption's ⋯ (or a long press) edits. Now playing: an amber ring on
+       the art and playing bars by the count. */
+    html[data-m-tab] #roomCenter .conveyor-rows {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 20px 14px;
+    }
+
+    html[data-m-tab] #roomCenter .record-card {
+        min-width: 0; /* a long name ellipsizes instead of widening its column */
+        -webkit-touch-callout: none;
+        -webkit-user-select: none;
+        user-select: none;
+    }
+
+    html[data-m-tab] #roomCenter .record-card .playlist-edit-btn,
+    html[data-m-tab] #roomCenter .record-card .cover-badge,
+    html[data-m-tab] #roomCenter .record-card .cover-info,
+    html[data-m-tab] #roomCenter .record-card .cover-overlay,
+    html[data-m-tab] #roomCenter .record-card .play-hint,
+    html[data-m-tab] #roomCenter .record-card .card-reflection,
+    html[data-m-tab] #roomCenter .record-card .record-card-vinyl { display: none; }
+
+    html[data-m-tab] #roomCenter .record-card-cover {
+        border-radius: 10px;
+        overflow: hidden;
+        box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35);
+    }
+
+    /* Bare art shows YouTube's letterbox bars (a 16:9 video in a 4:3
+       thumbnail): zoom past them, as the Home tiles do */
+    html[data-m-tab] #roomCenter .record-card .cover-main[src*="hqdefault"],
+    html[data-m-tab] #roomCenter .record-card .cover-main[src*="sddefault"],
+    html[data-m-tab] #recentSongsShelf .recent-song-cover[src*="hqdefault"],
+    html[data-m-tab] #recentSongsShelf .recent-song-cover[src*="sddefault"] { transform: scale(1.34); }
+
+    html[data-m-tab] #roomCenter .record-card.now-playing {
+        outline: none;
+        box-shadow: none;
+    }
+
+    html[data-m-tab] #roomCenter .record-card.now-playing::after { display: none; }
+
+    html[data-m-tab] #roomCenter .record-card.now-playing:not(.is-empty) .record-card-cover {
+        box-shadow: 0 0 0 2px var(--amber), 0 8px 22px rgba(var(--amber-rgb), 0.18);
+    }
+
+    html[data-m-tab] #roomCenter .record-card .card-caption {
+        display: flex;
+        align-items: flex-start;
+        gap: 2px;
+        padding: 8px 0 0 2px;
+    }
+
+    .card-caption-text {
+        flex: 1 1 auto;
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 3px;
+    }
+
+    .card-caption-title {
+        font: 600 0.92rem/1.25 Inter, -apple-system, BlinkMacSystemFont, sans-serif;
+        color: var(--cream);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .card-caption-meta {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        font-size: 0.78rem;
+        color: color-mix(in srgb, var(--cream) 62%, transparent);
+    }
+
+    .card-eq { display: none; }
+
+    /* An empty playlist can't be playing: no ring, title or bars (as on
+       the desktop crate) */
+    .record-card.now-playing:not(.is-empty) .card-caption-title { color: var(--amber); }
+
+    .record-card.now-playing:not(.is-empty) .card-eq {
+        display: inline-flex;
+        align-items: flex-end;
+        gap: 2px;
+        width: 11px;
+        height: 10px;
+    }
+
+    .card-eq i {
+        display: block;
+        width: 2.5px;
+        height: 100%;
+        border-radius: 1px;
+        background: var(--amber);
+        transform-origin: bottom;
+        transform: scaleY(0.4);
+    }
+
+    .card-eq i:nth-child(2) { transform: scaleY(0.75); }
+    .card-eq i:nth-child(3) { transform: scaleY(0.55); }
+
+    body.m-playing .record-card.now-playing .card-eq i { animation: mEqBar 900ms ease-in-out infinite alternate; }
+    body.m-playing .record-card.now-playing .card-eq i:nth-child(2) { animation-delay: -300ms; }
+    body.m-playing .record-card.now-playing .card-eq i:nth-child(3) { animation-delay: -600ms; }
+
+    .card-more {
+        flex: 0 0 auto;
+        width: 40px;
+        height: 40px;
+        margin: -9px -10px 0 0;
+        padding: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        border: 0;
+        border-radius: 50%;
+        background: none;
+        color: color-mix(in srgb, var(--cream) 70%, transparent);
+        cursor: pointer;
+        -webkit-tap-highlight-color: transparent;
+    }
+
+    .card-more:active { background: rgba(255, 245, 233, 0.1); }
+
+    /* ---- Search: a page over the crate, under Now Playing. Hidden (not
+       display:none, so it keeps its scroll) while a playlist opened from
+       it is showing. */
+    html[data-m-tab="search"] #mSearchPage {
+        display: block;
+        position: absolute;
+        inset: 0;
+        z-index: 30;
+        overflow-y: auto;
+        overflow-x: hidden;
+        -webkit-overflow-scrolling: touch;
+        overscroll-behavior: contain;
+        padding: 0 16px calc(var(--m-dock-h) + var(--m-tabs-h) + 24px + var(--m-safe-b));
+        background: linear-gradient(180deg, var(--sleeve) 0, var(--ink) 260px);
+    }
+
+    html[data-m-tab="search"].m-pv #mSearchPage {
+        visibility: hidden;
+        pointer-events: none;
+    }
+
+    html[data-m-tab="search"] #vinylCrateView { visibility: hidden; }
+
+    #mSearchPage .m-search-head {
+        box-sizing: content-box;
+        display: flex;
+        align-items: center;
+        height: 48px;
+        min-height: 0;
+        padding: calc(22px + env(safe-area-inset-top, 0px)) 0 10px;
+    }
+
+    /* A solid band under the status bar (notched phones draw the page
+       there): results scroll behind it, not behind the clock */
+    #mSearchPage::before {
+        content: '';
+        display: block;
+        position: sticky;
+        top: 0;
+        z-index: 3;
+        height: env(safe-area-inset-top, 0px);
+        margin-bottom: calc(-1 * env(safe-area-inset-top, 0px));
+        background: var(--sleeve);
+    }
+
+    #mSearchPage .m-search-field {
+        position: sticky;
+        top: calc(8px + env(safe-area-inset-top, 0px));
+        z-index: 2;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        height: 48px;
+        padding: 0 4px 0 14px;
+        border-radius: 12px;
+        background: var(--cream);
+        color: var(--ink);
+        box-shadow: 0 0 0 8px var(--sleeve), 0 10px 18px -6px rgba(0, 0, 0, 0.35);
+    }
+
+    #mSearchPage .m-search-field:focus-within {
+        box-shadow: 0 0 0 2px var(--amber), 0 0 0 8px var(--sleeve), 0 10px 18px -6px rgba(0, 0, 0, 0.35);
+    }
+
+    #mSearchPage .m-search-field svg { flex: 0 0 auto; }
+
+    #mSearchInput {
+        flex: 1 1 auto;
+        min-width: 0;
+        height: 100%;
+        margin: 0;
+        padding: 0;
+        border: 0;
+        outline: none;
+        background: transparent;
+        color: var(--ink);
+        font: 500 16px/1.2 Inter, -apple-system, BlinkMacSystemFont, sans-serif;
+        -webkit-appearance: none;
+        appearance: none;
+    }
+
+    #mSearchInput::placeholder { color: color-mix(in srgb, var(--ink) 68%, transparent); }
+    #mSearchInput::-webkit-search-cancel-button { -webkit-appearance: none; display: none; }
+
+    #mSearchPage .m-search-clear {
+        width: 40px;
+        height: 40px;
+        flex: 0 0 auto;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 0;
+        border: 0;
+        border-radius: 50%;
+        background: none;
+        color: var(--ink);
+        cursor: pointer;
+    }
+
+    #mSearchPage .m-search-clear[hidden] { display: none; }
+
+    #mSearchResults {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        padding-top: 14px;
+    }
+
+    #mSearchResults .search-result {
+        min-height: 60px;
+        margin: 0 -8px;
+        width: calc(100% + 16px);
+        padding: 6px 8px;
+        -webkit-tap-highlight-color: transparent;
+    }
+
+    #mSearchResults .search-result:active { background: rgba(255, 245, 233, 0.07); }
+    #mSearchResults .search-result-cover { width: 48px; height: 48px; border-radius: 6px; }
+    #mSearchResults .search-result-title { font-size: 0.95rem; color: var(--cream); }
+    #mSearchResults .search-result-artist { font-size: 0.8rem; color: var(--cream-60); }
+
+    html[data-m-tab] #mSearchPage,
+    html[data-m-tab] .room-center,
+    html[data-m-tab] .song-list {
+        scroll-padding-bottom: calc(var(--m-dock-h) + var(--m-tabs-h, 0px) + 12px + var(--m-safe-b));
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        body.m-playing .record-card.now-playing .card-eq i { animation: none; }
+    }
+
+    .m-search-hint {
+        padding: 36px 12px;
+        text-align: center;
+        font-size: 0.95rem;
+        line-height: 1.45;
+        color: var(--cream-60);
+    }
+}
+
+/* ============================================================
+   PHONE PLAYLIST SCREEN — portrait web shell only (html[data-m-tab];
+   never the ?app=1 app, landscape or desktop). The LAST block.
+   The sidebar is the one scroller: a sticky top bar, then a big title
+   and the action row that scroll away, then the songs.
+   ============================================================ */
+
+/* Every layout: the empty playlist's second line and its Import button */
+.song-list-empty-sub {
+    max-width: 260px;
+    font-size: 0.78rem;
+    line-height: 1.4;
+    color: rgba(242, 232, 216, 0.62);
+}
+
+/* The collapsed desktop sidebar has no room for the extra line or button */
+.music-sidebar.collapsed .song-list-empty-sub,
+.music-sidebar.collapsed .song-list-empty-import { display: none; }
+
+/* The song menu's Like row is a real button among the menu's div rows */
+button.send-menu-item {
+    width: 100%;
+    margin: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+
+.song-list-empty-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 8px;
+}
+
+.song-list-empty-import {
+    border: 1px solid rgba(242, 232, 216, 0.25);
+    background: none;
+    color: rgba(242, 232, 216, 0.75);
+    padding: 6px 16px;
+    border-radius: 18px;
+    font-size: 0.75rem;
+    font-family: inherit;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.song-list-empty-import:hover { background: rgba(242, 232, 216, 0.08); }
+
+/* The playlist ⋯ menu has nine rows: keep them compact */
+.m-menu-sheet .m-sheet-compact {
+    min-height: 52px;
+    padding-top: 5px;
+    padding-bottom: 5px;
+}
+
+.m-menu-sheet .m-sheet-row[hidden] { display: none; }
+.m-menu-sheet .m-sheet-danger { color: #f08a9c; }
+
+.m-menu-sheet .m-sheet-danger .m-sheet-ic {
+    background: rgba(232, 93, 117, 0.14);
+    color: #f08a9c;
+}
+
+.m-menu-sheet .m-sheet-danger.m-confirm-armed { background: rgba(232, 93, 117, 0.16); }
+
+@media (max-width: 600px) {
+    /* ---- One scroller, tinted with the playlist's colour at the top */
+    html[data-m-tab] #musicSidebar {
+        --m-pl-top: color-mix(in srgb, var(--pl-color, var(--sleeve)) 30%, var(--ink));
+        overflow-x: hidden;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        padding-top: 0;
+        border-right: 0;
+        background: linear-gradient(180deg, var(--m-pl-top) 0, var(--ink) 340px);
+        scroll-padding-top: 60px;
+        scroll-padding-bottom: calc(var(--m-dock-h) + 8px + var(--m-tabs-h, 0px) + 12px);
+    }
+
+    /* Clears the mini player (8px off the bottom) and the tab bar; the
+       page's own padding already takes the home indicator off. */
+    html[data-m-tab] #musicSidebar .song-list {
+        flex: none;
+        overflow: visible;
+        padding: 4px 8px calc(var(--m-dock-h) + 8px + var(--m-tabs-h, 0px) + 20px);
+    }
+
+    /* Notched phones: paint the strip above the bar in the bar's colour */
+    html[data-m-tab].m-pv #music-section::before {
+        content: '';
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        z-index: 1;
+        height: env(safe-area-inset-top, 0px);
+        background: color-mix(in srgb, var(--pl-color, var(--sleeve)) 30%, var(--ink));
+        pointer-events: none;
+    }
+
+    /* ---- Top bar */
+    html[data-m-tab] #mPlBar {
+        position: sticky;
+        top: 0;
+        z-index: 20;
+        display: flex;
+        align-items: center;
+        gap: 2px;
+        flex: 0 0 auto;
+        height: 52px;
+        margin: 0;
+        padding: 0 6px 0 4px;
+        background: transparent;
+        transition: background-color 160ms ease, box-shadow 160ms ease;
+    }
+
+    html[data-m-tab] #musicSidebar.m-pl-raised #mPlBar {
+        background: var(--m-pl-top);
+        box-shadow: 0 1px 0 var(--line);
+    }
+
+    html[data-m-tab] #mPlBar .m-icon-btn {
+        margin: 0;
+        color: var(--cream);
+    }
+
+    html[data-m-tab] #mPlFind[aria-expanded="true"] { color: var(--amber); }
+
+    html[data-m-tab] #mPlBarTitle {
+        flex: 1 1 auto;
+        min-width: 0;
+        padding: 0 6px;
+        font: 600 1.05rem/1.2 var(--display);
+        color: var(--cream);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        opacity: 0;
+        transform: translateY(6px);
+        transition: opacity 180ms ease, transform 180ms ease;
+    }
+
+    html[data-m-tab] #musicSidebar.m-pl-titled #mPlBarTitle {
+        opacity: 1;
+        transform: none;
+    }
+
+    html[data-m-tab] #mPlDone { display: none; }
+
+    /* The bar replaces the old back pill and the header's icon circles:
+       queue, scan, offline and add live in the ⋯ menu and the action row,
+       settings behind the Home avatar. */
+    html[data-m-tab] #backToCrate,
+    html[data-m-tab] .sidebar-header-row > button { display: none; }
+
+    /* ---- Header: a big title that scrolls away under the bar */
+    html[data-m-tab] #musicSidebar .sidebar-header-area {
+        margin: 0;
+        padding: 2px 16px 8px;
+        border-bottom: 0;
+    }
+
+    html[data-m-tab] #playlistTitle {
+        margin: 0;
+        font: 600 2rem/1.08 var(--display);
+        letter-spacing: -0.02em;
+        color: var(--cream);
+        -webkit-line-clamp: 3;
+        line-clamp: 3;
+    }
+
+    html[data-m-tab] #musicSidebar .sidebar-track-count {
+        margin-top: 6px;
+        font-size: 0.85rem;
+        color: color-mix(in srgb, var(--cream) 62%, transparent);
+    }
+
+    /* ---- Action row: Add songs · shuffle · a round Play */
+    html[data-m-tab] #musicSidebar .m-hero-actions {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        margin: 14px 0 2px;
+        padding: 0;
+    }
+
+    html[data-m-tab] #mPlAdd {
+        position: relative;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        min-height: 36px;
+        margin: 0;
+        padding: 0 16px 0 12px;
+        border: 1px solid color-mix(in srgb, var(--cream) 28%, transparent);
+        border-radius: 999px;
+        background: transparent;
+        color: var(--cream);
+        font: 600 0.86rem/1 Inter, -apple-system, BlinkMacSystemFont, sans-serif;
+        cursor: pointer;
+        -webkit-tap-highlight-color: transparent;
+    }
+
+    html[data-m-tab] #mPlAdd::after {
+        content: '';
+        position: absolute;
+        inset: -4px 0; /* a 44px target */
+    }
+
+    html[data-m-tab] #mPlAdd:active { background: rgba(255, 245, 233, 0.08); }
+
+    html[data-m-tab] #mShuffleChip {
+        position: relative;
+        flex: 0 0 auto;
+        width: 44px;
+        height: 44px;
+        min-height: 44px;
+        margin: 0 0 0 auto;
+        padding: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        border: 0;
+        border-radius: 50%;
+        background: none;
+        box-shadow: none;
+        color: color-mix(in srgb, var(--cream) 62%, transparent);
+        -webkit-tap-highlight-color: transparent;
+    }
+
+    html[data-m-tab] #mShuffleChip[aria-pressed="true"] {
+        background: none;
+        color: var(--amber);
+    }
+
+    /* On: a dot under the icon. Smart mix: a spark as well. */
+    html[data-m-tab] #mShuffleChip[aria-pressed="true"]::after {
+        content: '';
+        position: absolute;
+        bottom: 3px;
+        left: 50%;
+        width: 4px;
+        height: 4px;
+        margin-left: -2px;
+        border-radius: 50%;
+        background: var(--amber);
+    }
+
+    html[data-m-tab] #mShuffleChip[data-mode="smart"]::before {
+        content: '\2726';
+        position: absolute;
+        top: 4px;
+        right: 4px;
+        font-size: 10px;
+        line-height: 1;
+        color: var(--amber);
+    }
+
+    html[data-m-tab] #mShuffleChip .m-shuffle-label,
+    html[data-m-tab] #mPlayAll .m-play-label {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip: rect(0 0 0 0);
+        white-space: nowrap;
+    }
+
+    html[data-m-tab] #mPlayAll {
+        flex: 0 0 56px;
+        width: 56px;
+        height: 56px;
+        min-height: 56px;
+        margin: 0;
+        padding: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        border: 0;
+        border-radius: 50%;
+        background: var(--amber);
+        color: var(--on-amber);
+        box-shadow: 0 6px 18px rgba(var(--amber-rgb), 0.28);
+        transition: transform 120ms ease;
+    }
+
+    html[data-m-tab] #mPlayAll:active { transform: scale(0.95); }
+    html[data-m-tab] #mPlayAll svg { width: 24px; height: 24px; }
+    html[data-m-tab] #mPlayAll .m-when-paused svg { margin-left: 3px; }
+
+    /* ---- Find: the field only while it's open */
+    html[data-m-tab] #musicSidebar:not(.m-find-open) #mFilterInput { display: none; }
+    html[data-m-tab] #musicSidebar.m-find-open #mFilterInput { margin: 12px 0 2px; }
+
+    html[data-m-tab] #mFilterEmpty:not(:empty) {
+        display: block;
+        overflow-wrap: anywhere;
+        padding: 18px 4px 0;
+        text-align: center;
+        font-size: 0.9rem;
+        color: color-mix(in srgb, var(--cream) 62%, transparent);
+    }
+
+    /* ---- Rows: the heart lives in the song sheet now; handles only in
+       reorder mode; YouTube art without its letterbox bars */
+    html[data-m-tab] #songList .song-fav-btn { display: none; }
+    html[data-m-tab] #musicSidebar:not(.m-reordering) #songList .song-drag-handle { display: none; }
+    html[data-m-tab] #songList .song-list-vinyl { overflow: hidden; }
+
+    html[data-m-tab] #songList .song-list-cover[src*="hqdefault"],
+    html[data-m-tab] #songList .song-list-cover[src*="sddefault"] { transform: scale(1.34); }
+
+    /* ---- Reorder mode */
+    html[data-m-tab] #musicSidebar.m-reordering #mPlFind,
+    html[data-m-tab] #musicSidebar.m-reordering #mPlMore,
+    html[data-m-tab] #musicSidebar.m-reordering .m-hero-actions,
+    html[data-m-tab] #musicSidebar.m-reordering #songList .song-actions,
+    html[data-m-tab] #musicSidebar.m-reordering #songList .discover-header,
+    html[data-m-tab] #musicSidebar.m-reordering #songList .discover-item,
+    html[data-m-tab] #musicSidebar.m-reordering #songList .discover-note { display: none; }
+
+    html[data-m-tab] #musicSidebar.m-reordering #mPlDone {
+        display: inline-flex;
+        align-items: center;
+        min-height: 36px;
+        margin: 0 4px 0 auto;
+        padding: 0 16px;
+        border: 0;
+        border-radius: 999px;
+        background: var(--amber);
+        color: var(--on-amber);
+        font: 700 0.9rem/1 Inter, -apple-system, BlinkMacSystemFont, sans-serif;
+        cursor: pointer;
+    }
+
+    html[data-m-tab] #musicSidebar.m-reordering #mPlBarTitle {
+        opacity: 1;
+        transform: none;
+    }
+
+    html[data-m-tab] #musicSidebar.m-reordering #songList .song-drag-handle {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex: 0 0 44px;
+        width: 44px;
+        height: 44px;
+        margin: -6px -4px -6px -8px;
+        color: var(--cream);
+        opacity: 0.85;
+    }
+
+    html[data-m-tab] #musicSidebar.m-reordering #songList .song-drag-handle svg { width: 22px; height: 22px; }
+    html[data-m-tab] #musicSidebar.m-reordering #songList .song-list-item:active { transform: none; }
+
+    /* ---- Empty playlist: its card leads; Play, shuffle and find step aside */
+    html[data-m-tab] #musicSidebar.m-pl-empty .m-hero-actions,
+    html[data-m-tab] #musicSidebar.m-pl-empty #mPlFind { display: none; }
+
+    html[data-m-tab] #songList .song-list-empty {
+        flex: none;
+        width: auto;
+        min-width: 0;
+        flex-direction: column;
+        align-items: center;
+        gap: 12px;
+        margin: 16px 4px 0;
+        padding: 28px 20px 22px;
+        border-radius: 18px;
+        border: 1px solid color-mix(in srgb, var(--cream) 7%, transparent);
+        background: rgba(255, 245, 233, 0.06);
+        text-align: center;
+    }
+
+    html[data-m-tab] #songList .song-list-empty-icon {
+        width: 64px;
+        height: 64px;
+        border: 0;
+        background: radial-gradient(circle, var(--amber) 0 18%, #151515 19% 38%, #0e0e0e 39% 100%);
+        box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35);
+        color: transparent;
+    }
+
+    html[data-m-tab] #songList .song-list-empty-text {
+        font: 600 1.3rem/1.2 var(--display);
+        letter-spacing: 0;
+        color: var(--cream);
+    }
+
+    html[data-m-tab] #songList .song-list-empty-sub {
+        max-width: 280px;
+        font-size: 0.9rem;
+        color: color-mix(in srgb, var(--cream) 62%, transparent);
+    }
+
+    html[data-m-tab] #songList .song-list-empty-actions {
+        flex-direction: column;
+        align-self: stretch;
+        gap: 10px;
+        margin-top: 4px;
+    }
+
+    html[data-m-tab] #songList .song-list-empty-add,
+    html[data-m-tab] #songList .song-list-empty-import {
+        min-height: 48px;
+        padding: 0 16px;
+        border-radius: 999px;
+        font: 600 0.95rem/1 Inter, -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+
+    html[data-m-tab] #songList .song-list-empty-add {
+        border: 1px solid var(--amber);
+        background: var(--amber);
+        color: var(--on-amber);
+    }
+
+    html[data-m-tab] #songList .song-list-empty-import {
+        border: 1px solid var(--line);
+        background: none;
+        color: var(--cream);
+    }
+}
+
+@media (max-width: 600px) {
+    /* The app (?app=1) keeps the older phone rule that lays the empty card
+       out in one row: stack it, now that it has a second line and buttons */
+    html.app-shell .song-list-empty {
+        flex-direction: column;
+    }
+
+    html.app-shell .song-list-empty-add,
+    html.app-shell .song-list-empty-import {
+        min-height: 44px;
+    }
+}
+
+@media (max-width: 600px) and (prefers-reduced-motion: reduce) {
+    html[data-m-tab] #mPlayAll:active { transform: none; }
+
+    html[data-m-tab] #mPlBarTitle {
+        transform: none;
+        transition: opacity 180ms ease;
+    }
+}
+
+/* ============================================================
+   SONG SHEET (phones and the app): a short first page, and an
+   "Add to playlist…" page with a copy / move switch.
+   ============================================================ */
+.send-menu-main[hidden],
+.send-menu-picker[hidden] { display: none; }
+
+button.send-menu-cancel {
+    width: 100%;
+    border: 0;
+    font: inherit;
+    cursor: pointer;
+}
+
+.send-menu-sheet.is-busy .send-menu-picker { pointer-events: none; opacity: 0.6; }
+
+.send-menu-picker-head {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    margin: 0 0 4px -6px;
+}
+
+.send-menu-picker-back {
+    width: 44px;
+    height: 44px;
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: none;
+    color: var(--cream);
+    cursor: pointer;
+}
+
+.send-menu-picker-back:active { background: rgba(255, 245, 233, 0.08); }
+
+.send-menu-picker-title {
+    font: 600 1.1rem/1.2 var(--display);
+    color: var(--cream);
+}
+
+.send-menu-move {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 56px;
+    margin: 0 0 8px;
+    padding: 8px 10px;
+    border-radius: 12px;
+    background: rgba(255, 245, 233, 0.05);
+    cursor: pointer;
+}
+
+.send-menu-move-text {
+    flex: 1 1 auto;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.send-menu-move-text b {
+    font-size: 0.95rem;
+    font-weight: 600;
+    color: var(--cream);
+}
+
+.send-menu-move-text small {
+    font-size: 0.8rem;
+    color: color-mix(in srgb, var(--cream) 62%, transparent);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* The checkbox stays focusable; the pill draws it */
+.send-menu-move-input {
+    position: absolute;
+    opacity: 0;
+    width: 1px;
+    height: 1px;
+    margin: 0;
+}
+
+.send-menu-switch {
+    position: relative;
+    flex: 0 0 auto;
+    width: 44px;
+    height: 26px;
+    border-radius: 13px;
+    background: rgba(255, 245, 233, 0.18);
+    transition: background-color 160ms ease;
+}
+
+.send-menu-switch::after {
+    content: '';
+    position: absolute;
+    top: 3px;
+    left: 3px;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: var(--cream);
+    transition: transform 160ms ease;
+}
+
+.send-menu-move-input:checked + .send-menu-switch { background: var(--amber); }
+.send-menu-move-input:checked + .send-menu-switch::after { transform: translateX(18px); background: var(--on-amber); }
+.send-menu-move-input:focus-visible + .send-menu-switch { outline: 2px solid var(--amber); outline-offset: 2px; }
+
+.send-menu-sheet .send-menu-pick { gap: 12px; }
+
+.send-menu-pick-art {
+    width: 44px;
+    height: 44px;
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    border-radius: 8px;
+    background: color-mix(in srgb, var(--pl-color, #d4a574) 45%, var(--ink));
+    color: rgba(255, 245, 233, 0.75);
+}
+
+.send-menu-pick-art img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.send-menu-pick-art img[src*="hqdefault"],
+.send-menu-pick-art img[src*="sddefault"] { transform: scale(1.34); }
+
+.send-menu-pick-text {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.send-menu-pick-text .send-menu-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.send-menu-pick-text small {
+    font-size: 0.8rem;
+    color: color-mix(in srgb, var(--cream) 62%, transparent);
+}
+
+/* "Show in playlist": the song's row lights up for a moment */
+/* No end stop: it eases back to the row's own background (the playing
+   row keeps its tint instead of blinking clear). */
+@keyframes mRowFlash {
+    0%, 60% { background-color: rgba(var(--amber-rgb), 0.22); }
+}
+
+#songList .song-list-item.m-row-flash { animation: mRowFlash 1.6s ease-out; }
+
+@media (prefers-reduced-motion: reduce) {
+    #songList .song-list-item.m-row-flash { animation: none; background-color: rgba(var(--amber-rgb), 0.22); }
+}
+
+/* Very short screens: the picker page drops the song header, so more than
+   one playlist fits */
+@media (max-height: 500px) {
+    .send-menu-sheet { max-height: 90dvh; }
+    .send-menu-sheet:has(.send-menu-picker:not([hidden])) .send-menu-song { display: none; }
+}
+
+/* ============================================================
+   NOW PLAYING TOOLS (portrait web shell): like · sleep · up next ·
+   volume, with the volume slider shown on demand.
+   ============================================================ */
+.m-sleep-status {
+    margin: -4px 4px 10px;
+    font-size: 0.88rem;
+    color: color-mix(in srgb, var(--cream) 65%, transparent);
+}
+
+.m-menu-sheet .m-sleep-opt.is-current { color: var(--amber); }
+.m-menu-sheet .m-sleep-opt.is-current b::after { content: ' ✓'; }
+.m-menu-sheet #mSleepOff b { color: color-mix(in srgb, var(--cream) 75%, transparent); }
+
+@media (max-width: 600px) {
+    html[data-m-tab] #mNpTools {
+        order: 5;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        width: min(80vw, 300px);
+        margin-top: 2px;
+        padding: 0 0 calc(8px + var(--m-safe-b));
+        flex: none;
+    }
+
+    /* The slider takes its own row only while it's open — above the tools,
+       so 🔊 stays where the finger is (a second tap closes it, instead of
+       landing on the slider's far end) */
+    html[data-m-tab] #mVolume {
+        order: 4;
+        padding-bottom: 0;
+    }
+    html[data-m-tab] body:not(.m-vol-open) #mVolume { display: none; }
+
+    html[data-m-tab] body.m-vol-open #mVolume {
+        animation: mVolIn 180ms ease-out;
+    }
+
+    #mNpTools button {
+        position: relative;
+        width: 48px;
+        height: 48px;
+        flex: 0 0 auto;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 3px;
+        margin: 0;
+        padding: 0;
+        border: 0;
+        border-radius: 50%;
+        background: none;
+        color: color-mix(in srgb, var(--m-cream) 70%, transparent);
+        font-family: inherit;
+        cursor: pointer;
+        -webkit-tap-highlight-color: transparent;
+    }
+
+    #mNpTools button[hidden] { display: none; }
+    #mNpTools button:active { background: rgba(255, 245, 233, 0.08); }
+    #mNpTools button:disabled { opacity: 0.4; }
+
+    #mNpTools button.is-on,
+    #mNpTools #mNpVolume[aria-expanded="true"] { color: var(--m-gold); }
+
+    #mNpTools #mNpLike.is-on svg { fill: currentColor; }
+
+    /* The sleep button grows a "23m" / "End" label while the timer runs */
+    #mNpTools #mNpSleep.is-on {
+        width: auto;
+        min-width: 48px;
+        padding: 0 10px;
+        border-radius: 24px;
+    }
+
+    .m-np-tool-label {
+        font-size: 0.78rem;
+        font-weight: 700;
+        font-variant-numeric: tabular-nums;
+    }
+
+    .m-np-tool-label:empty { display: none; }
+
+    .m-np-tool-badge {
+        position: absolute;
+        top: 6px;
+        right: 4px;
+        min-width: 17px;
+        height: 17px;
+        padding: 0 4px;
+        border-radius: 9px;
+        background: var(--m-gold);
+        color: var(--m-ink);
+        font: 700 0.68rem/17px Inter, -apple-system, BlinkMacSystemFont, sans-serif;
+        text-align: center;
+    }
+
+    .m-np-tool-badge[hidden] { display: none; }
+}
+
+@keyframes mVolIn {
+    from { opacity: 0; transform: translateY(-6px); }
+    to { opacity: 1; transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    html[data-m-tab] body.m-vol-open #mVolume { animation: none; }
+}
+
+/* Now Playing covers the tab bar and mini player the bottom toasts sit
+   above: while it's open they drop down from the top instead of landing
+   on the transport. */
+@media (max-width: 600px) {
+    /* Below Now Playing's header (its chevron and ⋯ stay tappable) and the
+       top toasts; taps pass through */
+    body.m-np-open .m-toast {
+        top: calc(76px + env(safe-area-inset-top, 0px));
+        bottom: auto;
+        pointer-events: none;
+    }
+
+    /* The offers at the top (a new version, a shared playlist) would sit
+       on Now Playing's chevron and ⋯: they wait under it until it closes */
+    body.m-np-open .app-flash-offer { visibility: hidden; }
+}
+
+/* Short phones: the tools row costs height, so the record shrinks rather
+   than the lyrics preview losing its expand button */
+@media (max-width: 600px) and (max-height: 700px) {
+    html[data-m-tab] .record-player {
+        width: min(66vw, 252px, calc(100dvh - 444px));
+        height: min(66vw, 252px, calc(100dvh - 444px));
+    }
+
+    html[data-m-tab] .record-player-platter {
+        width: min(240px, calc(100dvh - 444px));
+        height: min(240px, calc(100dvh - 444px));
+    }
+}
+
+/* ============================================================
+   SEARCH TAB (portrait web shell): recent searches, your playlists,
+   library hits that play in place (the chip opens the playlist),
+   YouTube hits with +, and pasted links.
+   ============================================================ */
+@media (max-width: 600px) {
+    #mSearchResults .m-search-section {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 12px;
+        margin: 18px 0 6px;
+    }
+
+    #mSearchResults .m-search-section:first-child { margin-top: 4px; }
+    #mSearchResults .m-sr-lib:not(:empty) + .m-sr-yt > .m-search-section:first-child { margin-top: 18px; }
+
+    #mSearchResults .m-search-heading {
+        margin: 0;
+        font: 600 1.1rem/1.2 var(--display);
+        color: var(--cream);
+    }
+
+    #mSearchResults .m-search-clear-all {
+        min-height: 44px;
+        padding: 0 8px;
+        border: 0;
+        border-radius: 10px;
+        background: none;
+        color: var(--amber);
+        font: 600 0.9rem/1 Inter, -apple-system, BlinkMacSystemFont, sans-serif;
+        cursor: pointer;
+    }
+
+    #mSearchResults .m-search-hint-sm {
+        padding: 8px 4px 4px;
+        text-align: left;
+        font-size: 0.88rem;
+    }
+
+    .m-recent-list {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+    }
+
+    .m-recent-row {
+        display: flex;
+        align-items: center;
+    }
+
+    .m-recent-q {
+        flex: 1 1 auto;
+        min-width: 0;
+        min-height: 48px;
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        padding: 0 4px;
+        border: 0;
+        border-radius: 10px;
+        background: none;
+        color: var(--cream);
+        font: 500 0.98rem/1.2 Inter, -apple-system, BlinkMacSystemFont, sans-serif;
+        text-align: left;
+        cursor: pointer;
+    }
+
+    .m-recent-q svg { flex: 0 0 auto; color: color-mix(in srgb, var(--cream) 60%, transparent); }
+    .m-recent-q span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+    .m-recent-x {
+        width: 44px;
+        height: 44px;
+        flex: 0 0 auto;
+        border: 0;
+        border-radius: 50%;
+        background: none;
+        color: color-mix(in srgb, var(--cream) 60%, transparent);
+        font-size: 1.4rem;
+        line-height: 1;
+        cursor: pointer;
+    }
+
+    .m-search-browse {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px;
+    }
+
+    /* A result row: the song (plays here) + its playlist chip or + */
+    .m-sr-row {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+    }
+
+    #mSearchResults .m-sr-row .search-result {
+        flex: 1 1 auto;
+        min-width: 0;
+        width: auto;
+        margin: 0 0 0 -8px;
+    }
+
+    .m-sr-open {
+        flex: 0 1 auto;
+        max-width: 42%;
+        min-width: 44px;
+        min-height: 44px;
+        display: flex;
+        align-items: center;
+        justify-content: flex-end;
+        margin: 0;
+        padding: 0;
+        border: 0;
+        background: none;
+        font-family: inherit;
+        cursor: pointer;
+    }
+
+    .m-sr-open .search-result-pl { max-width: 100%; }
+
+    .m-sr-add {
+        width: 44px;
+        height: 44px;
+        flex: 0 0 auto;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        border: 1px solid color-mix(in srgb, var(--cream) 25%, transparent);
+        border-radius: 50%;
+        background: none;
+        color: var(--cream);
+        cursor: pointer;
+    }
+
+    .m-sr-add:active,
+    .m-sr-open:active { opacity: 0.7; }
+
+    .m-recent-q:active,
+    .m-recent-x:active,
+    #mSearchResults .m-search-clear-all:active { background: rgba(255, 245, 233, 0.07); }
+
+    /* YouTube thumbnails without their letterbox bars */
+    #mSearchResults img.search-result-cover[src*="hqdefault"],
+    #mSearchResults img.search-result-cover[src*="sddefault"] {
+        transform: scale(1.34);
+        clip-path: inset(12.5% round 5px);
+    }
+
+    .m-search-link {
+        width: 100%;
+        min-height: 60px;
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        margin: 0;
+        padding: 8px 4px;
+        border: 0;
+        border-radius: 12px;
+        background: none;
+        color: var(--cream);
+        font-family: inherit;
+        text-align: left;
+        cursor: pointer;
+    }
+
+    .m-search-link:active { background: rgba(255, 245, 233, 0.07); }
+
+    /* They have their own :active looks */
+    .m-sr-open,
+    .m-sr-add,
+    .m-recent-q,
+    .m-recent-x,
+    .m-search-link,
+    #mSearchResults .m-search-clear-all { -webkit-tap-highlight-color: transparent; }
+
+    /* Focus parks here when the row it was on goes away */
+    #mSearchResults:focus { outline: none; }
+
+    .m-search-link-ic {
+        width: 44px;
+        height: 44px;
+        flex: 0 0 auto;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        border-radius: 10px;
+        background: rgba(var(--amber-rgb), 0.14);
+        color: var(--amber);
+    }
+
+    .m-search-link-text {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        min-width: 0;
+    }
+
+    .m-search-link-text b { font-size: 0.98rem; font-weight: 600; }
+    .m-search-link-text small { font-size: 0.82rem; color: color-mix(in srgb, var(--cream) 65%, transparent); }
+
+    #mAddToSheet .m-addto-row { gap: 12px; }
+    #mAddToSheet .m-addto-song { margin-top: -6px; overflow-wrap: anywhere; }
+}
+
+/* ============================================================
+   YOU PAGE (portrait web shell): the Home avatar opens it as a layer over
+   Home, under the Now Playing sheet. Identity, your listening, the doors
+   into Settings, log out. Plus the Settings and Stats sheets it opens.
+   ============================================================ */
+@media (max-width: 600px) {
+    html[data-m-tab="home"].m-you #mYouPage {
+        display: block;
+        position: absolute;
+        inset: 0;
+        z-index: 30;
+        overflow-y: auto;
+        overflow-x: hidden;
+        -webkit-overflow-scrolling: touch;
+        overscroll-behavior: contain;
+        padding: 0 16px calc(var(--m-dock-h) + var(--m-tabs-h) + 24px + var(--m-safe-b));
+        scroll-padding-bottom: calc(var(--m-dock-h) + var(--m-tabs-h) + 12px + var(--m-safe-b));
+        background: linear-gradient(180deg, var(--sleeve) 0, var(--ink) 320px);
+    }
+
+    /* A playlist opened over it ("Show in playlist" from Now Playing) */
+    html[data-m-tab="home"].m-you.m-pv #mYouPage {
+        visibility: hidden;
+        pointer-events: none;
+    }
+
+    /* Hidden, not removed: the crate keeps Home's scroll position */
+    html[data-m-tab="home"].m-you #vinylCrateView { visibility: hidden; }
+
+    #mYouPage .m-you-bar {
+        position: sticky;
+        top: 0;
+        z-index: 3;
+        display: flex;
+        align-items: center;
+        height: 52px;
+        margin: 0 -16px;
+        padding: env(safe-area-inset-top, 0px) 6px 0 4px;
+        box-sizing: content-box;
+        background: transparent;
+        transition: background-color 160ms ease, box-shadow 160ms ease;
+    }
+
+    #mYouPage.m-you-raised .m-you-bar {
+        background: var(--sleeve);
+        box-shadow: 0 1px 0 var(--line);
+    }
+
+    #mYouPage .m-you-bar .m-icon-btn { margin: 0; }
+
+    .m-you-head {
+        display: flex;
+        align-items: center;
+        gap: 16px;
+        padding: 4px 0 22px;
+    }
+
+    .m-you-id {
+        display: flex;
+        flex-direction: column;
+        gap: 3px;
+        min-width: 0;
+    }
+
+    .m-you-name {
+        margin: 0;
+        font: 600 1.6rem/1.15 var(--display);
+        letter-spacing: -0.01em;
+        color: var(--cream);
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .m-you-name b { font-weight: inherit; }
+
+    .m-you-sub,
+    .m-you-counts {
+        margin: 0;
+        font-size: 0.86rem;
+        color: color-mix(in srgb, var(--cream) 65%, transparent);
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .m-you-sub[hidden] { display: none; }
+
+    .m-you-card {
+        padding: 6px 14px 14px;
+        border: 1px solid var(--line);
+        border-radius: 16px;
+        background: rgba(255, 245, 233, 0.04);
+    }
+
+    .m-you-card-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        min-height: 44px;
+    }
+
+    .m-you-h2 {
+        margin: 0;
+        font: 600 1.1rem/1.2 var(--display);
+        color: var(--cream);
+    }
+
+    .m-you-link {
+        min-height: 44px;
+        margin: 0 -8px 0 0;
+        padding: 0 8px;
+        border: 0;
+        border-radius: 10px;
+        background: none;
+        color: var(--amber);
+        font: 600 0.9rem/1 Inter, -apple-system, BlinkMacSystemFont, sans-serif;
+        cursor: pointer;
+        -webkit-tap-highlight-color: transparent;
+    }
+
+    .m-you-link[hidden] { display: none; }
+    .m-you-link:active { background: rgba(255, 245, 233, 0.07); }
+
+    .m-you-note {
+        margin: 2px 0 4px;
+        font-size: 0.9rem;
+        line-height: 1.45;
+        color: color-mix(in srgb, var(--cream) 65%, transparent);
+    }
+
+    .m-you-note .m-you-link { margin: 0 0 0 -8px; }
+
+    /* Inside the rounded list: drawn within the row so it isn't clipped */
+    .m-you-row:focus-visible,
+    .m-you-link:focus-visible,
+    .m-you-logout:focus-visible {
+        outline: 2px solid var(--amber);
+        outline-offset: -2px;
+    }
+
+    #mYouPage:focus { outline: none; }
+
+    .m-you-stats {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 8px;
+    }
+
+    .m-you-stat {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        min-width: 0;
+        padding: 10px 10px 9px;
+        border-radius: 12px;
+        background: rgba(0, 0, 0, 0.18);
+    }
+
+    .m-you-stat b {
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        font: 600 clamp(1rem, 5.4vw, 1.4rem)/1.1 var(--display);
+        font-variant-numeric: tabular-nums;
+        color: var(--cream);
+        white-space: nowrap;
+    }
+
+    /* Wide compact forms ("123 mil", "124 тыс.") */
+    .m-you-stat b.m-you-stat-long { font-size: clamp(0.85rem, 4.2vw, 1.1rem); }
+
+    /* Wraps rather than cutting "songs played" on narrow phones */
+    .m-you-stat span {
+        font-size: 0.76rem;
+        line-height: 1.25;
+        color: color-mix(in srgb, var(--cream) 65%, transparent);
+    }
+
+    .m-you-top {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        margin-top: 12px;
+        min-width: 0;
+    }
+
+    .m-you-top-art {
+        width: 48px;
+        height: 48px;
+        flex: 0 0 auto;
+        border-radius: 6px;
+        object-fit: cover;
+        background: rgba(0, 0, 0, 0.2);
+    }
+
+    /* YouTube covers without their letterbox bars */
+    img.m-you-top-art[src*="hqdefault"],
+    img.m-you-top-art[src*="sddefault"] {
+        transform: scale(1.34);
+        clip-path: inset(12.5% round 5px);
+    }
+
+    .m-you-top-empty {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: color-mix(in srgb, var(--cream) 50%, transparent);
+    }
+
+    .m-you-top-text {
+        display: flex;
+        flex-direction: column;
+        gap: 1px;
+        flex: 1 1 auto;
+        min-width: 0;
+    }
+
+    .m-you-top-text small {
+        font-size: 0.7rem;
+        font-weight: 600;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        color: var(--amber);
+    }
+
+    .m-you-top-text b,
+    .m-you-top-text span {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .m-you-top-text b { font-size: 0.95rem; color: var(--cream); }
+    .m-you-top-text span { font-size: 0.8rem; color: color-mix(in srgb, var(--cream) 65%, transparent); }
+
+    .m-you-top-plays {
+        flex: 0 0 auto;
+        font-size: 0.8rem;
+        color: color-mix(in srgb, var(--cream) 65%, transparent);
+    }
+
+    .m-you-group {
+        margin: 26px 4px 8px;
+        font-size: 0.75rem;
+        font-weight: 600;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: color-mix(in srgb, var(--cream) 60%, transparent);
+    }
+
+    .m-you-list {
+        border: 1px solid var(--line);
+        border-radius: 16px;
+        background: rgba(255, 245, 233, 0.04);
+        overflow: hidden;
+    }
+
+    .m-you-row {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        width: 100%;
+        min-height: 64px;
+        padding: 10px 12px 10px 14px;
+        border: 0;
+        background: none;
+        color: var(--cream);
+        font-family: inherit;
+        text-align: left;
+        cursor: pointer;
+        -webkit-tap-highlight-color: transparent;
+    }
+
+    .m-you-row:not([hidden]) + .m-you-row { box-shadow: inset 0 1px 0 var(--line); }
+    .m-you-row[hidden],
+    .m-you-device[hidden] { display: none; }
+    .m-you-row:active { background: rgba(255, 245, 233, 0.07); }
+
+    .m-you-ic {
+        width: 38px;
+        height: 38px;
+        flex: 0 0 auto;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        border-radius: 10px;
+        background: rgba(var(--amber-rgb), 0.12);
+        color: var(--amber);
+    }
+
+    .m-you-text {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        flex: 1 1 auto;
+        min-width: 0;
+    }
+
+    .m-you-text b { font-size: 0.98rem; font-weight: 600; }
+
+    .m-you-text small {
+        font-size: 0.8rem;
+        color: color-mix(in srgb, var(--cream) 65%, transparent);
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .m-you-chev {
+        flex: 0 0 auto;
+        color: color-mix(in srgb, var(--cream) 45%, transparent);
+    }
+
+    .m-you-logout-form { margin: 28px 0 0; }
+
+    /* The build this phone runs, under Log out */
+    .m-you-version {
+        margin: 16px 0 0;
+        text-align: center;
+        font-size: 0.8rem;
+        font-variant-numeric: tabular-nums;
+        color: color-mix(in srgb, var(--cream) 65%, transparent);
+    }
+
+    /* How to install, when the browser offers no prompt */
+    .m-install-steps {
+        margin: 4px 0 6px;
+        padding: 0 0 0 22px;
+        color: var(--cream);
+        font-size: 0.95rem;
+        line-height: 1.5;
+    }
+
+    .m-install-steps li + li { margin-top: 8px; }
+    .m-install-steps[hidden] { display: none; }
+
+    .m-you-logout {
+        width: 100%;
+        height: 48px;
+        border: 1px solid var(--line);
+        border-radius: 24px;
+        background: none;
+        color: color-mix(in srgb, var(--cream) 70%, transparent);
+        font: 500 0.95rem/1 Inter, -apple-system, BlinkMacSystemFont, sans-serif;
+        cursor: pointer;
+        -webkit-tap-highlight-color: transparent;
+    }
+
+    .m-you-logout:active { background: rgba(255, 245, 233, 0.07); }
+
+    /* Settings and Stats on phones: the sheet is the one scroller (no
+       inner scroll areas), the × closes it (no footer Close), and the
+       lyrics-sleeve choice, which only changes the desktop deck, is gone. */
+    #settingsModal .settings-panel-scroll,
+    #statsBody {
+        max-height: none;
+        overflow: visible;
+    }
+
+    #settingsModal .add-song-modal-buttons,
+    #settingsModal .settings-sleeve-group { display: none; }
+}
+
+/* ============================================================
+   ADD SONGS (portrait web shell): the "To" line, results that add on a tap,
+   the import / files / cover rows, the playlist picker's current mark, and
+   the Song Scanner without its desktop-only folder and drop options.
+   ============================================================ */
+.search-result-plus { display: none; }
+
+/* A pasted playlist link's "Import this playlist" row (every shell) */
+.search-result-import-ic {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(var(--amber-rgb), 0.14);
+    color: var(--amber);
+}
+
+@media (max-width: 600px) {
+    html[data-m-tab] #addSongModal .m-add-to {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        margin: -2px 0 12px;
+        min-width: 0;
+    }
+
+    .m-add-to-label {
+        flex: 0 0 auto;
+        font-size: 0.85rem;
+        color: color-mix(in srgb, var(--cream) 65%, transparent);
+    }
+
+    .m-add-to-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        min-width: 0;
+        max-width: 100%;
+        min-height: 44px;
+        padding: 0 12px 0 16px;
+        border: 1px solid var(--line);
+        border-radius: 22px;
+        background: rgba(255, 245, 233, 0.05);
+        color: var(--cream);
+        font: 600 0.92rem/1 Inter, -apple-system, BlinkMacSystemFont, sans-serif;
+        cursor: pointer;
+        -webkit-tap-highlight-color: transparent;
+    }
+
+    .m-add-to-btn:active { background: rgba(255, 245, 233, 0.1); }
+    .m-add-to-btn svg { flex: 0 0 auto; color: var(--amber); }
+
+    .m-add-to-name {
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    html[data-m-tab] #addSongModal .m-add-rows { display: block; margin: 2px 0 8px; }
+    html[data-m-tab] #addSongModal.m-add-searching .m-add-rows { display: none; }
+
+    /* The rows replace these on the web phone (the app shell keeps them) */
+    html[data-m-tab] #addSongModal .bulk-import-btn,
+    html[data-m-tab] #mUploadBtn { display: none; }
+
+    /* A result adds on a tap: + rather than ▶, then ✓ */
+    html[data-m-tab] #addSongModal .search-result-play { display: none; }
+
+    html[data-m-tab] #addSongModal .search-result-plus {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 36px;
+        height: 36px;
+        flex: 0 0 auto;
+        margin-left: auto;
+        border: 1px solid color-mix(in srgb, var(--cream) 25%, transparent);
+        border-radius: 50%;
+        color: var(--cream);
+    }
+
+    html[data-m-tab] #addSongModal .search-result-row.adding .search-result-plus { opacity: 0.5; }
+
+    html[data-m-tab] #addSongModal .search-result-row.is-added .search-result-plus {
+        border-color: transparent;
+        background: rgba(var(--amber-rgb), 0.16);
+        color: var(--amber);
+    }
+
+    html[data-m-tab] #addSongModal .search-result-row.is-added .search-result-plus svg { display: none; }
+    html[data-m-tab] #addSongModal .search-result-row.is-added .search-result-plus::after { content: '✓'; font-weight: 700; }
+    html[data-m-tab] #addSongModal .search-result-row.is-added { opacity: 1; }
+
+
+    /* The picker's playlist that's already chosen */
+    #mAddToSheet .m-addto-row.is-current b::after { content: ' ✓'; color: var(--amber); }
+    #mAddToSheet .m-addto-song[hidden] { display: none; }
+
+    /* Song Scanner: phones can't pick folders or drop files */
+    #scanModal .scan-folder-btn,
+    #scanModal #scanFolderInput + .scan-or-divider { display: none; }
+
+    #scanModal .add-song-modal-panel {
+        width: 100%;
+        max-height: calc(100dvh - 24px);
+    }
+}
+
+/* ============================================================
+   VERIFICATION FIXES (step 11): toasts clear of a cutout, the closed Now
+   Playing's lyrics button, thumb-sized disclosures, steady tabbed sheets,
+   readable muted text, and a few visual seams on phones.
+   ============================================================ */
+.app-flash { top: calc(18px + env(safe-area-inset-top, 0px)); }
+
+@media (max-width: 600px) {
+    /* The no-sync override kept the expand chip visible in a closed NP */
+    body:not(.m-np-open) .lyrics-controls.no-sync #mLyricsExpand { visibility: hidden; }
+
+    /* The header keeps its (inset-padded) height; the deck absorbs a squeeze */
+    #mNpHeader { flex-shrink: 0; }
+
+    /* The preview's last row fades out before the expand chip */
+    body:not(.m-lyrics-open) .sleeve-lyrics {
+        -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 10%, #000 64%, transparent 90%);
+                mask-image: linear-gradient(180deg, transparent 0, #000 10%, #000 64%, transparent 90%);
+    }
+
+    #mFilterInput::-webkit-search-cancel-button { -webkit-appearance: none; display: none; }
+
+    /* Import progress / results wrap to two lines instead of losing the end */
+    .import-toast {
+        display: -webkit-box;
+        -webkit-line-clamp: 2;
+        -webkit-box-orient: vertical;
+        width: max-content;
+        max-width: calc(100vw - 32px);
+        white-space: normal;
+        line-height: 1.35;
+        text-overflow: clip;
+    }
+
+    /* Thumb-sized: the Discover refresh and the disclosure rows */
+    .discover-refresh-btn { width: 40px; height: 40px; }
+
+    .settings-password-details summary,
+    .add-song-manual summary {
+        padding-top: 13px;
+        padding-bottom: 13px;
+    }
+
+    /* Settings' three tabs share the track instead of pushing out of it */
+    .settings-tab { min-width: 0; }
+
+    /* Tabbed sheets keep one height, so their tab row stays put */
+    #settingsModal .add-song-modal-panel,
+    #spotifyImportModal .add-song-modal-panel { height: min(86dvh, calc(100dvh - 24px)); }
+
+    /* Muted text in sheets reads at AA */
+    .add-song-modal .settings-hint,
+    .add-song-modal .search-result-artist,
+    .add-song-modal .settings-account-group .settings-hint,
+    .add-song-modal .stats-section-label,
+    .add-song-modal .stats-stat-label,
+    .add-song-modal .stats-song-artist,
+    .add-song-modal .stats-plays-unit,
+    .add-song-modal .add-song-form-group > label,
+    .add-song-modal .playlist-wizard-hint,
+    .add-song-modal .theme-swatch-btn { color: rgba(251, 245, 234, 0.72); }
+
+    .add-song-modal .settings-tab:not(.active),
+    .add-song-modal .settings-source-btn:not(.active),
+    .add-song-modal .import-tab:not(.active) { color: rgba(251, 245, 234, 0.84); }
+
+    /* Song sheet actions: tiled amber icons like the other phone sheets */
+    .send-menu-sheet .send-menu-qicon {
+        width: 36px;
+        height: 36px;
+        flex: 0 0 auto;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        border-radius: 10px;
+        background: rgba(var(--amber-rgb), 0.12);
+        color: var(--amber);
+    }
+
+    .send-menu-sheet .send-menu-qicon svg { width: 18px; height: 18px; }
+
+    /* Library: a source chip with nothing to show says so */
+    html[data-m-tab="library"] #roomCenter[data-active-source="user"] .conveyor-rows:not(:has(.record-card[data-source="user"]))::before,
+    html[data-m-tab="library"] #roomCenter[data-active-source="spotify"] .conveyor-rows:not(:has(.record-card[data-source="spotify"]))::before {
+        display: block;
+        grid-column: 1 / -1;
+        padding: 28px 4px;
+        text-align: center;
+        font-size: 0.92rem;
+        color: rgba(251, 245, 234, 0.72);
+    }
+
+    html[data-m-tab="library"] #roomCenter[data-active-source="user"] .conveyor-rows:not(:has(.record-card[data-source="user"]))::before { content: 'No local playlists yet. Make one with + above.'; }
+    html[data-m-tab="library"] #roomCenter[data-active-source="spotify"] .conveyor-rows:not(:has(.record-card[data-source="spotify"]))::before { content: 'No Spotify playlists yet.'; }
+
+    /* Library: a playlist without a cover gets the note, as on Home */
+    html[data-m-tab] #roomCenter .record-card .cover-art:not(:has(.cover-main))::after {
+        content: '';
+        position: absolute;
+        inset: 0;
+        margin: auto;
+        width: 32%;
+        height: 32%;
+        background: rgba(251, 245, 234, 0.6);
+        -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 18V5l10-2v13'/%3E%3Ccircle cx='6' cy='18' r='3'/%3E%3Ccircle cx='16' cy='16' r='3'/%3E%3C/svg%3E") center / contain no-repeat;
+                mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 18V5l10-2v13'/%3E%3Ccircle cx='6' cy='18' r='3'/%3E%3Ccircle cx='16' cy='16' r='3'/%3E%3C/svg%3E") center / contain no-repeat;
+        pointer-events: none;
+    }
+
+    html[data-m-tab] #roomCenter .record-card .cover-art { position: relative; }
+}
+
+@media (max-width: 380px) {
+    /* Search: the playlist chip gives the title more room on narrow phones */
+    .m-sr-open { max-width: 32%; }
+}
+
+@media (max-width: 370px) {
+    .settings-tab svg { display: none; }
+}
+
+/* ============================================================
+   FULL SCREEN SWITCHES: "Open in full screen" and "Button on Home" under
+   the You page's Full screen row, and that Home button.
+   ============================================================ */
+@media (max-width: 600px) {
+    .m-you-row.m-you-subrow {
+        min-height: 56px;
+        padding-left: 66px;
+    }
+
+    .m-you-subrow .m-you-text small { white-space: normal; }
+
+    .m-you-switch {
+        position: relative;
+        width: 44px;
+        height: 26px;
+        flex: 0 0 auto;
+        border-radius: 13px;
+        background: rgba(255, 245, 233, 0.16);
+        transition: background 0.2s;
+    }
+
+    .m-you-switch::after {
+        content: '';
+        position: absolute;
+        top: 3px;
+        left: 3px;
+        width: 20px;
+        height: 20px;
+        border-radius: 50%;
+        background: var(--cream);
+        transition: transform 0.2s;
+    }
+
+    .m-you-row[aria-checked="true"] .m-you-switch { background: var(--amber); }
+    .m-you-row[aria-checked="true"] .m-you-switch::after { transform: translateX(18px); background: #1d1a17; }
+
+    /* Right up against the avatar (both stay 44px), leaving the greeting
+       room at large text sizes */
+    #mHomeHead .m-fs-btn { margin: 0 -12px 0 auto; }
+    #mHomeHead .m-tab-title { min-width: 0; }
+    #mHomeHead .m-fs-btn[hidden] { display: none; }
+    .m-fs-btn .m-fs-exit,
+    .m-fs-btn.is-on .m-fs-enter { display: none; }
+    .m-fs-btn.is-on .m-fs-exit { display: block; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .m-you-switch,
+    .m-you-switch::after { transition: none; }
+}
+
+/* ---- A playlist the phone shows while its songs load, or when they
+   didn't: one row in place of the songs (not a song row, so row code and a
+   find query leave it alone) */
+.song-list-loading {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 14px;
+    width: 100%;
+    padding: 18px 4px 28px;
+    text-align: center;
+    color: color-mix(in srgb, var(--cream) 62%, transparent);
+    font-size: 0.9rem;
+}
+
+.song-list-skeleton {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    width: 100%;
+}
+
+.song-list-skeleton span {
+    display: block;
+    height: 48px;
+    border-radius: 10px;
+    background: color-mix(in srgb, var(--cream) 7%, transparent);
+    animation: songListPulse 1.2s ease-in-out infinite;
+}
+
+.song-list-skeleton span:nth-child(2) { animation-delay: 0.15s; }
+.song-list-skeleton span:nth-child(3) { animation-delay: 0.3s; }
+
+@keyframes songListPulse {
+    0%, 100% { opacity: 0.45; }
+    50% { opacity: 1; }
+}
+
+.song-list-retry {
+    min-height: 44px;
+    padding: 0 22px;
+    border-radius: 999px;
+    border: 1px solid color-mix(in srgb, var(--amber) 55%, transparent);
+    background: transparent;
+    color: var(--amber);
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+/* Nothing to play yet while it loads */
+#musicSidebar.m-pl-loading #mPlayAll {
+    opacity: 0.5;
+    pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .song-list-skeleton span { animation: none; }
+}

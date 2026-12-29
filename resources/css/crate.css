@@ -1,0 +1,303 @@
+/* ==== Phase C: records conveyor + source filter ==== */
+/* =================================================
+   Records conveyor — 2 horizontal scrolling rows
+   Layered onto MP's crate view (replaces .records-display grid).
+   ================================================= */
+.records-conveyor {
+    position: relative;
+    width: 100%;
+    max-width: min(1280px, 92vw);
+    margin: 0 auto;
+    /* Edge fade so cards fade in/out at the sides */
+    -webkit-mask-image: linear-gradient(90deg, transparent 0, black 6%, black 94%, transparent 100%);
+            mask-image: linear-gradient(90deg, transparent 0, black 6%, black 94%, transparent 100%);
+}
+.conveyor-rows {
+    display: flex;
+    flex-direction: column;
+    gap: 0; /* the rows' own hover-room padding IS the visual gap — keep it near the column gap */
+}
+.conveyor-row {
+    overflow: hidden;
+    padding: 16px 0 6px;   /* top: hover-lift room (10px lift + growth); bottom: shadow whisper */
+}
+.conveyor-track {
+    display: flex;
+    gap: clamp(20px, 1.8vw, 32px);
+    width: max-content;
+    will-change: transform;
+}
+.conveyor-track > .record-card { flex-shrink: 0; }
+
+/* The clones only exist to make the marquee seamless; on desktop they lay
+   out exactly like direct track children. */
+.conveyor-dupes {
+    display: contents;
+}
+
+/* Auto-scrolling conveyor marquee. Animate -50% because the cards are rendered twice. */
+@keyframes conveyor-forward {
+    from { transform: translateX(0); }
+    to   { transform: translateX(-50%); }
+}
+@keyframes conveyor-reverse {
+    from { transform: translateX(-50%); }
+    to   { transform: translateX(0); }
+}
+.conveyor-row[data-row="1"] .conveyor-track {
+    animation: conveyor-forward 55s linear infinite;
+}
+.conveyor-row[data-row="2"] .conveyor-track {
+    animation: conveyor-reverse 65s linear infinite;
+}
+.records-conveyor:hover .conveyor-track {
+    animation-play-state: paused;
+}
+
+/* A track whose real cards fit inside the row doesn't need the marquee —
+   and its loop clones would sit in plain view as duplicate playlists
+   (blatant on a fresh account with one playlist). JS measures and toggles
+   .no-marquee on load/resize/filter. */
+.conveyor-row.no-marquee .conveyor-dupes {
+    display: none;
+}
+
+.conveyor-row.no-marquee .conveyor-track {
+    animation: none;
+    width: 100%;
+    justify-content: center;
+}
+
+/* "Your playlists" shelf: labelled like "Jump back in" and aligned with it */
+.crate-shelf {
+    width: 100%;
+    align-self: stretch;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+/* Few playlists: when every row fits, two interleaved centered rows read as
+   a scattered cluster. Collapse them (like the phone grid) into one wrapped
+   shelf in creation order, left-aligned under the label. JS toggles
+   .is-static after measuring the rows. */
+@media (min-width: 601px) {
+    .records-conveyor.is-static {
+        max-width: none;
+        -webkit-mask-image: none;
+                mask-image: none;
+    }
+
+    .records-conveyor.is-static .conveyor-rows {
+        flex-direction: row;
+        flex-wrap: wrap;
+        gap: 18px clamp(20px, 1.8vw, 32px);
+        padding: 16px 4px 6px;
+    }
+
+    .records-conveyor.is-static .conveyor-row,
+    .records-conveyor.is-static .conveyor-track {
+        display: contents;
+    }
+
+    .records-conveyor.is-static .record-card {
+        order: var(--ord, 0);
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    .conveyor-row[data-row="1"] .conveyor-track,
+    .conveyor-row[data-row="2"] .conveyor-track { animation: none; }
+}
+
+/* Phones get a static, wrapped grid instead of the sliding marquee: moving
+   cards are impossible tap targets, and the seamless-loop clones read as
+   duplicate playlists. (Placed after the desktop rules so it wins.) */
+@media (max-width: 600px) {
+    .conveyor-dupes {
+        display: none;
+    }
+
+    .conveyor-row[data-row="1"] .conveyor-track,
+    .conveyor-row[data-row="2"] .conveyor-track {
+        animation: none;
+    }
+
+    .conveyor-track {
+        width: 100%;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 16px 14px;
+    }
+
+    .records-conveyor {
+        -webkit-mask-image: none;
+                mask-image: none;
+    }
+
+    .conveyor-rows {
+        gap: 0;
+    }
+}
+
+/* =================================================
+   Toolbar above the conveyor: source filter
+   ================================================= */
+.collection-toolbar {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 18px;
+    flex-wrap: wrap;
+    margin: 0 auto;
+}
+
+/* =================================================
+   Source filter (Spotify / Local toggle)
+   ================================================= */
+.source-filter {
+    display: inline-flex;
+    gap: 4px;
+    padding: 4px;
+    background: rgba(0, 0, 0, 0.35);
+    border: 1px solid rgba(212, 165, 116, 0.15);
+    border-radius: 999px;
+    /* No block margins: the stray bottom margin lifted the pill off the
+       toolbar's center line, misaligning it with the buttons beside it */
+    margin: 0 auto;
+    align-self: center;
+}
+.source-filter-btn {
+    background: none;
+    border: none;
+    padding: 6px 16px;
+    color: rgba(212, 165, 116, 0.55);
+    font-size: 0.72rem;
+    font-weight: 600;
+    letter-spacing: 1.2px;
+    text-transform: uppercase;
+    border-radius: 999px;
+    cursor: pointer;
+    transition: background 0.2s, color 0.2s;
+    font-family: inherit;
+}
+.source-filter-btn:hover {
+    color: #f2e8d8;
+}
+.source-filter-btn.active {
+    background: linear-gradient(180deg, rgba(212, 165, 116, 0.22), rgba(212, 165, 116, 0.1));
+    color: #f2e8d8;
+}
+/* Spotify-only highlight */
+.source-filter-btn[data-source-filter="spotify"].active {
+    background: linear-gradient(180deg, rgba(29, 185, 84, 0.25), rgba(29, 185, 84, 0.12));
+    color: #1db954;
+}
+
+/* Filtering rules — applied via data-active-source on the room-center */
+.room-center[data-active-source="user"]    .record-card[data-source="spotify"] { display: none; }
+.room-center[data-active-source="spotify"] .record-card[data-source="user"]    { display: none; }
+
+/* ==== Desktop crate polish (scoped: phones own their card face, in phone.css) ==== */
+@media (min-width: 601px) {
+    .collection-toolbar {
+        margin: 0 auto 2px;
+    }
+
+    /* The rows' 16px hover-room padding is invisible — swallow most of it so
+       the toolbar reads as attached to the grid it controls */
+    .records-conveyor {
+        margin-top: -10px;
+        margin-bottom: -4px;
+    }
+
+    /* Guaranteed title bed: gradual wash into a firm warm-black base */
+    .cover-overlay {
+        background: linear-gradient(180deg, transparent 0%, transparent 32%, rgba(0, 0, 0, 0.16) 48%, rgba(0, 0, 0, 0.42) 64%, rgba(0, 0, 0, 0.9) 100%);
+    }
+
+    .cover-info {
+        padding: clamp(13px, 1.1vw, 19px);
+    }
+
+    /* Two lines before the ellipsis: one line cut "Late night drive" to
+       "Late nig…" on a compact sleeve */
+    .cover-title {
+        font-size: clamp(1rem, 0.5vw + 0.7rem, 1.25rem);
+        line-height: 1.2;
+        text-shadow: 0 1px 10px rgba(0, 0, 0, 0.55);
+        display: -webkit-box;
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 2;
+        line-clamp: 2;
+        overflow: hidden;
+        overflow-wrap: anywhere;
+    }
+
+    .preview-track {
+        display: block; /* inline spans can't clip — block makes the ellipsis real */
+        font-size: clamp(0.62rem, 0.25vw + 0.5rem, 0.72rem);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .cover-badge {
+        min-width: 26px;
+        height: 24px;
+        font-size: 0.66rem;
+        top: 10px;
+        right: 10px;
+    }
+
+    /* The playing sleeve: warm ring + glow, its record resting part-way
+       out of the sleeve, and the hover pencil dropped below the pill */
+    .record-card.now-playing .record-card-cover {
+        box-shadow:
+            0 0 0 1px rgba(232, 196, 150, 0.7),
+            0 0 0 4px rgba(232, 196, 150, 0.16),
+            0 0 28px rgba(212, 165, 116, 0.22),
+            0 15px 40px rgba(0, 0, 0, 0.5);
+    }
+
+    .record-card.now-playing .vinyl-peek {
+        opacity: 1;
+        transform: translateX(18%) rotate(4deg);
+    }
+
+    .record-card.now-playing .playlist-edit-btn {
+        top: 44px;
+    }
+}
+
+/* ==== Fluid card scale — excluded ranges keep their existing clamps:
+   <=600px phone.css grid, <=900px tablet clamp, <=860px-tall compaction ==== */
+@media (min-width: 901px) and (min-height: 861px) {
+    .room-center {
+        --record-size: clamp(180px, 12.5vw + 24px, 264px);
+    }
+
+    /* On tall viewports the centered column climbs into the string-lights
+       band — ease the title down clear of the bulbs */
+    .greeting-text {
+        margin-top: clamp(0px, 14vh - 76px, 48px);
+    }
+
+    .record-card-cover {
+        width: var(--record-size);
+        height: var(--record-size);
+    }
+
+    .vinyl-peek {
+        width: calc(var(--record-size) - 10px);
+        height: calc(var(--record-size) - 10px);
+    }
+
+    .vinyl-label {
+        width: calc(var(--record-size) * 0.34);
+        height: calc(var(--record-size) * 0.34);
+    }
+
+    .record-card:hover .vinyl-peek {
+        transform: translateX(calc(var(--record-size) * 0.28)) rotate(8deg);
+    }
+}

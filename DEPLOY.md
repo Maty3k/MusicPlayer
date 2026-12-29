@@ -127,13 +127,15 @@ While a deploy rolls over, old and new servers can answer in turn (how
 long that lasts on Laravel Cloud hasn't been measured), so a page of the
 new build can get one of these files from an old server, under its new
 address, and keep it until the next deploy. For the app's script that
-would mean parts of two builds running together, so Laravel answers it
-(`/js/script.js`, `AppScriptController`): the files of `AppBuild::SCRIPT`
-from the answering server's build, kept for a year only when that is the
-build asked for, and otherwise marked `no-store`, which browsers,
-Cloudflare and the service worker never keep. The other files in `public/`
-(`styles.css`, `player-debug.js`, `cloud-music.js`, `gif.js`) can still
-come from an old server that way. Cloudflare can keep such a copy too, for
+would mean parts of two builds running together, and for the stylesheet a
+page of the new build in the old one's styles, so Laravel answers those two
+(`/js/script.js`, `AppScriptController`; `/css/styles.css`,
+`AppStylesController`): the files of `AppBuild::SCRIPT` and
+`AppBuild::STYLES` from the answering server's build, kept for a year only
+when that is the build asked for, and otherwise marked `no-store`, which
+browsers, Cloudflare and the service worker never keep. The files in
+`public/` (`player-debug.js`, `cloud-music.js`, `gif.js`) can still come
+from an old server that way. Cloudflare can keep such a copy too, for
 every visitor, if it fetches one after the deploy has cleared its cache
 (when that clearing runs within the rollover hasn't been measured either).
 It doesn't keep its copies for a year, though: after one deploy that was

@@ -1,0 +1,1896 @@
+/* ============================================================
+   ===== MOBILE V2 =====
+   Phone redesign: Spotify-grade ergonomics, vinyl identity.
+   Everything here is (a) the unscoped .m-only default hide and the
+   .m-mq-flip rotation guard, or (b) scoped to @media (max-width:600px) /
+   (hover:none)+(pointer:coarse). NOTE: quiet.css, quiet-windows.css,
+   desktop-crate.css and phone-tabs.css come later (AppBuild::STYLES) and
+   win equal-specificity ties. New phone rules go in phone-tabs.css or a
+   file after it, not here.
+   ============================================================ */
+
+/* Mobile-only DOM is hidden everywhere by default; the 600px section
+   re-enables it. Desktop safety never depends on media-query support. */
+.m-only { display: none; }
+
+/* One frame without transitions when the 600px breakpoint flips (set by
+   phone.js): the playlist fade and the Now Playing slide must not play
+   across a rotation. */
+.m-mq-flip .music-player-view,
+.m-mq-flip .music-sidebar,
+.m-mq-flip .music-main { transition: none !important; }
+
+/* Tokens + the dock serve BOTH mobile shells: portrait phones and short
+   landscape phones (where the dock is likewise the only transport). */
+@media (max-width: 600px), (min-width: 601px) and (max-height: 500px) and (pointer: coarse) {
+    :root {
+        --m-walnut-hi: #3a2d22;
+        --m-walnut: #2a1f16;
+        --m-walnut-deep: #241a12;
+        --m-ink: #1a1510;
+        --m-cream: #f2e8d8;
+        --m-cream-dim: rgba(242, 232, 216, 0.55);
+        --m-gold: #d4a574;
+        --m-gold-hi: #e8c9a0;
+        --m-brass-border: rgba(212, 165, 116, 0.35);
+        --m-gold-wash: rgba(212, 165, 116, 0.10);
+        --m-danger: #e85d75;
+        --m-r-row: 12px;
+        --m-r-dock: 14px;
+        --m-r-pill: 24px;
+        --m-safe-b: env(safe-area-inset-bottom, 0px);
+        --m-dock-h: 64px;
+    }
+}
+
+@media (max-width: 600px) {
+    /* ---- Every modal on the .add-song-modal shell becomes a scrollable
+       bottom sheet: full width, capped height, momentum scroll. Settings'
+       lower half (account, log out) is reachable on phones for the
+       first time. ---- */
+    .add-song-modal.active {
+        align-items: flex-end;
+        justify-content: stretch;
+    }
+
+    .add-song-modal-panel {
+        width: 100%;
+        max-width: 100%;
+        max-height: calc(100vh - 24px);
+        max-height: calc(100dvh - 24px);
+        overflow-y: auto;
+        -webkit-overflow-scrolling: touch;
+        border-radius: 20px 20px 0 0;
+        margin: 0;
+        padding: 22px 18px calc(20px + var(--m-safe-b));
+        animation: mSheetUp 240ms cubic-bezier(0.32, 0.72, 0.28, 1);
+    }
+
+    /* Sheet grab handle — reads as a stylus dash */
+    .add-song-modal-panel::before {
+        content: '';
+        display: block;
+        width: 36px;
+        height: 4px;
+        border-radius: 2px;
+        background: rgba(212, 165, 116, 0.4);
+        margin: -8px auto 12px;
+    }
+
+    /* 16px floor on every sheet input kills iOS focus auto-zoom */
+    .add-song-modal-panel input,
+    .add-song-modal-panel select,
+    .add-song-modal-panel textarea {
+        font-size: 16px;
+    }
+
+    .add-song-modal-close {
+        min-width: 44px;
+        min-height: 44px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        top: 8px;
+        right: 8px;
+    }
+
+    .settings-toggle-row {
+        min-height: 44px;
+        align-items: center;
+    }
+
+    /* ---- Seek bar: an invisible 36px hit slab around the 4px groove.
+       Events still land on .sleeve-progress-bar itself, so the existing
+       click-to-seek math is untouched. ---- */
+    .sleeve-progress-bar {
+        touch-action: pan-y;
+    }
+
+    .sleeve-progress-bar::before {
+        content: '';
+        position: absolute;
+        left: 0;
+        right: 0;
+        top: -16px;
+        bottom: -16px;
+    }
+
+    .lyrics-ctrl-btn {
+        min-width: 44px;
+        min-height: 36px;
+    }
+
+    /* ---- Touch-target floor for the small chrome ---- */
+    .back-to-crate {
+        min-height: 44px;
+    }
+
+    .settings-gear-btn,
+    .scan-songs-btn,
+    .offline-toggle-btn,
+    .sidebar-header-row .add-song-btn {
+        min-width: 40px;
+        min-height: 40px;
+    }
+
+    .new-playlist-btn {
+        min-height: 40px;
+    }
+
+    /* Visually a 36px warm glass chip; the inset -6px pseudo keeps the
+       effective tap target at ~48px without the disc swallowing the art */
+    .playlist-edit-btn {
+        width: 36px;
+        height: 36px;
+        background: rgba(20, 14, 8, 0.45);
+        backdrop-filter: blur(8px);
+        -webkit-backdrop-filter: blur(8px);
+        box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4);
+    }
+
+    .playlist-edit-btn::after {
+        content: '';
+        position: absolute;
+        inset: -6px;
+    }
+
+    .playlist-edit-btn svg {
+        width: 15px;
+        height: 15px;
+    }
+
+    /* ---- Battery trims: GPU-hungry mood layers off on phones.
+       The blurred cover backdrop stays — that IS the mood. ---- */
+    .player-eq-visualizer {
+        display: none;
+    }
+
+    /* ---- Auth pages: centered flex + overflow:hidden traps the submit
+       button under the software keyboard — scroll from the top instead. ---- */
+    body.auth-page {
+        overflow-y: auto;
+        align-items: flex-start;
+        padding: 24px 0 40px;
+    }
+
+    body.auth-page input {
+        font-size: 16px;
+    }
+
+}
+
+/* ============================================================
+   The dock: persistent bottom transport on every screen —
+   shared by the portrait-phone and landscape-phone shells
+   ============================================================ */
+@media (max-width: 600px), (min-width: 601px) and (max-height: 500px) and (pointer: coarse) {
+    #mDock {
+        display: flex;
+        position: fixed;
+        left: 8px;
+        right: 8px;
+        bottom: calc(8px + var(--m-tabs-h, 0px) + var(--m-safe-b));
+        height: var(--m-dock-h);
+        z-index: 9000;
+        align-items: center;
+        gap: 4px;
+        padding: 0 6px 0 10px;
+        border-radius: var(--m-r-dock);
+        background: linear-gradient(180deg, var(--m-walnut-hi), var(--m-walnut));
+        border: 1px solid var(--m-brass-border);
+        box-shadow: 0 6px 24px rgba(0, 0, 0, 0.5);
+        transition: transform 200ms ease-out;
+    }
+
+    #mDock.m-dock-hidden {
+        transform: translateY(calc(120% + var(--m-tabs-h, 0px) + var(--m-safe-b)));
+    }
+
+    body.m-np-open #mDock {
+        display: none;
+    }
+
+    /* Thin gold groove along the dock's top edge = playback progress */
+    #mDockProgress {
+        position: absolute;
+        top: 0;
+        left: 12px;
+        right: 12px;
+        height: 2px;
+        border-radius: 1px;
+        background: linear-gradient(90deg, var(--m-gold), var(--m-gold-hi));
+        transform: scaleX(0);
+        transform-origin: left;
+    }
+
+    #mDockInfo {
+        display: flex;
+        flex: 1;
+        min-width: 0;
+        align-items: center;
+        gap: 10px;
+        height: 100%;
+        background: none;
+        border: none;
+        padding: 0;
+        text-align: left;
+        color: inherit;
+        touch-action: pan-y;
+        cursor: pointer;
+    }
+
+    /* The dock art is a little record: dark ring, brass rim, center hole */
+    #mDockArtWrap {
+        position: relative;
+        width: 44px;
+        height: 44px;
+        flex: none;
+        border-radius: 50%;
+        overflow: hidden;
+        background: radial-gradient(circle, #241a12 0%, #12100d 100%);
+        border: 2px solid var(--m-brass-border);
+        animation: mSpin 3.2s linear infinite;
+        animation-play-state: paused;
+    }
+
+    body.m-playing #mDockArtWrap {
+        animation-play-state: running;
+    }
+
+    #mDockArt {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+    }
+
+    .m-dock-hole {
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        width: 6px;
+        height: 6px;
+        margin: -3px 0 0 -3px;
+        border-radius: 50%;
+        background: var(--m-ink);
+        box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.35);
+    }
+
+    .m-dock-meta {
+        display: flex;
+        flex-direction: column;
+        min-width: 0;
+        gap: 1px;
+    }
+
+    #mDock .song-title {
+        font-size: 0.95rem;
+        font-weight: 600;
+        color: var(--m-cream);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    #mDock .song-artist {
+        font-size: 0.75rem;
+        color: var(--m-gold);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    #mDockPlay,
+    #mDockNext {
+        width: 44px;
+        height: 44px;
+        flex: none;
+        background: rgba(0, 0, 0, 0.2);
+        border: 1px solid var(--m-brass-border);
+        color: var(--m-gold-hi);
+        font-size: 1.15rem;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        border-radius: 50%;
+    }
+
+    #mDockPlay:active,
+    #mDockNext:active {
+        background: var(--m-gold-wash);
+    }
+
+    /* Icon spans hold SVGs now — flex keeps them optically centered */
+    #mDockPlay .m-ic-play,
+    #mDockPlay .m-ic-pause {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+    /* The play-triangle SVG path is drawn symmetric in its viewBox —
+       no margin nudges anywhere, or it drifts off-center */
+
+    #mDockPlay .m-ic-pause {
+        display: none;
+    }
+
+    body.m-playing #mDockPlay .m-ic-pause {
+        display: flex;
+    }
+
+    body.m-playing #mDockPlay .m-ic-play {
+        display: none;
+    }
+}
+
+/* ============================================================
+   Landscape phones (wide + short + touch): the desktop deck cannot
+   fit a ~390px-tall screen — it rendered as a giant platter with no
+   reachable controls. Layout here: desktop track list on the left,
+   a compact sleeve card (art + lyrics + now-playing + seek) on the
+   right, the dock as transport.
+   ============================================================ */
+@media (min-width: 601px) and (max-height: 500px) and (pointer: coarse) {
+    /* Crate: centered flex inside overflow:hidden clips both ends on a
+       short screen — scroll from the top and clear the dock. The stretch
+       caps it at the screen height (.room-content centers its children,
+       which let it grow to its content and be clipped, not scrolled). */
+    .room-center {
+        align-self: stretch;
+        min-height: 0;
+        justify-content: flex-start;
+        overflow-y: auto;
+        overflow-x: hidden;
+        -webkit-overflow-scrolling: touch;
+        padding: 8px 0 calc(var(--m-dock-h) + 12px + var(--m-safe-b));
+    }
+
+    /* Player: the deck art goes; the sleeve carries now-playing */
+    .record-player {
+        display: none;
+    }
+
+    .turntable-area {
+        zoom: 1;
+        width: 100%;
+        align-items: flex-start;
+        justify-content: center;
+        padding: 10px 12px;
+    }
+
+    .turntable-area::after {
+        display: none;
+    }
+
+    .music-main {
+        justify-content: flex-start;
+        overflow-y: auto;
+        -webkit-overflow-scrolling: touch;
+        padding: 0 0 calc(var(--m-dock-h) + 12px + var(--m-safe-b));
+    }
+
+    /* The right panel mirrors the portrait NP design: title, lyrics
+       filling the height, progress — art comes from the backdrop and the
+       dock, not a stretched tile; transport lives in the dock */
+    .turntable-area {
+        width: 100%;
+        flex: 1 1 auto;
+        min-height: 0;
+        display: flex;
+    }
+
+    .vinyl-sleeve {
+        width: min(100%, 640px);
+        min-width: 0;
+        height: auto;
+        transform: none;
+        margin: 0 auto;
+        border-radius: 12px;
+        border-right: none;
+        display: flex;
+        flex-direction: column;
+        flex-wrap: nowrap;
+        flex: 1 1 auto;
+        min-height: 0;
+        background: transparent;
+        border: none;
+        box-shadow: none;
+    }
+
+    .vinyl-sleeve::before,
+    .vinyl-sleeve::after {
+        display: none;
+    }
+
+    .sleeve-art {
+        display: none;
+    }
+
+    .sleeve-lyrics-zone {
+        order: 2;
+        flex: 1 1 auto;
+        min-width: 0;
+        min-height: 0;
+        max-height: none;
+        overflow: hidden;
+        position: relative;
+    }
+
+    .sleeve-lyrics {
+        border-top: none;
+        border-left: none;
+        padding: 8px 14px;
+        -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 12%, #000 80%, transparent 100%);
+                mask-image: linear-gradient(180deg, transparent 0, #000 12%, #000 80%, transparent 100%);
+    }
+
+    .sleeve-lyrics .lyrics-line {
+        font-size: 0.95rem;
+        line-height: 1.7;
+        font-weight: 500;
+    }
+
+    /* Offset nudging is a portrait full-screen affordance; in landscape
+       the pills just cluttered the lyric panel */
+    .lyrics-controls {
+        display: none;
+    }
+
+    /* Legacy per-row send/delete circles sat on top of the row text —
+       actions live in the portrait sheet, rows here just play */
+    .song-actions {
+        display: none;
+    }
+
+    /* Desktop mouse affordances: no sidebar collapsing/resizing on touch */
+    #sidebarCollapseBtn,
+    .sidebar-resize-handle {
+        display: none;
+    }
+
+    .sleeve-catalog {
+        display: none;
+    }
+
+    /* Calm single-wash backdrop, same as portrait */
+    .music-main-backdrop img {
+        filter: blur(60px) saturate(1.35) brightness(0.42);
+        animation: none;
+    }
+
+    .music-main-backdrop::after {
+        background: linear-gradient(180deg, rgba(10, 8, 8, 0.12) 0%, rgba(10, 8, 8, 0.5) 70%, rgba(10, 8, 8, 0.75) 100%);
+    }
+
+    .sleeve-mobile-nowplaying {
+        display: flex;
+        align-items: baseline;
+        gap: 8px;
+        width: 100%;
+        order: 1;
+        min-width: 0;
+        padding: 10px 14px 0;
+        border-top: none;
+    }
+
+    .sleeve-mobile-nowplaying .song-title {
+        font-size: 0.88rem;
+        font-weight: 700;
+        color: var(--m-cream);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        min-width: 0;
+    }
+
+    .sleeve-mobile-nowplaying .song-artist {
+        font-size: 0.72rem;
+        color: rgba(212, 165, 116, 0.7);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        flex-shrink: 2;
+        min-width: 0;
+    }
+
+    .sleeve-progress {
+        width: 100%;
+        order: 3;
+        margin-top: 0;
+        padding: 6px 14px 10px;
+    }
+
+    /* The list scrolls under the dock — give it clearance */
+    .song-list {
+        padding-bottom: calc(var(--m-dock-h) + 12px + var(--m-safe-b));
+    }
+}
+
+@media (max-width: 600px) {
+    /* Content that can end up under the dock gets clearance. Stretch to the
+       full room height: room-content's align-items:center floats a short
+       column mid-screen, leaving a dead band above the title */
+    .room-center {
+        align-self: stretch;
+        padding-bottom: calc(var(--m-dock-h) + var(--m-tabs-h, 0px) + 12px + var(--m-safe-b));
+    }
+
+    .music-main {
+        padding-bottom: calc(var(--m-dock-h) + 24px + var(--m-safe-b));
+    }
+
+    .import-toast {
+        bottom: calc(var(--m-dock-h) + var(--m-tabs-h, 0px) + 16px + var(--m-safe-b));
+    }
+
+    /* ============================================================
+       Playlist screen: vertical tracklist replaces the 80px tile strip
+       ============================================================ */
+    /* With .music-main promoted to the NP sheet, the sidebar IS the
+       playlist screen — it takes all the height the deck used to eat. */
+    .music-sidebar {
+        display: flex;
+        flex-direction: column;
+        flex: 1 1 auto;
+        max-height: none;
+        height: auto;
+        min-height: 0;
+        padding-top: 4px;
+        /* One clean vertical wash — the desktop wood-grain stripe texture
+           reads as banding on a phone panel */
+        background: linear-gradient(180deg, var(--m-walnut-deep) 0%, var(--m-ink) 100%);
+        border-right: none;
+    }
+
+    /* Hero header: big title, count, Play/Shuffle row, then the filter —
+       with room to breathe between the rows */
+    .sidebar-header-area {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 14px;
+        padding: 14px 18px 16px;
+        margin-bottom: 8px;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+    }
+
+    #playlistTitle {
+        line-height: 1.15;
+    }
+
+    .sidebar-track-count {
+        margin-top: -6px; /* count belongs to the title, not the row below */
+    }
+
+    .sidebar-header-row {
+        gap: 16px;
+    }
+
+    /* 36px visual circles (the 40px floor squeezed the title into an
+       early ellipsis); the inset pseudo keeps the tap target at ~48px */
+    .sidebar-header-row .add-song-btn,
+    .sidebar-header-row .scan-songs-btn {
+        flex-shrink: 0;
+        width: 36px;
+        height: 36px;
+        min-width: 36px;
+        min-height: 36px;
+        position: relative;
+    }
+
+    .sidebar-header-row .add-song-btn::after,
+    .sidebar-header-row .scan-songs-btn::after {
+        content: '';
+        position: absolute;
+        inset: -6px;
+    }
+
+    /* The title hogs the row — give the button cluster clear separation
+       and let the long name truncate instead of squeezing the circles */
+    .sidebar-header-row .music-sidebar-title {
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        margin-right: 6px;
+    }
+
+    #playlistTitle {
+        font-size: 1.5rem;
+        font-weight: 800;
+    }
+
+    .m-hero-actions {
+        display: flex;
+        gap: 16px;
+        padding: 6px 0 2px;
+        align-items: center;
+    }
+
+    #mPlayAll {
+        flex: 1;
+        min-height: 44px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        border: none;
+        border-radius: var(--m-r-pill);
+        background: var(--m-gold);
+        color: var(--m-ink);
+        font-size: 1rem;
+        font-weight: 700;
+        font-family: inherit;
+        cursor: pointer;
+        box-shadow: 0 3px 12px color-mix(in srgb, var(--m-gold) 25%, transparent);
+    }
+
+    #mPlayAll .m-when-paused,
+    #mPlayAll .m-when-playing {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+    }
+
+    #mPlayAll .m-when-playing {
+        display: none;
+    }
+
+    /* Pause only while the list on screen is the one playing (a playlist
+       that is only being shown has class m-pl-viewing) */
+    body.m-playing #musicSidebar:not(.m-pl-viewing) #mPlayAll .m-when-playing {
+        display: inline-flex;
+    }
+
+    body.m-playing #musicSidebar:not(.m-pl-viewing) #mPlayAll .m-when-paused {
+        display: none;
+    }
+
+    #mShuffleChip {
+        min-height: 40px;
+        padding: 0 18px;
+        border-radius: var(--m-r-pill);
+        border: 1px solid var(--m-brass-border);
+        background: none;
+        color: var(--m-gold);
+        font-size: 0.9rem;
+        font-weight: 600;
+        font-family: inherit;
+        cursor: pointer;
+    }
+
+    #mShuffleChip[aria-pressed="true"] {
+        background: var(--m-gold);
+        color: var(--m-ink);
+        border-color: var(--m-gold);
+    }
+
+    #mFilterInput {
+        display: block;
+        width: 100%;
+        min-height: 40px;
+        margin: 2px 0 4px;
+        padding: 0 12px;
+        font-size: 16px;
+        font-family: inherit;
+        color: var(--m-cream);
+        background: rgba(0, 0, 0, 0.25);
+        border: 1px solid var(--m-brass-border);
+        border-radius: 10px;
+    }
+
+    #mFilterInput::placeholder {
+        color: rgba(212, 165, 116, 0.45);
+    }
+
+    /* The list: full-width 64px rows, vertical scroll */
+    .song-list {
+        display: flex;
+        flex-direction: column;
+        flex-wrap: nowrap;
+        flex: 1 1 auto;
+        overflow-y: auto;
+        overflow-x: hidden;
+        gap: 2px;
+        padding: 4px 8px calc(var(--m-dock-h) + var(--m-tabs-h, 0px) + 12px + var(--m-safe-b));
+        -webkit-overflow-scrolling: touch;
+    }
+
+    .song-list-item {
+        flex-direction: row;
+        align-items: center;
+        width: 100%;
+        min-height: 64px;
+        padding: 8px 4px 8px 10px;
+        border-radius: var(--m-r-row);
+        text-align: left;
+        gap: 12px;
+        flex-shrink: 0;
+    }
+
+    .song-list-item.active {
+        background: var(--m-gold-wash);
+    }
+
+    .song-list-item.m-filtered-out {
+        display: none;
+    }
+
+    .song-list-vinyl {
+        width: 48px;
+        height: 48px;
+        flex: none;
+    }
+
+    .song-list-cover {
+        width: 24px;
+        height: 24px;
+    }
+
+    .song-list-info {
+        flex: 1;
+        min-width: 0;
+        width: auto;
+    }
+
+    .song-list-title {
+        font-size: 1rem;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .song-list-artist {
+        font-size: 0.8rem;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .song-list-num {
+        display: none;
+    }
+
+    /* Revive the EQ bars the legacy block killed (its display:none
+       !important loses to this later-source !important) */
+    .song-list-item.active .song-list-playing-indicator {
+        display: flex !important;
+        position: static;
+    }
+
+    /* The offline 'online only' badge was centered for the old 80px
+       tiles — on full-width rows it stamped over the title. Tuck it
+       against the right edge, before the kebab. */
+    body.offline-mode .song-list-item:not([data-src="mp3"])::after {
+        right: 52px;
+        left: auto;
+        transform: translateY(-50%);
+    }
+
+    /* Corner send/delete buttons become one row kebab; delete moves
+       into the song sheet (no more accidental-tap X on every row) */
+    .song-actions {
+        position: static;
+        transform: none;
+        opacity: 1;
+        pointer-events: auto;
+        margin-left: auto;
+        background: none;
+        padding: 0;
+        gap: 0;
+    }
+
+    .song-delete-btn {
+        display: none;
+    }
+
+    .song-send-btn {
+        position: static;
+        width: 44px;
+        height: 44px;
+        border-radius: 50%;
+        background: none;
+        border: none;
+        color: rgba(212, 165, 116, 0.8);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+    .song-send-btn svg {
+        display: none;
+    }
+
+    .song-send-btn::after {
+        content: '\22EF';
+        font-size: 1.4rem;
+        line-height: 1;
+    }
+
+    /* ============================================================
+       Now Playing sheet: .music-main promoted to a full-screen layer.
+       Never display:none'd (keepPlayerAlive in script.js moves the YouTube
+       iframe to <body>, but the sheet's own state must survive too). It
+       opens over any tab: see the opacity note on .music-player-view.
+       ============================================================ */
+
+    /* The view must never be an opacity group, stacking context or
+       containing block on phones: the NP sheet (.music-main, fixed, z 250)
+       lives inside it and must paint over the crate / any tab while the
+       view is inactive (a child can't be more opaque than an opacity:0
+       parent, and opacity < 1 would trap it under the crate's z-index 10).
+       The crate <-> playlist fade moves to the sidebar, the view's only
+       in-flow child at this width. */
+    .music-player-view,
+    .music-player-view.active {
+        transform: none;
+        opacity: 1;
+        transition: none;
+    }
+
+    .music-sidebar {
+        opacity: 0;
+        visibility: hidden;
+        transition: opacity 0.5s ease, visibility 0s linear 0.5s, width 0.3s ease, min-width 0.3s ease, max-width 0.3s ease, padding 0.3s ease;
+    }
+
+    .music-player-view.active .music-sidebar {
+        opacity: 1;
+        visibility: visible;
+        transition-delay: 0s;
+    }
+
+    .music-main {
+        position: fixed;
+        inset: 0;
+        z-index: 250;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        overflow-y: auto;
+        -webkit-overflow-scrolling: touch;
+        /* The dock hides while the sheet is open — its clearance padding
+           would just leave a dead band under the transport */
+        padding-bottom: calc(10px + var(--m-safe-b));
+        background: linear-gradient(180deg, var(--m-walnut-deep), var(--m-ink));
+        transform: translateY(103%);
+        /* While closed: no paint, no compositor layer — but NEVER
+           display:none (the YouTube iframe lives here). visibility flips
+           after the slide-out finishes. */
+        visibility: hidden;
+        will-change: auto;
+        transition:
+            transform 300ms cubic-bezier(0.32, 0.72, 0.28, 1),
+            visibility 0s 300ms;
+    }
+
+    body.m-np-open .music-main {
+        transform: translateY(0);
+        visibility: visible;
+        pointer-events: auto;
+        will-change: transform;
+        transition: transform 300ms cubic-bezier(0.32, 0.72, 0.28, 1);
+    }
+
+    /* NP header */
+    #mNpHeader {
+        display: grid;
+        grid-template-columns: 44px 1fr 44px;
+        align-items: center;
+        width: 100%;
+        min-height: 56px;
+        padding: calc(6px + env(safe-area-inset-top)) 10px 2px;
+        position: relative;
+        z-index: 3;
+        touch-action: none;
+    }
+
+    #mNpHeader .m-grab {
+        position: absolute;
+        top: calc(4px + env(safe-area-inset-top));
+        left: 50%;
+        width: 36px;
+        height: 4px;
+        margin-left: -18px;
+        border-radius: 2px;
+        background: rgba(212, 165, 116, 0.4);
+    }
+
+    #mNpCollapse,
+    #mNpKebab {
+        width: 44px;
+        height: 44px;
+        background: none;
+        border: none;
+        color: var(--m-gold);
+        font-size: 1.4rem;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+    .m-np-from {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 2px;
+        min-width: 0;
+    }
+
+    .m-np-from-label {
+        font-size: 0.65rem;
+        font-weight: 700;
+        letter-spacing: 0.18em;
+        text-transform: uppercase;
+        color: var(--m-cream-dim);
+    }
+
+    #mNpFromName {
+        font-size: 0.85rem;
+        font-weight: 600;
+        color: var(--m-cream);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        max-width: 240px;
+    }
+
+    /* Deck as hero: bare spinning record, everything fits one screen —
+       the column flexes so the lyrics zone absorbs leftover height and
+       the sheet never scrolls */
+    .turntable-area {
+        gap: 10px;
+        padding: 4px 16px 8px;
+        position: relative;
+        z-index: 2;
+        width: 100%;
+        flex: 1 1 auto;
+        min-height: 0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+    }
+
+    /* Minimal hero: just the record itself. The wood cabinet, tonearm,
+       LED, and feet were visual weight the small screen can't afford */
+    .record-player {
+        order: 1;
+        width: min(66vw, 252px);
+        height: min(66vw, 252px);
+        flex: none;
+    }
+
+    .record-player-right {
+        display: none;
+    }
+
+    .record-player-body {
+        background: none;
+        border: none;
+        box-shadow: none;
+        border-radius: 0;
+    }
+
+    .record-player-body::before,
+    .record-player-body::after,
+    #tonearm,
+    .tonearm,
+    .tonearm-base,
+    .tonearm-rest,
+    .tonearm-counterweight,
+    #bigPlayerLed,
+    .record-player-led {
+        display: none;
+    }
+
+    .record-player-platter {
+        left: 50%;
+        top: 50%;
+        transform: translate(-50%, -50%);
+        background: none;
+        border: none;
+        box-shadow: none;
+    }
+
+    /* Sleeve becomes a flat info card: title/artist, seek, catalog line,
+       lyrics preview. The art duplicates the record label — hide it. */
+    .vinyl-sleeve {
+        order: 2;
+        display: flex;
+        flex-direction: column;
+        flex-wrap: nowrap;
+        width: min(92vw, 360px);
+        max-width: none;
+        background: transparent;
+        border: none;
+        border-bottom: none;
+        box-shadow: none;
+        margin-bottom: 0;
+        flex: 1 1 auto;
+        min-height: 0;
+    }
+
+    .vinyl-sleeve::before {
+        display: none;
+    }
+
+    .sleeve-art {
+        display: none;
+    }
+
+    .sleeve-mobile-nowplaying {
+        order: 1;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 2px;
+        border-top: none;
+        padding: 4px 0 0;
+        text-align: center;
+    }
+
+    .sleeve-mobile-nowplaying .song-title {
+        font-size: 1.3rem;
+        font-weight: 800;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        max-width: 100%;
+    }
+
+    .sleeve-mobile-nowplaying .song-artist {
+        font-size: 0.95rem;
+        color: var(--m-gold);
+    }
+
+    .sleeve-progress {
+        order: 2;
+        padding: 10px 0 4px;
+    }
+
+    .sleeve-progress-bar {
+        height: 6px;
+    }
+
+    body.m-scrubbing .sleeve-progress-knob {
+        width: 20px;
+        height: 20px;
+    }
+
+    /* SIDE A / TRACK NN was skeuomorphic filler the one-page layout
+       doesn't have room for */
+    .sleeve-catalog {
+        display: none;
+    }
+
+    .sleeve-lyrics-zone {
+        order: 4;
+        width: 100%;
+    }
+
+    .sleeve-lyrics {
+        border-left: none;
+    }
+
+    /* Flat transport: 72px play, 56px prev/next, 44px shuffle/loop */
+    #mTransport {
+        order: 3;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        width: min(92vw, 340px);
+        padding: 2px 0;
+    }
+
+    #mTransport button {
+        background: none;
+        border: none;
+        color: var(--m-cream);
+        font-family: inherit;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        border-radius: 50%;
+    }
+
+    /* Shuffle/loop carry a tiny caption naming the current mode — three
+       silent states each were unreadable from the icon alone */
+    #mTransport #mShuffleBtn,
+    #mTransport #mLoopBtn {
+        width: 52px;
+        height: auto;
+        min-height: 48px;
+        flex-direction: column;
+        gap: 3px;
+        color: var(--m-cream-dim);
+        position: relative;
+        border-radius: 12px;
+    }
+
+    #mTransport #mShuffleBtn[aria-pressed="true"],
+    #mTransport #mLoopBtn[aria-pressed="true"] {
+        color: var(--m-gold);
+    }
+
+    #mTransport #mShuffleBtn::after,
+    #mTransport #mLoopBtn::after {
+        font-size: 0.52rem;
+        font-weight: 700;
+        letter-spacing: 0.8px;
+        text-transform: uppercase;
+        line-height: 1;
+        color: inherit;
+        content: 'off';
+    }
+
+    #mTransport #mShuffleBtn[data-mode="shuffle"]::after { content: 'on'; }
+    #mTransport #mShuffleBtn[data-mode="smart"]::after { content: 'smart'; }
+    #mTransport #mLoopBtn::after { content: 'all'; }
+    #mTransport #mLoopBtn[data-mode="off"]::after { content: 'off'; }
+    #mTransport #mLoopBtn[data-mode="single"]::after { content: 'one'; }
+
+    #mLoopBtn .m-loop-one {
+        display: none;
+    }
+
+    #mTransport #mPrevBtn,
+    #mTransport #mNextBtn {
+        width: 52px;
+        height: 52px;
+        color: var(--m-cream);
+    }
+
+    /* Flat, modern play button — one solid gold disc, soft emission */
+    #mTransport #mPlayBtn {
+        width: 60px;
+        height: 60px;
+        border-radius: 50%;
+        background: var(--m-gold);
+        color: var(--m-ink);
+        box-shadow: 0 8px 24px color-mix(in srgb, var(--m-gold) 35%, transparent);
+        transition: transform 120ms ease, box-shadow 120ms ease;
+    }
+
+    #mTransport #mPlayBtn:active {
+        transform: scale(0.95);
+        box-shadow: 0 4px 12px color-mix(in srgb, var(--m-gold) 25%, transparent);
+    }
+
+    #mPlayBtn .m-ic-play,
+    #mPlayBtn .m-ic-pause {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+    #mPlayBtn .m-ic-play svg {
+        width: 24px;
+        height: 24px;
+    }
+
+    #mPlayBtn .m-ic-pause svg {
+        width: 22px;
+        height: 22px;
+    }
+
+    #mPlayBtn .m-ic-pause {
+        display: none;
+    }
+
+    body.m-playing #mPlayBtn .m-ic-pause {
+        display: flex;
+    }
+
+    body.m-playing #mPlayBtn .m-ic-play {
+        display: none;
+    }
+
+    /* Volume: slim brass groove instead of the chunky native slider
+       (hidden on iOS — hardware-locked there) */
+    #mVolume {
+        order: 4;
+        display: flex;
+        width: min(70vw, 280px);
+        padding: 0 0 calc(6px + var(--m-safe-b));
+        flex: none;
+    }
+
+    #mVolumeRange {
+        -webkit-appearance: none;
+        appearance: none;
+        width: 100%;
+        height: 28px;
+        background: transparent;
+    }
+
+    #mVolumeRange::-webkit-slider-runnable-track {
+        height: 4px;
+        border-radius: 999px;
+        background: color-mix(in srgb, var(--m-gold) 20%, transparent);
+    }
+
+    #mVolumeRange::-webkit-slider-thumb {
+        -webkit-appearance: none;
+        width: 16px;
+        height: 16px;
+        margin-top: -6px;
+        border-radius: 50%;
+        border: none;
+        background: var(--m-cream);
+        box-shadow: 0 1px 4px rgba(0, 0, 0, 0.5);
+    }
+
+    #mVolumeRange::-moz-range-track {
+        height: 4px;
+        border-radius: 999px;
+        background: color-mix(in srgb, var(--m-gold) 20%, transparent);
+    }
+
+    #mVolumeRange::-moz-range-thumb {
+        width: 16px;
+        height: 16px;
+        border-radius: 50%;
+        border: none;
+        background: var(--m-cream);
+    }
+
+    /* The blurred-cover backdrop must not scroll with the sheet — as an
+       inset:0 absolute child of a scrollable sheet it covered only the
+       first viewport-height and read as a stretched smear. Fixed inside
+       the transformed sheet = pinned to the sheet box = always full-bleed */
+    .music-main-backdrop {
+        position: fixed;
+    }
+
+    /* One calm wash instead of stacked overlays: less saturation boost
+       (no garish hue splotches), no breathing animation, and a single
+       top-to-bottom scrim replacing the patchy radial vignette bands */
+    .music-main-backdrop img {
+        filter: blur(60px) saturate(1.35) brightness(0.42);
+        transform: scale(1.5);
+        animation: none;
+    }
+
+    .music-main-backdrop::after {
+        background: linear-gradient(180deg, rgba(10, 8, 8, 0.1) 0%, rgba(10, 8, 8, 0.45) 62%, rgba(10, 8, 8, 0.78) 100%);
+    }
+
+    /* ============================================================
+       Lyrics: preview card on the NP sheet, tap to go full screen.
+       #sleeveLyrics never moves in the DOM — the highlighter,
+       tap-to-seek, auto-scroll, and offset persistence stay untouched.
+       ============================================================ */
+    .sleeve-lyrics-zone {
+        flex: 1 1 auto;
+        min-height: 96px;
+        overflow: hidden;
+        position: relative;
+        background: transparent; /* the backdrop is the card — no box-in-box */
+    }
+
+    /* Lines fade out at the card edges instead of chopping mid-glyph */
+    .sleeve-lyrics {
+        padding: 14px 16px;
+        -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 10%, #000 76%, transparent 99%);
+                mask-image: linear-gradient(180deg, transparent 0, #000 10%, #000 76%, transparent 99%);
+    }
+
+    /* Calmer lyric type: the 1rem/2.2 600-weight desktop scale read as
+       goofy oversized slabs inside a 24vh phone card */
+    .sleeve-lyrics .lyrics-line {
+        font-size: 0.92rem;
+        line-height: 1.75;
+        font-weight: 500;
+        letter-spacing: 0.1px;
+    }
+
+    .sleeve-lyrics .lyrics-line.active {
+        transform: scale(1.03);
+        text-shadow: 0 0 14px rgba(212, 165, 116, 0.35);
+    }
+
+    /* The preview's expand chip sits bottom-right; on a short preview a
+       wrapped sung line ran under it. Keep the text out of its lane, on
+       both sides so the lines stay centred. Full screen has no chip there. */
+    body:not(.m-lyrics-open) .sleeve-lyrics {
+        padding-left: 54px;
+        padding-right: 54px;
+    }
+
+    /* Controls float as glass chips on the card corner; the offset-nudge
+       cluster only appears in full-screen mode, where syncing matters.
+       In the preview the chip lives bottom-right, over the mask-faded
+       tail of the text — never on top of a readable line */
+    .lyrics-controls {
+        position: absolute;
+        top: auto;
+        bottom: 6px;
+        right: 6px;
+        display: flex;
+        gap: 6px;
+        z-index: 3;
+    }
+
+    /* Full-screen mode: controls become a real band ABOVE the scroller —
+       absolutely-positioned chips let scrolled lyric text slide under them */
+    body.m-lyrics-open .sleeve-lyrics-zone {
+        display: flex;
+        flex-direction: column;
+    }
+
+    body.m-lyrics-open .lyrics-controls {
+        position: static;
+        order: -1;
+        justify-content: center;
+        padding: 6px 0 10px;
+    }
+
+    .lyrics-ctrl-btn,
+    .lyrics-ctrl-sync {
+        background: rgba(20, 14, 8, 0.55);
+        border: 1px solid rgba(255, 255, 255, 0.14);
+        backdrop-filter: blur(8px);
+        -webkit-backdrop-filter: blur(8px);
+        border-radius: 999px;
+        color: rgba(232, 209, 176, 0.85);
+    }
+
+    #lyricsOffsetMinus,
+    #lyricsOffsetValue,
+    #lyricsOffsetPlus,
+    .lyrics-ctrl-toggle {
+        display: none;
+    }
+
+    .lyrics-controls.has-versions .lyrics-ctrl-version {
+        display: none;
+    }
+
+    body.m-lyrics-open .lyrics-controls.has-versions .lyrics-ctrl-version {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+    body.m-lyrics-open #lyricsOffsetMinus,
+    body.m-lyrics-open #lyricsOffsetPlus,
+    body.m-lyrics-open .lyrics-ctrl-toggle {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+    body.m-lyrics-open #lyricsOffsetValue {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-variant-numeric: tabular-nums;
+        /* The same pill as the buttons beside it (it had their border but
+           its text's 14px height) */
+        align-self: stretch;
+        min-height: 36px;
+        min-width: 48px;
+        padding: 0 10px;
+    }
+
+    #mLyricsExpand {
+        min-width: 44px;
+        min-height: 36px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        transition: transform 200ms ease-out;
+    }
+
+    body.m-lyrics-open #mLyricsExpand {
+        transform: rotate(180deg);
+    }
+
+    /* Expanded: the deck steps aside, the lyric card takes all the
+       height, the transport stays under the thumb. The sheet never
+       scrolls as a page — .sleeve-lyrics is the inner scroller. */
+    body.m-lyrics-open .record-player {
+        display: none;
+    }
+
+    body.m-lyrics-open .turntable-area {
+        flex: 1 1 auto;
+        min-height: 0;
+        display: flex;
+    }
+
+    body.m-lyrics-open .vinyl-sleeve {
+        flex: 1 1 auto;
+        min-height: 0;
+    }
+
+    body.m-lyrics-open .sleeve-lyrics-zone {
+        max-height: none;
+        flex: 1 1 auto;
+        min-height: 0;
+    }
+
+    body.m-lyrics-open .sleeve-lyrics .lyrics-line {
+        font-size: 1.05rem;
+        line-height: 1.85;
+    }
+
+    body.m-lyrics-open .sleeve-lyrics {
+        flex: 1 1 auto;
+        min-height: 0;
+        -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 6%, #000 84%, transparent 100%);
+                mask-image: linear-gradient(180deg, transparent 0, #000 6%, #000 84%, transparent 100%);
+    }
+
+    /* ============================================================
+       Crate polish: true-order 2-col grid, quiet now-playing marker,
+       compact toolbar/stats, phone upload path
+       ============================================================ */
+
+    /* The interleaved conveyor rows collapse into ONE grid: both
+       wrappers become display:contents (rows alone would yield a
+       2-cell grid) and order:var(--ord) restores creation order. */
+    /* The desktop polish block pulls the conveyor up to swallow hover
+       padding; the phone grid has neither, so restore neutral margins */
+    .records-conveyor {
+        margin-top: 0;
+        margin-bottom: 0;
+    }
+
+    .conveyor-rows {
+        display: grid;
+        grid-template-columns: repeat(2, 1fr);
+        gap: 16px 14px;
+        padding: 0 16px;
+    }
+
+    .conveyor-row,
+    .conveyor-track {
+        display: contents;
+    }
+
+    .record-card {
+        order: var(--ord, 0);
+        width: 100%;
+    }
+
+    .record-card-cover {
+        width: 100%;
+        height: auto;
+        aspect-ratio: 1;
+    }
+
+    .vinyl-peek {
+        width: 88%;
+        height: auto;
+        aspect-ratio: 1;
+    }
+
+    /* Quiet now-playing marker: gold ring + corner note chip instead
+       of the lift + hanging label (which clipped inside the grid) */
+    .record-card.now-playing {
+        transform: none;
+        outline: 2px solid var(--m-gold);
+        outline-offset: 2px;
+        border-radius: 10px;
+        /* Soft emission so the ring matches the desktop glow, in any theme */
+        box-shadow: 0 0 20px color-mix(in srgb, var(--m-gold) 30%, transparent);
+    }
+
+    .record-card.now-playing::after {
+        content: '\266A';
+        position: absolute;
+        /* Under the count badge (top-right stack, shared right inset) — the
+           top-left corner belongs to the always-visible edit pencil */
+        top: 36px;
+        right: 8px;
+        left: auto;
+        bottom: auto;
+        border: 1px solid rgba(255, 255, 255, 0.2);
+        width: 22px;
+        height: 22px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        border-radius: 50%;
+        background: var(--m-gold);
+        color: var(--m-ink);
+        font-size: 0.7rem;
+        letter-spacing: 0;
+        /* The desktop pill sets padding/shadow — reset for the round chip */
+        padding: 0;
+        box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+        animation: none;
+    }
+
+    /* Compact toolbar: filter on its own line, action buttons wrap below —
+       everything visible, nothing hangs off the screen edge */
+    .collection-toolbar {
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 8px 10px;
+        padding: 0 16px;
+        max-width: 100%;
+    }
+
+    .new-playlist-btn,
+    .source-filter-btn {
+        white-space: nowrap;
+    }
+
+    .greeting-text h1 {
+        font-size: 1.4rem;
+        letter-spacing: 1.5px; /* tame the wide desktop tracking on the small phone title */
+    }
+
+    .greeting-text p {
+        font-size: 0.8rem;
+    }
+
+    .collection-stats {
+        padding: 14px 20px;
+        gap: 18px;
+        min-height: 0;
+        /* Radius ≤ half the pill height so the rounded ends read as a
+           rounded bar, and the stacked icon/number/label sits fully inside */
+        border-radius: 26px;
+        align-items: stretch;
+        /* Sit directly under the grid; leftover height falls below as
+           ordinary scroll padding, not a dead band mid-screen */
+        margin-top: 20px;
+        margin-bottom: 10px;
+        /* No backdrop blur on phones: a backdrop-filter element inside a
+           scroll container smears/flickers during scroll on mobile
+           Chromium/Brave. The near-opaque fill carries the look instead. */
+        background: rgba(18, 14, 10, 0.94);
+        backdrop-filter: none;
+        -webkit-backdrop-filter: none;
+    }
+
+    .collection-stats .stat-item {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+    }
+
+    .collection-stats .stat-icon {
+        margin-bottom: 3px;
+    }
+
+    .stat-num {
+        font-size: 1.05rem;
+        line-height: 1.15;
+    }
+
+    .collection-stats .stat-text {
+        font-size: 0.56rem;
+        letter-spacing: 1.2px;
+    }
+
+    /* Phone upload path in the Add music sheet; the drag-drop hint
+       is impossible on touch */
+    #mUploadBtn {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        width: 100%;
+        min-height: 48px;
+        margin: 10px 0 4px;
+    }
+
+    .add-song-modal .upload-hint {
+        display: none;
+    }
+}
+
+@keyframes mSheetUp {
+    from {
+        transform: translateY(40px);
+        opacity: 0.6;
+    }
+}
+
+/* Fast-path record swap: a 250ms flourish in place of the desktop
+   lift/drop ceremony. The class is only ever added on phones. */
+@keyframes mSwap {
+    0% {
+        transform: scale(0.96);
+        opacity: 0.4;
+    }
+
+    100% {
+        transform: none;
+        opacity: 1;
+    }
+}
+
+#vinyl.m-swap {
+    animation: mSwap 250ms ease-out;
+}
+
+@keyframes mSpin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+/* ---- Song-actions bottom sheet (phase 6). Gated by classes that only
+   the sheet branch of showSendMenu adds, so these are inert on desktop.
+   The retired RN app mode shares them — an upgrade from its unstyled
+   markup. ---- */
+.send-menu-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.5);
+    z-index: 10000;
+}
+
+.send-menu-sheet {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    top: auto;
+    z-index: 10001;
+    min-width: 0;
+    border-radius: 20px 20px 0 0;
+    border: none;
+    border-top: 1px solid rgba(212, 165, 116, 0.35);
+    background: #2a1f16;
+    padding: 16px 16px calc(16px + env(safe-area-inset-bottom, 0px));
+    max-height: 70vh;
+    max-height: 70dvh;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    animation: mSheetUp 240ms cubic-bezier(0.32, 0.72, 0.28, 1);
+}
+
+.send-menu-sheet::before {
+    content: '';
+    display: block;
+    width: 36px;
+    height: 4px;
+    border-radius: 2px;
+    background: rgba(212, 165, 116, 0.4);
+    margin: -6px auto 10px;
+}
+
+.send-menu-sheet .send-menu-title {
+    font-size: 0.65rem;
+    font-weight: 700;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: #d4a574;
+    padding: 6px 6px 8px;
+}
+
+.send-menu-sheet .send-menu-item {
+    min-height: 56px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 8px 10px;
+}
+
+.send-menu-sheet .send-menu-name {
+    font-size: 1rem;
+}
+
+.send-menu-song {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 2px 6px 12px;
+    border-bottom: 1px solid rgba(212, 165, 116, 0.15);
+    margin-bottom: 6px;
+}
+
+.send-menu-song-cover {
+    width: 40px;
+    height: 40px;
+    border-radius: 8px;
+    object-fit: cover;
+    flex: none;
+}
+
+.send-menu-song-cover-empty {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(212, 165, 116, 0.12);
+    color: #d4a574;
+}
+
+.send-menu-song-meta {
+    min-width: 0;
+}
+
+.send-menu-song-title {
+    color: #f2e8d8;
+    font-size: 1rem;
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.send-menu-song-artist {
+    color: rgba(212, 165, 116, 0.8);
+    font-size: 0.8rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.send-menu-sheet .send-menu-delete .send-menu-name {
+    color: #e85d75;
+}
+
+.send-menu-sheet .send-menu-delete-icon {
+    color: #e85d75;
+}
+
+.send-menu-sheet .send-menu-delete.m-confirm-armed {
+    background: rgba(232, 93, 117, 0.12);
+    border-radius: 10px;
+}
+
+.send-menu-sheet .send-menu-cancel {
+    min-height: 52px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: rgba(242, 232, 216, 0.55);
+    font-size: 0.95rem;
+    cursor: pointer;
+}
+
+.send-menu-sheet .send-menu-divider {
+    height: 1px;
+    background: rgba(212, 165, 116, 0.15);
+    margin: 6px 0;
+}
+
+.m-toast {
+    position: fixed;
+    /* Centred within the 16px gutters, so a long message can use the whole
+       width instead of wrapping into a narrow column */
+    left: 16px;
+    right: 16px;
+    width: fit-content;
+    max-width: 560px;
+    margin-inline: auto;
+    text-align: center;
+    bottom: calc(64px + var(--m-tabs-h, 0px) + 16px + env(safe-area-inset-bottom, 0px));
+    z-index: 10006;
+    background: linear-gradient(180deg, #2c251d, #1e1a14);
+    border: 1px solid rgba(212, 165, 116, 0.35);
+    border-radius: 12px;
+    color: #f2e8d8;
+    padding: 10px 18px;
+    font-size: 0.85rem;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+    animation: mSheetUp 200ms ease-out;
+}
+
+/* Touch devices of any width (phones AND touch tablets): hover-gated
+   affordances must be visible/usable without a cursor. */
+@media (hover: none) and (pointer: coarse) {
+    /* The seek knob is opacity:0 until :hover on desktop — always show it */
+    .sleeve-progress-knob {
+        opacity: 1;
+        width: 14px;
+        height: 14px;
+    }
+
+    /* The volume knob drags via Pointer Events — don't let the browser
+       claim the gesture for scrolling on touch tablets */
+    .volume-knob-wrapper {
+        touch-action: none;
+    }
+
+    /* Lyrics lines are blur(2.5px) until :hover — unreadable on touch.
+       The .active ~ sibling re-blur is (0,3,0), so the lines AFTER the
+       active one need their own higher-specificity unblur. */
+    .sleeve-lyrics .lyrics-line,
+    .sleeve-lyrics .lyrics-line.active ~ .lyrics-line {
+        filter: none;
+        color: rgba(212, 165, 116, 0.5);
+    }
+
+    .sleeve-lyrics .lyrics-line.active {
+        color: #f2e8d8;
+    }
+}
+
+/* ============================================================
+   Motion layer — premium micro-interactions for the phone UI.
+   Additive and phone-scoped; every piece is switched off under
+   prefers-reduced-motion in the block that follows.
+   ============================================================ */
+@keyframes npRise {
+    from { opacity: 0; transform: translateY(18px); }
+    to   { opacity: 1; transform: translateY(0); }
+}
+@keyframes btnPop {
+    0%   { transform: scale(1); }
+    45%  { transform: scale(1.09); }
+    100% { transform: scale(1); }
+}
+
+@media (max-width: 600px) {
+    /* Now Playing opens with a gentle staggered rise of its parts —
+       record, then title, seek, lyrics, transport. Re-runs each time
+       the sheet opens (the rule starts matching on body.m-np-open). */
+    body.m-np-open .record-player          { animation: npRise 460ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+    body.m-np-open .sleeve-mobile-nowplaying { animation: npRise 460ms cubic-bezier(0.22, 1, 0.36, 1) 80ms both; }
+    body.m-np-open .sleeve-progress        { animation: npRise 460ms cubic-bezier(0.22, 1, 0.36, 1) 140ms both; }
+    body.m-np-open .sleeve-lyrics-zone     { animation: npRise 460ms cubic-bezier(0.22, 1, 0.36, 1) 200ms both; }
+    body.m-np-open #mTransport             { animation: npRise 460ms cubic-bezier(0.22, 1, 0.36, 1) 240ms both; }
+
+    /* The record breathes with playback: it rests smaller and fills the
+       platter when playing — like a record settling as the needle drops. */
+    .record-player-platter {
+        transition: transform 480ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    body.m-np-open:not(.m-playing) .record-player-platter {
+        transform: translate(-50%, -50%) scale(0.88);
+    }
+
+    /* The play button pops the moment playback starts. */
+    body.m-playing #mPlayBtn { animation: btnPop 280ms ease-out; }
+
+    /* Tactile press feedback across the touch surfaces. */
+    .song-list-item { transition: transform 140ms ease, background 0.2s; }
+    .song-list-item:active { transform: scale(0.975); }
+    .record-card-cover { transition: transform 200ms ease, box-shadow 0.4s ease; }
+    .record-card:active .record-card-cover { transform: scale(0.97); }
+    #mDockInfo { transition: transform 140ms ease; }
+    #mDockInfo:active { transform: scale(0.99); }
+    #mPlayAll:active, #mShuffleChip:active { transform: scale(0.97); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .add-song-modal-panel,
+    #vinyl.m-swap,
+    #mDockArtWrap,
+    body.m-np-open .record-player,
+    body.m-np-open .sleeve-mobile-nowplaying,
+    body.m-np-open .sleeve-progress,
+    body.m-np-open .sleeve-lyrics-zone,
+    body.m-np-open #mTransport,
+    body.m-playing #mPlayBtn {
+        animation: none;
+    }
+    /* No auto-scaling record or press transforms when motion is reduced. */
+    .record-player-platter { transition: none; }
+    body.m-np-open:not(.m-playing) .record-player-platter { transform: translate(-50%, -50%); }
+    .song-list-item:active,
+    .record-card:active .record-card-cover,
+    #mDockInfo:active,
+    #mPlayAll:active,
+    #mShuffleChip:active { transform: none; }
+}

@@ -94,7 +94,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="{{ asset('css/styles.css') }}?v={{ filemtime(public_path('css/styles.css')) }}">
+    <link rel="stylesheet" href="{{ asset('css/styles.css') }}?v={{ \App\Support\AppBuild::id() }}">
     <script>
         /* Room theme, applied before first paint so no default-color flash.
            Kept in sync with ROOM_THEMES in script.js. */
@@ -119,7 +119,7 @@
             var root = document.documentElement;
             // Brave (on iPhone a WebKit browser like Safari, with opaque bars
             // of its own): Safari's edge strips would only add bands there
-            // (styles.css, IPHONE), and it can't add apps to the Home Screen
+            // (iphone.css), and it can't add apps to the Home Screen
             // (phone.js, the Install sheet)
             window.IS_BRAVE = !!navigator.brave || /\bBrave\b/.test(navigator.userAgent);
             if (window.IS_BRAVE) root.classList.add('m-brave');
@@ -254,7 +254,7 @@
 
     <!-- iPhone Safari paints the strips behind the clock and under its
          toolbar from fixed bars on the page's edges: these give it each
-         screen's colour (styles.css, IPHONE; hidden everywhere else) -->
+         screen's colour (iphone.css; hidden everywhere else) -->
     <div class="m-edge" id="mEdgeTop" aria-hidden="true"></div>
     <div class="m-edge" id="mEdgeBottom" aria-hidden="true"></div>
 

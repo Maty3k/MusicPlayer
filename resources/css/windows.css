@@ -1,0 +1,753 @@
+/* The shell every window uses (.add-song-modal), Add songs, Settings with
+   Spotify, and the import's lists. quiet-windows.css restyles them. */
+
+/* Add Song button in sidebar header */
+.add-song-btn {
+    width: 24px;
+    height: 24px;
+    border: 1px solid rgba(212, 165, 116, 0.3);
+    background: rgba(212, 165, 116, 0.08);
+    color: rgba(212, 165, 116, 0.5);
+    font-size: 1rem;
+    line-height: 1;
+    border-radius: 50%;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.25s ease;
+    padding: 0;
+    flex-shrink: 0;
+}
+
+.add-song-btn:hover {
+    border-color: #d4a574;
+    background: rgba(212, 165, 116, 0.2);
+    color: #f2e8d8;
+    transform: scale(1.15);
+    box-shadow: 0 2px 10px rgba(212, 165, 116, 0.25);
+}
+
+.music-sidebar.collapsed .add-song-btn {
+    display: none;
+}
+
+/* Add Song Modal */
+.add-song-modal {
+    display: none;
+    position: fixed;
+    inset: 0;
+    z-index: 10000;
+}
+
+.add-song-modal.active {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.add-song-modal-backdrop {
+    position: absolute;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.7);
+    backdrop-filter: blur(4px);
+}
+
+.add-song-modal-panel {
+    position: relative;
+    width: 440px;
+    max-width: 92vw;
+    background: linear-gradient(180deg, #2c251d 0%, #1e1a14 100%);
+    border: 1px solid rgba(212, 165, 116, 0.25);
+    border-radius: 16px;
+    padding: 32px;
+    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.6);
+}
+
+.add-song-modal-close {
+    position: absolute;
+    top: 12px;
+    right: 16px;
+    background: none;
+    border: none;
+    color: rgba(212, 165, 116, 0.5);
+    font-size: 1.5rem;
+    cursor: pointer;
+    transition: color 0.2s;
+    padding: 4px 8px;
+}
+
+.add-song-modal-close:hover {
+    color: #d4a574;
+}
+
+.add-song-modal-header {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 24px;
+}
+
+.add-song-modal-icon {
+    font-size: 1.5rem;
+    color: #d4a574;
+}
+
+.add-song-modal-title {
+    font-size: 1.2rem;
+    font-weight: 600;
+    color: #f2e8d8;
+    letter-spacing: 0.5px;
+    margin: 0;
+}
+
+.add-song-form-group {
+    margin-bottom: 16px;
+}
+
+.add-song-form-group label {
+    display: block;
+    font-size: 0.7rem;
+    text-transform: uppercase;
+    letter-spacing: 1.5px;
+    color: rgba(212, 165, 116, 0.6);
+    margin-bottom: 6px;
+}
+
+.add-song-form-group input {
+    width: 100%;
+    padding: 10px 14px;
+    background: rgba(0, 0, 0, 0.3);
+    border: 1px solid rgba(212, 165, 116, 0.2);
+    border-radius: 8px;
+    color: #f2e8d8;
+    font-size: 0.9rem;
+    outline: none;
+    transition: border-color 0.2s;
+    box-sizing: border-box;
+}
+
+.add-song-form-group input:focus {
+    border-color: rgba(212, 165, 116, 0.5);
+}
+
+.add-song-form-group input::placeholder {
+    color: rgba(212, 165, 116, 0.25);
+}
+
+.add-song-modal-buttons {
+    display: flex;
+    gap: 12px;
+    justify-content: flex-end;
+    margin-top: 24px;
+}
+
+/* ---- Search-first add music (results list + manual fallback) ---- */
+.add-song-search-results {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    max-height: 320px;
+    overflow-y: auto;
+    margin: 4px 0 8px;
+}
+
+.search-result-status {
+    font-size: 0.78rem;
+    color: rgba(242, 232, 216, 0.5);
+    font-style: italic;
+    padding: 6px 2px;
+}
+
+.search-result-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    padding: 8px;
+    border-radius: 10px;
+    border: 1px solid rgba(212, 165, 116, 0.15);
+    background: rgba(212, 165, 116, 0.05);
+    cursor: pointer;
+    text-align: left;
+    transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.search-result-row:hover:not(:disabled) {
+    background: rgba(212, 165, 116, 0.14);
+    border-color: rgba(212, 165, 116, 0.4);
+}
+
+.search-result-row:disabled {
+    opacity: 0.5;
+    cursor: default;
+}
+
+.search-result-row.adding {
+    opacity: 1;
+    border-color: rgba(212, 165, 116, 0.6);
+}
+
+.search-result-thumb {
+    width: 56px;
+    height: 42px;
+    flex-shrink: 0;
+    border-radius: 6px;
+    object-fit: cover;
+    background: rgba(0, 0, 0, 0.3);
+}
+
+.search-result-meta {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+    flex: 1;
+}
+
+.search-result-title {
+    font-size: 0.88rem;
+    font-weight: 600;
+    color: #f2e8d8;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.search-result-artist {
+    font-size: 0.75rem;
+    color: rgba(212, 165, 116, 0.75);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.search-result-play {
+    flex-shrink: 0;
+    color: rgba(212, 165, 116, 0.6);
+    font-size: 0.8rem;
+    padding-right: 6px;
+}
+
+.search-result-row:hover:not(:disabled) .search-result-play {
+    color: #f2e8d8;
+}
+
+.add-song-manual {
+    margin-top: 10px;
+    border-top: 1px solid rgba(212, 165, 116, 0.12);
+    padding-top: 10px;
+}
+
+.add-song-manual summary {
+    cursor: pointer;
+    font-size: 0.78rem;
+    color: rgba(212, 165, 116, 0.7);
+    list-style: none;
+    padding: 4px 0;
+}
+
+.add-song-manual summary::-webkit-details-marker {
+    display: none;
+}
+
+.add-song-manual summary::before {
+    content: '▸ ';
+}
+
+.add-song-manual[open] summary::before {
+    content: '▾ ';
+}
+
+.add-song-manual summary:hover {
+    color: #d4a574;
+}
+
+.add-song-manual[open] summary {
+    margin-bottom: 10px;
+}
+
+.add-song-btn-cancel {
+    padding: 10px 20px;
+    background: rgba(212, 165, 116, 0.08);
+    border: 1px solid rgba(212, 165, 116, 0.2);
+    color: rgba(212, 165, 116, 0.7);
+    border-radius: 8px;
+    cursor: pointer;
+    font-size: 0.85rem;
+    transition: all 0.2s;
+}
+
+.add-song-btn-cancel:hover {
+    background: rgba(212, 165, 116, 0.15);
+    color: #d4a574;
+}
+
+/* The one primary CTA in the app: a solid gold pill with dark text,
+   matching the hero Play/Pause pill so every affirmative action reads
+   the same across screens and modals. */
+.add-song-btn-save {
+    padding: 11px 24px;
+    background: linear-gradient(180deg, #e8c496, #d4a574);
+    border: none;
+    color: #241a12;
+    border-radius: 999px;
+    cursor: pointer;
+    font-size: 0.85rem;
+    font-weight: 700;
+    transition: all 0.2s;
+}
+
+.add-song-btn-save:hover {
+    background: linear-gradient(180deg, #f0d0a2, #ddb07e);
+    box-shadow: 0 4px 16px rgba(212, 165, 116, 0.3);
+}
+
+.add-song-btn-save:disabled {
+    opacity: 0.5;
+    cursor: default;
+}
+
+/* ============================================================
+   Settings + Spotify UI (settings modal, source picker,
+   connection panel, import modal). Reuses .add-song-modal shell.
+   ============================================================ */
+:root { --app-text-dim: rgba(242, 232, 216, 0.55); }
+
+/* Gear button shares .add-song-btn base; tweak glyph size only */
+.settings-gear-btn { font-size: 0.95rem; }
+
+/* Source picker */
+.settings-source-options {
+    display: flex;
+    gap: 8px;
+}
+.settings-source-btn {
+    flex: 1;
+    padding: 9px 6px;
+    background: rgba(0, 0, 0, 0.3);
+    border: 1px solid rgba(212, 165, 116, 0.2);
+    border-radius: 8px;
+    color: rgba(242, 232, 216, 0.7);
+    font-size: 0.8rem;
+    cursor: pointer;
+    transition: all 0.2s;
+}
+.settings-source-btn:hover { border-color: rgba(212, 165, 116, 0.45); }
+.settings-source-btn.active {
+    background: linear-gradient(135deg, rgba(212, 165, 116, 0.28), rgba(212, 165, 116, 0.15));
+    border-color: #d4a574;
+    color: #f2e8d8;
+}
+
+.settings-hint {
+    font-size: 0.72rem;
+    line-height: 1.5;
+    color: var(--app-text-dim);
+    margin: 8px 0 0;
+}
+/* Toggle rows (Live lyrics, Vinyl crackle) with a sliding switch.
+   Scoped as label.settings-toggle-row to out-rank the form-group's
+   uppercase section-header label styling. */
+.add-song-form-group label.settings-toggle-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 7px 0;
+    margin-bottom: 0;
+    font-size: 0.8rem;
+    text-transform: none;
+    letter-spacing: normal;
+    color: rgba(242, 232, 216, 0.75);
+    cursor: pointer;
+    -webkit-user-select: none;
+    user-select: none;
+}
+
+.settings-toggle-row input {
+    display: none;
+}
+
+.settings-switch {
+    position: relative;
+    width: 34px;
+    height: 18px;
+    flex-shrink: 0;
+    background: rgba(0, 0, 0, 0.4);
+    border: 1px solid rgba(212, 165, 116, 0.25);
+    border-radius: 10px;
+    transition: background 0.2s, border-color 0.2s;
+}
+
+.settings-switch::after {
+    content: '';
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: rgba(242, 232, 216, 0.5);
+    transition: transform 0.2s, background 0.2s;
+}
+
+.settings-toggle-row input:checked + .settings-switch {
+    background: rgba(212, 165, 116, 0.35);
+    border-color: rgba(212, 165, 116, 0.6);
+}
+
+.settings-toggle-row input:checked + .settings-switch::after {
+    transform: translateX(16px);
+    background: #d4a574;
+}
+
+/* Account: name field + save side by side */
+.settings-inline-form {
+    display: flex;
+    gap: 8px;
+}
+
+.settings-inline-form input {
+    flex: 1;
+    min-width: 0;
+}
+
+.settings-status {
+    font-size: 0.72rem;
+    line-height: 1.5;
+    margin-top: 6px;
+    min-height: 1em;
+}
+
+.settings-status.ok { color: #8fd08f; }
+.settings-status.err { color: #e88d9d; }
+
+.settings-password-details {
+    margin-top: 12px;
+}
+
+.settings-password-details summary {
+    font-size: 0.78rem;
+    color: rgba(212, 165, 116, 0.85);
+    cursor: pointer;
+    -webkit-user-select: none;
+    user-select: none;
+    margin-bottom: 8px;
+}
+
+.settings-password-details summary:hover {
+    color: #d4a574;
+}
+
+.settings-logout-form {
+    margin-top: 14px;
+}
+
+.settings-hint code {
+    font-family: inherit;
+    background: rgba(0, 0, 0, 0.35);
+    border: 1px solid rgba(212, 165, 116, 0.2);
+    border-radius: 4px;
+    padding: 1px 5px;
+    color: #d4a574;
+}
+
+.settings-spotify-group { margin-top: 20px; }
+.spotify-state { margin-top: 4px; }
+
+/* Connect button — Spotify green */
+.spotify-connect-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 20px;
+    background: linear-gradient(135deg, #1db954, #159c44);
+    border: none;
+    border-radius: 999px;
+    color: #fff;
+    font-size: 0.85rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s;
+}
+.spotify-connect-btn:hover { filter: brightness(1.08); box-shadow: 0 4px 16px rgba(29, 185, 84, 0.35); }
+.spotify-glyph { font-size: 1rem; }
+
+/* Connected user chip */
+.spotify-user {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 12px;
+}
+.spotify-user-avatar {
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    object-fit: cover;
+    background: rgba(29, 185, 84, 0.25);
+    flex-shrink: 0;
+}
+.spotify-user-name {
+    font-size: 0.9rem;
+    color: #f2e8d8;
+    font-weight: 500;
+}
+.spotify-user-badge {
+    font-size: 0.6rem;
+    letter-spacing: 1px;
+    font-weight: 700;
+    padding: 2px 7px;
+    border-radius: 999px;
+    background: rgba(29, 185, 84, 0.2);
+    color: #1db954;
+    border: 1px solid rgba(29, 185, 84, 0.4);
+}
+.spotify-connected-actions { display: flex; gap: 10px; }
+
+/* "Import everything" row above the user's playlist list */
+.spotify-import-all {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 10px;
+}
+.spotify-import-all .settings-hint { flex: 1; margin: 0; }
+.spotify-import-all .add-song-btn-save { white-space: nowrap; }
+.spotify-import-all-status { margin-bottom: 8px; color: #1db954; }
+
+/* Import modal */
+.spotify-import-url-row { display: flex; gap: 8px; }
+.spotify-import-url-row input {
+    flex: 1;
+    padding: 10px 14px;
+    background: rgba(0, 0, 0, 0.3);
+    border: 1px solid rgba(212, 165, 116, 0.2);
+    border-radius: 8px;
+    color: #f2e8d8;
+    font-size: 0.9rem;
+    outline: none;
+    box-sizing: border-box;
+}
+.spotify-import-url-row input:focus { border-color: rgba(212, 165, 116, 0.5); }
+.spotify-import-url-row .add-song-btn-save { white-space: nowrap; }
+
+.spotify-playlists-list {
+    max-height: 220px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+.spotify-playlist-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    padding: 8px;
+    background: rgba(0, 0, 0, 0.25);
+    border: 1px solid rgba(212, 165, 116, 0.15);
+    border-radius: 8px;
+    cursor: pointer;
+    text-align: left;
+    transition: all 0.15s;
+}
+.spotify-playlist-item:hover {
+    background: rgba(212, 165, 116, 0.1);
+    border-color: rgba(212, 165, 116, 0.4);
+}
+.spotify-playlist-img {
+    width: 40px;
+    height: 40px;
+    border-radius: 6px;
+    object-fit: cover;
+    background: rgba(29, 185, 84, 0.2);
+    flex-shrink: 0;
+}
+.spotify-playlist-info { min-width: 0; }
+.spotify-playlist-name {
+    font-size: 0.85rem;
+    color: #f2e8d8;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.spotify-playlist-meta {
+    font-size: 0.7rem;
+    color: var(--app-text-dim);
+}
+
+.spotify-import-loading {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    padding: 20px;
+    color: var(--app-text-dim);
+    font-size: 0.85rem;
+}
+.spotify-spinner {
+    width: 16px;
+    height: 16px;
+    border: 2px solid rgba(29, 185, 84, 0.25);
+    border-top-color: #1db954;
+    border-radius: 50%;
+    animation: spotify-spin 0.7s linear infinite;
+}
+@keyframes spotify-spin { to { transform: rotate(360deg); } }
+
+.spotify-import-info { margin-bottom: 12px; color: #f2e8d8; }
+.spotify-import-tracks {
+    max-height: 240px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+/* ============================================================
+   Bulk import — the "Import many" entry button, tabbed modal,
+   paste textarea, and the reviewable match checklist.
+   ============================================================ */
+.bulk-import-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 9px;
+    width: 100%;
+    margin: 12px 0 4px;
+    padding: 11px 14px;
+    border-radius: 10px;
+    border: 1px solid rgba(212, 165, 116, 0.3);
+    background: rgba(212, 165, 116, 0.07);
+    color: #d4a574;
+    font-family: inherit;
+    font-size: 0.82rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.2s, border-color 0.2s;
+}
+.bulk-import-btn:hover {
+    background: rgba(212, 165, 116, 0.14);
+    border-color: rgba(212, 165, 116, 0.55);
+}
+.bulk-import-btn svg { flex-shrink: 0; }
+
+.import-tabs {
+    display: flex;
+    gap: 4px;
+    padding: 4px;
+    margin-bottom: 16px;
+    background: rgba(0, 0, 0, 0.3);
+    border: 1px solid rgba(212, 165, 116, 0.15);
+    border-radius: 999px;
+}
+.import-tab {
+    flex: 1;
+    background: none;
+    border: none;
+    padding: 8px 12px;
+    border-radius: 999px;
+    color: rgba(212, 165, 116, 0.6);
+    font-family: inherit;
+    font-size: 0.78rem;
+    font-weight: 600;
+    letter-spacing: 0.3px;
+    cursor: pointer;
+    transition: background 0.2s, color 0.2s;
+}
+.import-tab.active {
+    background: linear-gradient(180deg, rgba(212, 165, 116, 0.22), rgba(212, 165, 116, 0.1));
+    color: #f2e8d8;
+}
+
+.import-textarea {
+    width: 100%;
+    resize: vertical;
+    min-height: 120px;
+    padding: 12px 14px;
+    border-radius: 10px;
+    border: 1px solid rgba(212, 165, 116, 0.25);
+    background: rgba(0, 0, 0, 0.25);
+    color: #f2e8d8;
+    font-family: inherit;
+    font-size: 0.9rem;
+    line-height: 1.5;
+}
+.import-textarea:focus {
+    outline: none;
+    border-color: rgba(212, 165, 116, 0.55);
+}
+.import-textarea::placeholder {
+    color: rgba(242, 232, 216, 0.3);
+}
+
+.import-checklist {
+    max-height: 46vh;
+}
+.import-check-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 10px;
+    background: rgba(0, 0, 0, 0.2);
+    border-radius: 8px;
+    cursor: pointer;
+}
+.import-check-row.no-match {
+    opacity: 0.5;
+    cursor: default;
+}
+.import-check-row input[type="checkbox"] {
+    flex-shrink: 0;
+    width: 18px;
+    height: 18px;
+    accent-color: #d4a574;
+}
+.import-track-body {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+}
+.import-track-title {
+    font-size: 0.85rem;
+    color: #f2e8d8;
+    font-weight: 500;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.import-track-match,
+.import-track-sub {
+    font-size: 0.68rem;
+    color: rgba(242, 232, 216, 0.45);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.no-match .import-track-match { color: rgba(232, 93, 117, 0.7); }
+
+.bulk-toast {
+    position: fixed;
+    left: 50%;
+    bottom: 84px;
+    transform: translate(-50%, 20px);
+    z-index: 12000;
+    max-width: 92vw;
+    padding: 12px 18px;
+    border-radius: 12px;
+    background: linear-gradient(180deg, #2c251d, #1e1a14);
+    border: 1px solid rgba(212, 165, 116, 0.35);
+    color: #f2e8d8;
+    font-size: 0.85rem;
+    box-shadow: 0 8px 30px rgba(0, 0, 0, 0.5);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.25s, transform 0.25s;
+}
+.bulk-toast.show {
+    opacity: 1;
+    transform: translate(-50%, 0);
+}

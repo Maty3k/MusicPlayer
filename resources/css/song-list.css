@@ -1,0 +1,732 @@
+/* The player view's song list: its rows and their buttons, the
+   recommendations at its end, the ⋯ menu, and the playlist editor's cover
+   and colour pickers. */
+
+/* ============================================================
+   Discover shelf — recommendation rows at the end of the song list.
+   Rows reuse .song-list-item so they inherit desktop and phone styling.
+   ============================================================ */
+.discover-header {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 18px 10px 6px;
+    margin-top: 10px;
+    border-top: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.discover-label {
+    font-size: 0.65rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 2px;
+    color: rgba(212, 165, 116, 0.65);
+    margin-right: auto;
+}
+
+.discover-src {
+    display: inline-flex;
+    gap: 4px;
+    padding: 3px;
+    background: rgba(0, 0, 0, 0.3);
+    border: 1px solid rgba(212, 165, 116, 0.15);
+    border-radius: 999px;
+}
+
+.discover-src-btn {
+    background: none;
+    border: none;
+    padding: 3px 10px;
+    border-radius: 999px;
+    font-size: 0.6rem;
+    font-weight: 700;
+    letter-spacing: 0.8px;
+    text-transform: uppercase;
+    color: rgba(212, 165, 116, 0.55);
+    font-family: inherit;
+    cursor: pointer;
+}
+
+.discover-src-btn.active {
+    background: linear-gradient(180deg, rgba(212, 165, 116, 0.22), rgba(212, 165, 116, 0.1));
+    color: #f2e8d8;
+}
+
+.discover-refresh-btn {
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    border: 1px solid rgba(212, 165, 116, 0.3);
+    background: rgba(212, 165, 116, 0.06);
+    color: rgba(212, 165, 116, 0.8);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    flex-shrink: 0;
+}
+
+.discover-refresh-btn:hover {
+    border-color: rgba(212, 165, 116, 0.6);
+    color: #e8c9a0;
+}
+
+.discover-note {
+    padding: 10px 10px 14px;
+    font-size: 0.72rem;
+    color: rgba(242, 232, 216, 0.4);
+    letter-spacing: 0.4px;
+}
+
+.discover-item {
+    opacity: 0.96;
+}
+
+.discover-reason {
+    font-size: 0.62rem;
+    color: rgba(242, 232, 216, 0.45);
+    margin-top: 1px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.discover-add-btn {
+    width: 30px;
+    height: 30px;
+    min-width: 30px;
+    border-radius: 50%;
+    border: 1px solid rgba(212, 165, 116, 0.35);
+    background: rgba(212, 165, 116, 0.08);
+    color: #d4a574;
+    font-size: 1rem;
+    line-height: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    flex-shrink: 0;
+    font-family: inherit;
+}
+
+.discover-add-btn:hover {
+    background: rgba(212, 165, 116, 0.18);
+    border-color: #d4a574;
+}
+
+.discover-add-btn.saved {
+    color: #9ecb8f;
+    border-color: rgba(158, 203, 143, 0.5);
+    background: rgba(158, 203, 143, 0.08);
+    cursor: default;
+}
+
+/* Music Player View */
+.music-player-view {
+    display: flex;
+    width: 100%;
+    height: 100%;
+    opacity: 0;
+    transform: translateY(20px);
+    transition: opacity 0.5s ease, transform 0.5s ease;
+    pointer-events: none;
+}
+
+.music-player-view.active {
+    opacity: 1;
+    transform: translateY(0);
+    pointer-events: auto;
+}
+
+/* Back to crate button */
+.back-to-crate {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: none;
+    border: 1px solid rgba(212, 165, 116, 0.4);
+    color: #d4a574;
+    padding: 8px 14px;
+    margin: 15px 20px;
+    border-radius: 20px;
+    cursor: pointer;
+    font-size: 0.8rem;
+    transition: all 0.3s ease;
+}
+
+.back-to-crate:hover {
+    background: rgba(212, 165, 116, 0.15);
+    border-color: #d4a574;
+}
+
+.back-arrow {
+    font-size: 1rem;
+}
+
+.music-sidebar.collapsed .back-to-crate {
+    padding: 8px;
+    margin: 10px auto;
+    justify-content: center;
+}
+
+.music-sidebar.collapsed .back-text {
+    display: none;
+}
+
+/* Record pull animation */
+.record-card.pulling {
+    animation: recordPull 0.6s ease forwards;
+}
+
+.record-card.pulling .vinyl-peek {
+    opacity: 1;
+    transform: translateX(30px) rotate(5deg);
+}
+
+@keyframes recordPull {
+    0% { transform: translateY(-15px) scale(1.02); }
+    50% { transform: translateY(-60px) scale(1.15); }
+    100% { transform: translateY(-100px) scale(1.3); opacity: 0; }
+}
+
+@keyframes spin {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
+}
+
+.song-list {
+    list-style: none;
+    padding: 0 10px;
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.song-list-item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 8px 10px;
+    cursor: pointer;
+    transition: all 0.3s ease;
+    border-radius: 10px;
+    position: relative;
+    border: 1px solid transparent;
+}
+
+.song-list-item:hover {
+    background: rgba(212, 165, 116, 0.06);
+    border-color: rgba(212, 165, 116, 0.1);
+}
+
+.song-list-item.active {
+    background: linear-gradient(135deg, rgba(212, 165, 116, 0.12) 0%, rgba(212, 165, 116, 0.06) 100%);
+    border-color: rgba(212, 165, 116, 0.2);
+}
+
+/* Mini vinyl record for each song */
+.song-list-vinyl {
+    position: relative;
+    width: 44px;
+    height: 44px;
+    flex-shrink: 0;
+    border-radius: 50%;
+    background: radial-gradient(circle, #1a1510 0%, #111 40%, #1a1510 42%, #0d0a08 100%);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
+    transition: all 0.4s ease;
+}
+
+.song-list-item.active .song-list-vinyl {
+    animation: vinylSpin 3s linear infinite;
+    animation-play-state: paused;
+    box-shadow: 0 2px 12px rgba(212, 165, 116, 0.2);
+}
+
+#music-section:has(.record.playing) .song-list-item.active .song-list-vinyl {
+    animation-play-state: running;
+}
+
+.song-list-item:hover .song-list-vinyl {
+    box-shadow: 0 2px 12px rgba(0, 0, 0, 0.5);
+}
+
+@keyframes vinylSpin {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
+}
+
+.song-list-cover {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    object-fit: cover;
+    z-index: 2;
+    box-shadow: 0 0 0 1.5px rgba(40, 30, 20, 0.8);
+}
+
+.song-list-cover-empty {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #2a2218;
+    color: rgba(212, 165, 116, 0.3);
+    font-size: 0.6rem;
+}
+
+.song-list-info {
+    flex: 1;
+    min-width: 0;
+    transition: opacity 0.2s ease, width 0.3s ease;
+}
+
+.song-list-title {
+    font-size: 0.82rem;
+    color: rgba(242, 232, 216, 0.85);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-weight: 500;
+    transition: color 0.25s ease;
+    line-height: 1.3;
+}
+
+.song-list-item.active .song-list-title {
+    color: #fff;
+}
+
+.song-list-item:hover .song-list-title {
+    color: #f2e8d8;
+}
+
+.song-list-artist {
+    font-size: 0.65rem;
+    color: rgba(212, 165, 116, 0.4);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    margin-top: 1px;
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+}
+
+.song-list-item.active .song-list-artist {
+    color: rgba(212, 165, 116, 0.75);
+}
+
+/* Playing indicator bars */
+.song-list-playing-indicator {
+    display: none;
+    gap: 2px;
+    align-items: flex-end;
+    height: 10px;
+    margin-top: 4px;
+}
+
+.song-list-item.active .song-list-playing-indicator {
+    display: flex;
+}
+
+.song-list-playing-indicator span {
+    width: 2.5px;
+    border-radius: 1px;
+    background: #d4a574;
+    animation: eqBounce 0.8s ease-in-out infinite;
+}
+
+.song-list-playing-indicator span:nth-child(1) {
+    height: 3px;
+    animation-delay: 0s;
+}
+
+.song-list-playing-indicator span:nth-child(2) {
+    height: 7px;
+    animation-delay: 0.12s;
+}
+
+.song-list-playing-indicator span:nth-child(3) {
+    height: 5px;
+    animation-delay: 0.24s;
+}
+
+.song-list-playing-indicator span:nth-child(4) {
+    height: 8px;
+    animation-delay: 0.36s;
+}
+
+@keyframes eqBounce {
+    0%, 100% { transform: scaleY(0.3); }
+    50% { transform: scaleY(1); }
+}
+
+.song-list-num {
+    font-family: 'Courier New', monospace;
+    font-size: 0.6rem;
+    color: rgba(212, 165, 116, 0.2);
+    font-weight: 600;
+    transition: color 0.25s ease;
+    flex-shrink: 0;
+}
+
+.song-list-item:hover .song-list-num {
+    color: rgba(212, 165, 116, 0.4);
+}
+
+.song-list-item.active .song-list-num {
+    color: rgba(212, 165, 116, 0.6);
+}
+
+/* Song actions wrapper */
+.song-actions {
+    position: absolute;
+    right: 6px;
+    top: 50%;
+    transform: translateY(-50%);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    opacity: 0;
+    transition: opacity 0.3s ease 0s;
+    background: linear-gradient(90deg, transparent, rgba(20, 17, 13, 0.9) 20%);
+    padding: 4px 4px 4px 16px;
+    border-radius: 8px;
+    pointer-events: none;
+}
+
+.song-list-item:hover .song-actions {
+    opacity: 1;
+    pointer-events: auto;
+    transition: opacity 0.3s ease 0.35s;
+}
+
+/* Song send button */
+.song-send-btn {
+    width: 26px;
+    height: 26px;
+    border: none;
+    background: rgba(212, 165, 116, 0.12);
+    color: rgba(212, 165, 116, 0.5);
+    border-radius: 50%;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.2s ease;
+    padding: 0;
+}
+
+.song-send-btn:hover {
+    background: rgba(212, 165, 116, 0.3);
+    color: #f2e8d8;
+    transform: scale(1.1);
+}
+
+/* Song delete button */
+.song-delete-btn {
+    width: 26px;
+    height: 26px;
+    border: none;
+    background: rgba(180, 80, 80, 0.15);
+    color: rgba(212, 165, 116, 0.4);
+    font-size: 1.1rem;
+    line-height: 1;
+    border-radius: 50%;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.2s ease;
+    padding: 0;
+}
+
+.song-delete-btn:hover {
+    background: rgba(200, 60, 60, 0.5);
+    color: #f2e8d8;
+    transform: scale(1.1);
+}
+
+/* Song favorite (heart) — always visible, unlike the hover-only .song-actions.
+   z-index keeps it above the actions gradient when a row is hovered. */
+.song-fav-btn {
+    position: relative;
+    z-index: 3;
+    flex-shrink: 0;
+    width: 24px;
+    height: 24px;
+    border: none;
+    background: none;
+    padding: 0;
+    cursor: pointer;
+    color: rgba(212, 165, 116, 0.38);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: color 0.2s ease, transform 0.2s ease;
+}
+.song-fav-btn:hover { color: rgba(212, 165, 116, 0.85); transform: scale(1.12); }
+.song-fav-btn.is-fav { color: #e8b877; }
+.song-fav-btn.is-fav svg { fill: currentColor; }
+
+/* Drag-to-reorder handle + dragging state */
+.song-drag-handle {
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 16px;
+    margin: 0 -2px 0 -4px;
+    color: rgba(212, 165, 116, 0.28);
+    cursor: grab;
+    touch-action: none;
+    transition: color 0.2s ease;
+}
+.song-drag-handle:hover { color: rgba(212, 165, 116, 0.6); }
+.song-list-item.dragging {
+    opacity: 0.92;
+    background: rgba(212, 165, 116, 0.14);
+    border-color: rgba(212, 165, 116, 0.25);
+    box-shadow: 0 8px 22px rgba(0, 0, 0, 0.45);
+}
+body.song-dragging { cursor: grabbing; -webkit-user-select: none; user-select: none; }
+body.song-dragging .song-list-item { transition: none; }
+
+/* Empty playlist state (sidebar) */
+.song-list-empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    width: 100%;
+    padding: 30px 16px;
+    text-align: center;
+    list-style: none;
+}
+
+.song-list-empty-icon {
+    width: 46px;
+    height: 46px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(212, 165, 116, 0.06);
+    border: 1px dashed rgba(212, 165, 116, 0.35);
+    color: rgba(212, 165, 116, 0.5);
+    font-size: 1.15rem;
+}
+
+.song-list-empty-text {
+    font-size: 0.8rem;
+    color: rgba(242, 232, 216, 0.45);
+    letter-spacing: 0.3px;
+}
+
+.song-list-empty-add {
+    border: 1px solid rgba(212, 165, 116, 0.4);
+    background: none;
+    color: #d4a574;
+    padding: 6px 16px;
+    border-radius: 18px;
+    font-size: 0.75rem;
+    font-family: inherit;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.song-list-empty-add:hover {
+    background: rgba(212, 165, 116, 0.15);
+    border-color: #d4a574;
+}
+
+/* Send menu popover */
+.send-menu {
+    z-index: 10001;
+    min-width: 220px;
+    background: linear-gradient(180deg, #2c251d 0%, #1e1a14 100%);
+    border: 1px solid rgba(212, 165, 116, 0.25);
+    border-radius: 12px;
+    padding: 10px 12px 12px;
+    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.6);
+}
+
+.send-menu-title {
+    font-size: 0.7rem;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    color: rgba(212, 165, 116, 0.4);
+    padding: 4px 6px 10px;
+}
+
+.send-menu-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 8px;
+    border-radius: 8px;
+    transition: background 0.15s;
+}
+
+.send-menu-item:hover {
+    background: rgba(212, 165, 116, 0.08);
+}
+
+.send-menu-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    flex-shrink: 0;
+}
+
+.send-menu-name {
+    color: #f2e8d8;
+    font-size: 0.85rem;
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+
+/* Copied flash animation */
+.copied-flash {
+    animation: copiedFlash 0.6s ease;
+}
+
+@keyframes copiedFlash {
+    0% { background: transparent; }
+    30% { background: rgba(92, 186, 92, 0.15); }
+    100% { background: transparent; }
+}
+
+/* Playlist edit button on record cards */
+.playlist-edit-btn {
+    position: absolute;
+    top: 8px;
+    left: 8px;
+    z-index: 5;
+    width: 28px;
+    height: 28px;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    background: rgba(20, 14, 8, 0.5);
+    color: rgba(232, 209, 176, 0.85);
+    border-radius: 50%;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    opacity: 0;
+    transition: all 0.2s ease;
+    padding: 0;
+    backdrop-filter: blur(4px);
+}
+
+.record-card:hover .playlist-edit-btn {
+    opacity: 1;
+}
+
+.playlist-edit-btn:hover {
+    background: rgba(0, 0, 0, 0.7);
+    color: #fff;
+    border-color: rgba(255, 255, 255, 0.3);
+    transform: scale(1.1);
+}
+
+/* Color swatch grid */
+.color-swatch-grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    padding: 4px 0;
+}
+
+.color-swatch {
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    cursor: pointer;
+    border: 3px solid transparent;
+    transition: all 0.2s ease;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
+}
+
+.color-swatch:hover {
+    transform: scale(1.15);
+    border-color: rgba(255, 255, 255, 0.3);
+}
+
+.color-swatch.selected {
+    border-color: #fff;
+    transform: scale(1.15);
+    box-shadow: 0 2px 12px rgba(255, 255, 255, 0.2);
+}
+
+/* Cover picker grid */
+.cover-picker-grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 4px 0;
+    max-height: 140px;
+    overflow-y: auto;
+}
+
+.cover-picker-item {
+    width: 48px;
+    height: 48px;
+    border-radius: 6px;
+    cursor: pointer;
+    border: 2px solid transparent;
+    transition: all 0.2s ease;
+    overflow: hidden;
+    flex-shrink: 0;
+}
+
+.cover-picker-item:hover {
+    border-color: rgba(255, 255, 255, 0.3);
+    transform: scale(1.08);
+}
+
+.cover-picker-item.selected {
+    border-color: #fff;
+    transform: scale(1.08);
+    box-shadow: 0 0 10px rgba(255, 255, 255, 0.25);
+}
+
+.cover-picker-thumb {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+}
+
+.cover-picker-auto {
+    background: rgba(255, 255, 255, 0.08);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 9px;
+    font-weight: 600;
+    letter-spacing: 0.5px;
+    color: rgba(255, 255, 255, 0.4);
+    border-radius: 4px;
+}
+
+.cover-picker-hint {
+    font-size: 11px;
+    color: rgba(255, 255, 255, 0.3);
+    font-style: italic;
+}
+
+/* Sidebar header row */
+.sidebar-header-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}

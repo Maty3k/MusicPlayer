@@ -5921,7 +5921,7 @@ function showSettingsModal() {
 
 // Room themes are color-only: the head inline script applies the saved one
 // before first paint; this just switches at runtime. Keep the list in sync
-// with the html[data-theme] token sets in styles.css and the blade head map.
+// with the html[data-theme] token sets in themes.css and the blade head map.
 const ROOM_THEMES = ['blue-hour', 'golden-hour', 'after-hours', 'velvet', 'greenroom'];
 
 function currentRoomTheme() {

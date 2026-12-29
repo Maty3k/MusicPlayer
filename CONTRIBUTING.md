@@ -58,7 +58,7 @@ while it fails.
 |---|---|
 | The page | `resources/views/music/player.blade.php`: the head, what the parts share, and the data for the scripts. Its parts are one file each beside it: in `page` the screens and bars (`home`, `you`, `now-playing`, `song-list`, …; `desktop-` and `phone-` for what only that layout shows), in `windows` the sheets and dialogs (Settings, Import, Add songs, …) |
 | All client code | `resources/js/script.js` (desktop code is prefixed `dv`, phone code `m`) and the pieces split out of it, beside it: `gif-maker.js` (the vinyl GIF maker), `song-scanner.js` (the Song Scanner), `spotify-playback.js` (Spotify Premium playback and the Spotify connection), `queue.js` (the Up next queue), `playlist-import.js` (the Import window), `lyrics.js` (the synced lyrics), `desktop.js` (the desktop layout) and `phone.js` (the phone shell). The page loads them joined, as `/js/script.js` (below). Also `public/js/cloud-music.js` (the Cloudflare source), `public/js/player-debug.js` (the `?debug=1` panel) and `public/sw.js` (the service worker: what is kept for offline; DEPLOY.md says how to change it) |
-| Styles | `public/css/styles.css` |
+| Styles | `resources/css`, joined as `/css/styles.css` in the order of `AppBuild::STYLES` (below): the first files draw the original page (`room`, `song-list`, `windows`, `turntable`, …), the later ones restyle it for the phone (`phone`, `phone-tabs`, `iphone`, `phone-landscape`) and the desktop (`desktop` and the `desktop-…` files after it) |
 | Playlists and songs API | `POST /save-music`, one `action` per call: `app/Http/Controllers/MusicController.php` picks it, and the classes in `app/Http/Controllers/Music` do it (`PlaylistActions`, `SongActions`, `PlayerActions` for what plays and the listening history, `LibraryActions` for what they share) |
 | Other endpoints | `routes/web.php`, the rest of `app/Http/Controllers` |
 | Uploaded files | `UploadSongController`, `MediaController` |
@@ -76,6 +76,13 @@ browser can never run parts of two builds together (see `AppBuild`). None
 may start with `'use strict'` (`AppScriptTest` says why), and none may throw
 as the page loads, which would stop every file after it too. An error the
 page reports in it names the file and line it came from.
+
+The styles work the same way: the page loads `/css/styles.css?v=<build>`,
+the files `AppBuild::STYLES` lists joined in order (`AppStylesController`).
+Their order is part of the design: of two rules that weigh the same, the
+later one wins. So don't reorder the list, and put a new file where its rules
+have to win, mostly at the end. Each file has to close every block and
+comment it opens (`AppStylesTest` checks).
 
 ## Adding a music source
 
