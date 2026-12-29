@@ -29,16 +29,13 @@ const check = (name, ok, info) => { results.push({ name, ok: !!ok, info }); };
         p.__errs = []; p.on('pageerror', e => p.__errs.push(e.message));
         await p.route(/youtube\.com\/(iframe_api|embed|s\/player)|sdk\.scdn|spotify\.com/, r => r.abort());
         await p.route('**/search-youtube', r => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ success: true, results: [] }) }));
-        // Keep server data untouched: fake writes; delay switchPlaylist so a load is "in flight".
+        // Keep server data untouched: fake writes. With holdLoads a playlist's
+        // songs wait for p.__load(), so until then its load is in flight.
+        p.__held = 0; const loads = new Promise(r => { p.__load = r; });
         await p.route('**/save-music', async (route) => {
             const body = JSON.parse(route.request().postData() || '{}');
             if (['recordPlay', 'delete'].includes(body.action)) return route.fulfill({ contentType: 'application/json', body: '{"success":true,"newIndex":0}' });
-            if (body.action === 'switchPlaylist') {
-                const resp = await route.fetch({ postData: JSON.stringify(body) });
-                const json = await resp.json();
-                await new Promise(r => setTimeout(r, opts.switchDelay || 0));
-                return route.fulfill({ contentType: 'application/json', body: JSON.stringify(json) });
-            }
+            if (body.action === 'getPlaylist' && opts.holdLoads) { p.__held++; await loads; }
             return route.continue();
         });
         if (opts.before) await opts.before(p, ctx);
@@ -240,55 +237,55 @@ const check = (name, ok, info) => { results.push({ name, ok: !!ok, info }); };
 
     // H. A tile's playlist that loads after Now Playing opened doesn't land on top
     {
-        const { ctx, p } = await open({ acct: 'many', switchDelay: 900 });
+        const { ctx, p } = await open({ acct: 'many', holdLoads: true });
         const target = await p.evaluate(() => Object.keys(playlistsMeta).find(id => id !== String(activePlaylistId)));
-        const originalActive = await p.evaluate(() => String(activePlaylistId));
         await p.tap(`.m-rp-tile[data-playlist="${target}"]`); await p.waitForTimeout(150);
-        await p.tap('#mDockInfo'); await p.waitForTimeout(1600);
+        await p.tap('#mDockInfo'); await p.waitForTimeout(700);
+        const held = p.__held;
+        p.__load(); await p.waitForTimeout(900);
         let s = await look(p);
-        // Step 12: a tile shows its playlist screen at once (it loads there),
-        // so Now Playing opened during the load lands on top of that screen.
-        check('H1 load after NP opened: NP stays top, over the playlist screen', s.np && s.stack === `playlist:${target},np` && s.player, s);
+        // A tile shows its playlist screen at once (it loads there), so Now
+        // Playing opened during the load lands on top of that screen.
+        check('H1 load after NP opened: NP stays top, over the playlist screen', held === 1 && s.np && s.stack === `playlist:${target},np` && s.player, { s, held });
         await p.tap('#mNpCollapse'); await p.waitForTimeout(700);
         s = await look(p);
         const loaded = await p.evaluate(() => ({ viewedId, loading: listLoading() }));
         check('H2 NP chevron closes it → the playlist, loaded meanwhile', !s.np && s.depth === 1 && s.player && loaded.viewedId === target && !loaded.loading, { s, loaded });
-        // restore the server's active playlist
-        await p.evaluate((id) => fetch('/save-music', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'switchPlaylist', playlist: id }) }), originalActive);
         await ctx.close();
     }
 
     // H. Back, then the You page, during the load
     {
-        const { ctx, p } = await open({ acct: 'many', switchDelay: 900 });
-        const originalActive = await p.evaluate(() => String(activePlaylistId));
+        const { ctx, p } = await open({ acct: 'many', holdLoads: true });
         const target = await p.evaluate(() => Object.keys(playlistsMeta).find(id => id !== String(activePlaylistId)));
         await p.tap(`.m-rp-tile[data-playlist="${target}"]`); await p.waitForTimeout(150);
-        // Step 12: the screen covers Home (and the avatar) at once; back off
-        // it during the load, then open the You page: the load must not
-        // bring the playlist back on top.
+        // The screen covers Home (and the avatar) at once; back off it during
+        // the load, then open the You page: the load must not bring the
+        // playlist back on top.
         await back(p, 200);
-        await p.tap('#mAvatarBtn'); await p.waitForTimeout(1600);
+        await p.tap('#mAvatarBtn'); await p.waitForTimeout(700);
+        const held = p.__held;
+        p.__load(); await p.waitForTimeout(900);
         let s = await look(p);
-        check('H3 load after back + the You page opened: page on top, no playlist layer', s.stack === 'you' && !s.player, s);
+        check('H3 load after back + the You page opened: page on top, no playlist layer', held === 1 && s.stack === 'you' && !s.player, { s, held });
         s = await back(p);
         check('H4 one back closes the page → Home', s.modals.length === 0 && s.depth === 0, s);
-        await p.evaluate((id) => fetch('/save-music', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'switchPlaylist', playlist: id }) }), originalActive);
         await ctx.close();
     }
 
     // H. Turning the phone while a Library card loads still opens it
     {
-        const { ctx, p } = await open({ acct: 'many', switchDelay: 900 });
-        const originalActive = await p.evaluate(() => String(activePlaylistId));
+        const { ctx, p } = await open({ acct: 'many', holdLoads: true });
         const target = await p.evaluate(() => Object.keys(playlistsMeta).find(id => id !== String(activePlaylistId)));
         await p.tap('#mTabs .m-tab[data-tab="library"]'); await p.waitForTimeout(400);
         await p.evaluate((id) => document.querySelector(`.record-card[data-playlist="${id}"]`).scrollIntoView({ block: 'center' }), target);
         await p.tap(`.record-card[data-playlist="${target}"]`); await p.waitForTimeout(150);
-        await p.setViewportSize({ width: 844, height: 390 }); await p.waitForTimeout(1800);
+        await p.setViewportSize({ width: 844, height: 390 }); await p.waitForTimeout(900);
+        const held = p.__held;
+        p.__load(); await p.waitForTimeout(900);
         const s = await look(p);
-        check('H5 rotation during the load: the playlist still opens', s.player && s.stack.includes('playlist:' + target), s);
-        await p.evaluate((id) => fetch('/save-music', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'switchPlaylist', playlist: id }) }), originalActive);
+        const loaded = await p.evaluate(() => ({ viewedId, loading: listLoading() }));
+        check('H5 rotation during the load: the playlist still opens', held === 1 && s.player && s.stack.includes('playlist:' + target) && loaded.viewedId === target && !loaded.loading, { s, held, loaded });
         await ctx.close();
     }
 
