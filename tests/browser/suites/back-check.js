@@ -1,7 +1,5 @@
 // Back-button walk: every screen opened on a phone (portrait + landscape) is a
 // history layer, so back closes it and never leaves the app mid-stack.
-// (Copied from the session scratchpad. Only the plumbing changed: base URL,
-// saved logins and screenshot paths come from ../lib.js.)
 const L = require('../lib');
 const APP = L.APP;
 const VIEWPORTS = { landscape: { width: 844, height: 390 } };

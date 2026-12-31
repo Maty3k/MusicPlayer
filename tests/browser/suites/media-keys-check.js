@@ -1,7 +1,5 @@
 // Media keys: play while buffering must not restart the song; pause while
 // buffering pauses; paused + play resumes; YT.PlayerState exists without the API.
-// (Copied from the session scratchpad. Only the plumbing changed: base URL,
-// saved logins and screenshot paths come from ../lib.js.)
 const L = require('../lib');
 (async () => {
     const b = await L.launch();

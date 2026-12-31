@@ -1,7 +1,6 @@
-// Step 11 fixes: one screen at a time (inert + focus), dialogs, toasts,
-// title parsing, Add songs announcements, keyboard cards, sheet layout.
-// (Copied from the session scratchpad. Only the plumbing changed: base URL,
-// saved logins and screenshot paths come from ../lib.js.)
+// The phone for keyboards and screen readers: one screen at a time (inert +
+// focus), dialogs, toasts, Add songs announcements, keyboard cards; also
+// title parsing and the sheets' layout.
 const L = require('../lib');
 const APP = L.APP;
 const results = [];

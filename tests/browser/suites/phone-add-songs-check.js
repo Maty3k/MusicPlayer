@@ -1,7 +1,5 @@
-// Step 10: the phone's Add songs sheet (To picker, tap-to-add, rows), the
+// The phone's Add songs sheet (To picker, tap-to-add, rows), the
 // import sheet without Spotify, and the desktop path left as it was.
-// (Copied from the session scratchpad. Only the plumbing changed: base URL,
-// saved logins and screenshot paths come from ../lib.js.)
 const L = require('../lib');
 const APP = L.APP;
 const results = [];

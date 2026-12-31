@@ -549,7 +549,7 @@ const check = (name, ok, info) => results.push({ name, ok: !!ok, info });
         const want = 'Version ' + server.body.label;
         if (p.__phone) {
             await p.tap('#mAvatarBtn'); await p.waitForTimeout(800);
-            // Scrolled all the way down, as in step9-check's Y18
+            // Scrolled all the way down, as in phone-you-check's Y18
             await p.evaluate(() => { const y = document.getElementById('mYouPage'); y.scrollTop = y.scrollHeight; }); await p.waitForTimeout(300);
             const you = await line('mYouVersion', false);
             const bars = await p.evaluate(() => {

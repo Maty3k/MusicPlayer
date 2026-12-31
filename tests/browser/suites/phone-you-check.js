@@ -1,6 +1,4 @@
-// Step 9: the phone You page (Home avatar) and the Settings / Stats it opens.
-// (Copied from the session scratchpad. Only the plumbing changed: base URL,
-// saved logins and screenshot paths come from ../lib.js.)
+// The phone's You page (Home's avatar) and the Settings and Stats it opens.
 const L = require('../lib');
 const APP = L.APP;
 const results = [];

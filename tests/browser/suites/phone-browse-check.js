@@ -1,8 +1,6 @@
-// Step 12: Spotify-style browsing on phones. Opening a playlist shows it and
-// leaves playback alone; Play or a song tap makes it the playing one.
+// Browsing playlists on the phone, as in Spotify. Opening a playlist shows it
+// and leaves playback alone; Play or a song tap makes it the playing one.
 // Writes to /save-music are faked and recorded (reads go through).
-// (Copied from the session scratchpad. Only the plumbing changed: base URL,
-// saved logins and screenshot paths come from ../lib.js.)
 const L = require('../lib');
 const APP = L.APP;
 const READS = ['getPlaylist', 'searchLibrary', 'stats', 'getAll'];

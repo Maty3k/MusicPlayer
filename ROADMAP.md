@@ -154,10 +154,10 @@ Last reviewed: 2026-12-21.
 - [x] **Split `MusicController` (1.3k lines)** by job: playlists, songs, and
       player state, in `app/Http/Controllers/Music`. The address
       (`POST /save-music`), its actions and their answers stay the same.
-- [ ] **Tidy the browser suites.** `tests/browser/suites` has names that
-      come from the build steps (`step4-check.js`, `step8-fixes-check.js`,
-      …). Rename them by feature, and merge each `-fixes` suite into its
-      parent, so a failure says what broke.
+- [x] **Tidy the browser suites.** Those named after build steps
+      (`step4-check`, `step8-fixes-check`, …) are named after what they check
+      (`phone-library-check`, `phone-search-check`, …), and each `-fixes`
+      suite is part of its parent, so a failure says what broke.
 - [ ] **Merge the two manual checklists** (`DESKTOP-TESTING.md`,
       `MOBILE-TESTING.md`) down to what the browser suites can't cover (real
       lock screens, headsets, screen readers), and run them before each
@@ -387,7 +387,7 @@ Last reviewed: 2026-12-21.
   `landscape-check` covers it.
 - 2026-12-21: A UI audit's fixes: broken covers fall back to the ♪, and
   the phone lyrics' expand chip and "0s" chip no longer overlap or squash.
-  `ui-fixes-check` covers them.
+  `broken-covers-check` and `lyrics-check` cover them.
 - 2026-12-21: `composer update` within the constraints (Laravel 13.38 →
   13.48, Symfony 8.1 → 8.2, Guzzle kept on 7.x): `composer audit` is clean.
   `UploadSongTest` now expects Laravel to refuse a file hidden behind an

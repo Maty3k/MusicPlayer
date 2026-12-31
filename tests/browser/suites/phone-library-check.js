@@ -1,6 +1,15 @@
-// Step 4: Library cards (captions, ⋯, long-press), the + menu, chips.
-// (Copied from the session scratchpad. Only the plumbing changed: base URL,
-// saved logins and screenshot paths come from ../lib.js.)
+// The phone's Library: the playlist cards and the + menu.
+//   S1–S4   cards with captions (no pencil, badge or overlay title), the
+//           playing one marked, the chips only with Spotify playlists.
+//   S5–S8   ⋯ and a long press open Edit playlist; a tap opens the playlist.
+//   S9–S13  the + menu: New playlist, Import, close.
+//   S14–S15 the captions follow a new count and a rename.
+//   S16–S17 the desktop and landscape keep their own cards.
+//   S18–S19 a long press that ends without a click doesn't swallow the next
+//           tap.
+//   S20     a Spotify filter chosen in landscape doesn't empty the Library.
+//   S21     an empty playlist isn't marked as playing.
+//   S22     long names keep two equal columns on small phones.
 const L = require('../lib');
 const APP = L.APP;
 const results = [];
@@ -8,21 +17,26 @@ const check = (name, ok, info) => results.push({ name, ok: !!ok, info });
 
 (async () => {
     const b = await L.launch();
-    async function open(acct = 'mid', vp = { width: 390, height: 844 }) {
-        const ctx = await b.newContext({ viewport: vp, isMobile: true, hasTouch: true, storageState: L.state(acct) });
+    async function open(acct = 'mid', opts = {}) {
+        const ctx = await b.newContext({ viewport: opts.viewport || { width: 390, height: 844 }, isMobile: true, hasTouch: true, storageState: L.state(acct) });
         const p = await ctx.newPage();
         p.__errs = []; p.on('pageerror', e => p.__errs.push(e.message));
         p.__writes = [];
-        await p.route(/youtube\.com\/(iframe_api|embed|s\/player)|sdk\.scdn|spotify\.com/, r => r.abort());
+        await p.route(/youtube\.com|sdk\.scdn|spotify\.com/, r => r.abort());
         // Fake every write: nothing here may change the test accounts.
         await p.route('**/save-music', async (route) => {
             const body = JSON.parse(route.request().postData() || '{}');
-            if (['recordPlay', 'rename', 'recolor', 'setCover', 'createPlaylist', 'deletePlaylist'].includes(body.action)) {
-                p.__writes.push(body.action);
-                return route.fulfill({ contentType: 'application/json', body: '{"success":true}' });
-            }
-            return route.continue();
+            if (['getPlaylist', 'searchLibrary', 'stats', 'getAll'].includes(body.action)) return route.continue();
+            p.__writes.push(body.action);
+            return route.fulfill({ contentType: 'application/json', body: '{"success":true}' });
         });
+        // The page itself, changed on its way in
+        if (opts.html) {
+            await p.route(APP, async (route) => {
+                const resp = await route.fetch(); const html = opts.html(await resp.text());
+                route.fulfill({ response: resp, body: html, headers: { ...resp.headers(), 'content-type': 'text/html; charset=utf-8' } });
+            });
+        }
         await p.goto('about:blank'); await p.goto(APP); await p.waitForTimeout(1300);
         return { ctx, p };
     }
@@ -135,11 +149,70 @@ const check = (name, ok, info) => results.push({ name, ok: !!ok, info });
         // This used to check "no captions, badges stay".
         check('S16 desktop: captions under the covers, no badges, no sheet', d.caption !== 'none' && d.badge === 'none' && d.sheet === 'none', d);
         await desk.close();
-        const land = await open('mid', { width: 844, height: 390 });
+        const land = await open('mid', { viewport: { width: 844, height: 390 } });
         const l = await land.p.evaluate(() => ({ caption: getComputedStyle(document.querySelector('.record-card .card-caption')).display, pencil: getComputedStyle(document.querySelector('.record-card .playlist-edit-btn')).display }));
         check('S17 landscape: pencil stays, no captions', l.caption === 'none' && l.pencil !== 'none', l);
         await land.ctx.close();
     }
+    // A long press whose release produces no click: the next tap elsewhere works first time
+    {
+        const { ctx, p } = await open('few');
+        await p.tap('#mTabs .m-tab[data-tab="library"]'); await p.waitForTimeout(400);
+        const box = await (await p.$('#roomCenter .conveyor-track > .record-card:nth-child(2) .record-card-cover')).boundingBox();
+        const cdp = await ctx.newCDPSession(p);
+        const pt = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [pt] });
+        await p.waitForTimeout(700);
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchCancel', touchPoints: [] });
+        await p.waitForTimeout(400);
+        const opened = await p.evaluate(() => document.getElementById('playlistEditModal').classList.contains('active'));
+        await p.tap('#playlistEditModal .add-song-modal-close'); await p.waitForTimeout(700);
+        const closed = await p.evaluate(() => !document.getElementById('playlistEditModal').classList.contains('active'));
+        check('S18 after a clickless long press, the first tap on the editor works', opened && closed, { opened, closed });
+        await p.tap('#mTabs .m-tab[data-tab="search"]'); await p.waitForTimeout(500);
+        const tab = await p.evaluate(() => document.documentElement.dataset.mTab);
+        check('S19 and the next tab tap works too', tab === 'search', tab);
+        await ctx.close();
+    }
+    // A Spotify filter chosen in landscape: portrait Library still shows the cards
+    {
+        const { ctx, p } = await open('many', { viewport: { width: 844, height: 390 } });
+        await p.evaluate(() => setSourceFilter('spotify'));
+        await p.setViewportSize({ width: 390, height: 844 }); await p.waitForTimeout(700);
+        await p.tap('#mTabs .m-tab[data-tab="library"]'); await p.waitForTimeout(400);
+        const r = await p.evaluate(() => ({ src: document.getElementById('roomCenter').dataset.activeSource, vis: [...document.querySelectorAll('#roomCenter .conveyor-track > .record-card')].filter(c => getComputedStyle(c).display !== 'none').length }));
+        check('S20 landscape Spotify filter is dropped in portrait', r.src === 'all' && r.vis > 0, r);
+        await ctx.close();
+    }
+    // An empty active playlist: no ring, amber title or bars
+    {
+        const { ctx, p } = await open('demo');
+        await p.tap('#mTabs .m-tab[data-tab="library"]'); await p.waitForTimeout(400);
+        const r = await p.evaluate(() => {
+            const c = document.querySelector('#roomCenter .record-card.now-playing');
+            return { cls: c.className, eq: getComputedStyle(c.querySelector('.card-eq')).display, title: getComputedStyle(c.querySelector('.card-caption-title')).color, ring: getComputedStyle(c.querySelector('.record-card-cover')).boxShadow };
+        });
+        check('S21 empty active playlist is not marked as playing', r.cls.includes('is-empty') && r.eq === 'none' && !r.title.includes('242, 180, 92') && !r.ring.includes('242, 180, 92'), r);
+        await ctx.close();
+    }
+    // Long names keep two equal columns on screen at 320 / 360 / 390
+    for (const w of [320, 360, 390]) {
+        const { ctx, p } = await open('few', {
+            viewport: { width: w, height: 800 },
+            html: (h) => h.replace(/(<span class="card-caption-title">)[^<]*(<\/span>)/, '$1Songs for the long drive home tonight$2'),
+        });
+        await p.tap('#mTabs .m-tab[data-tab="library"]'); await p.waitForTimeout(400);
+        const r = await p.evaluate(() => {
+            const cards = [...document.querySelectorAll('#roomCenter .conveyor-track > .record-card')];
+            const widths = [...new Set(cards.map(c => Math.round(c.getBoundingClientRect().width)))];
+            const off = cards.filter(c => c.getBoundingClientRect().right > innerWidth + 1).length;
+            const t = document.querySelector('#roomCenter .card-caption-title');
+            return { widths, off, ellipsis: t.scrollWidth > t.clientWidth };
+        });
+        check(`S22 long name @${w}: equal columns, none off-screen, title ellipsized`, r.widths.length === 1 && r.off === 0 && r.ellipsis, r);
+        await ctx.close();
+    }
+
     await b.close();
     const failed = results.filter(r => !r.ok);
     results.forEach(r => console.log((r.ok ? 'PASS ' : 'FAIL ') + r.name + (r.ok ? '' : '  ' + JSON.stringify(r.info))));

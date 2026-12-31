@@ -1,7 +1,7 @@
 // The playlist import (resources/js/playlist-import.js, its own file since it
 // came out of script.js) still works end to end, with YouTube's search, the
 // playlist reads and the saves faked (importing a whole Spotify library is in
-// spotify-playback-check, and the ways into the window in step10-check,
+// spotify-playback-check, and the ways into the window in phone-add-songs-check,
 // onboarding-check and setup-wizard-check):
 //  A it is in the app's script (/js/script.js) after queue.js and before
 //    script.js, not loaded on its own, and its functions are global; the

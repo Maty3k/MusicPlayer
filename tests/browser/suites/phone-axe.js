@@ -1,7 +1,6 @@
 // axe-core scan of the phone screens (demo and empty accounts). Writes
-// <artifacts>/v11-a11y/axe-<arg|all>.json; run-all.js checks that report.
-// (Copied from the session scratchpad; plumbing lives in v11-a11y-lib.js.)
-const L = require('./v11-a11y-lib');
+// <artifacts>/phone-axe/axe-<arg|all>.json; run-all.js checks that report.
+const L = require('./phone-axe-lib');
 const fs = require('fs');
 const out = {};
 (async () => {
