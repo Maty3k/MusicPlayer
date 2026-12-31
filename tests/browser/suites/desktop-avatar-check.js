@@ -330,6 +330,8 @@ const check = (name, ok, info) => results.push({ name, ok: !!ok, info });
             await openMenu(p);
             const n = await acctState(p);
             await p.keyboard.press('Escape');
+            const tip = await p.evaluate(() => document.getElementById('dvAcctBtn').title);
+            check(`${tag} D ...and what hovering the avatar shows`, tip === 'Zed Tester', tip);
             check(`${tag} D a new name reaches the avatar, the menu's header and the label`, n.initial === 'Z' && n.name === 'Zed Tester' && n.label === 'Account: Zed Tester', { initial: n.initial, name: n.name, label: n.label });
             check(`${tag} D errors`, p.__errs.length === 0, p.__errs);
             await ctx.close();

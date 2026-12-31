@@ -372,6 +372,25 @@ const check = (name, ok, info) => results.push({ name, ok: !!ok, info });
             }, idx);
             check(`${tag} D ⋯ → Show in playlist opens the playing playlist's page with the song's row lit, in view and focused`,
                 !sh.open && sh.page && sh.onScreen === sh.active && sh.flash && sh.focus && sh.inView, sh);
+            // A radio pick isn't in the playlist: it says so and stays here
+            await p.evaluate(() => openPlayerView()); await p.waitForTimeout(400);
+            const deck = () => p.evaluate(() => document.getElementById('musicPlayerView').classList.contains('dv-deck'));
+            if (!(await deck())) { await p.click('#dvBarDeck'); await p.waitForTimeout(500); }
+            await p.evaluate(() => { currentRadioSong = { title: 'Radio pick', artist: 'Someone', youtube_id: 'rrrrrrrrrr1' }; window.__toasts.length = 0; });
+            await p.click('#dvNpMore'); await p.waitForTimeout(100);
+            await p.click('#dvNpMenu [data-dv-np="show"]'); await p.waitForTimeout(400);
+            const radio = { toasts: await p.evaluate(() => window.__toasts.slice()), open: await deck() };
+            await p.evaluate(() => { currentRadioSong = null; });
+            check(`${tag} D with a radio song, Show in playlist says it isn't in this one, and Now Playing stays`, radio.open && radio.toasts.join() === 'Radio track — not in this playlist', radio);
+            // A song with no cover: the plain page behind it, no broken picture
+            const plain = await p.evaluate(() => {
+                const at = () => { const b = document.getElementById('backdropImg'); return getComputedStyle(b).display !== 'none' && !!b.getAttribute('src'); };
+                const s = songsData[currentSongIndex];
+                updateSongDisplay({ ...s, cover: 'data:image/gif;base64,R0lGODlhAQABAAAAACw=' }); const withCover = at();
+                updateSongDisplay({ ...s, cover: '' }); const without = at();
+                return { withCover, without };
+            });
+            check(`${tag} D a song with no cover has the plain page behind it`, plain.withCover && !plain.without, plain);
             check(`${tag} D errors`, p.__errs.length === 0, p.__errs);
             await ctx.close();
         }

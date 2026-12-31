@@ -329,6 +329,24 @@ const check = (name, ok, info) => results.push({ name, ok: !!ok, info });
         check('D8 Done on the desktop points at the sidebar and the avatar', JSON.stringify(tips) === JSON.stringify(['Home,Search,Your Library,Your avatar']), tips);
         v = await axeScan(p);
         check('D9 axe (desktop): you\'re all set, no violations', v.length === 0, v);
+        // Every step's card fits every window: whole, or scrolling inside itself
+        const fits = [];
+        for (const [width, height] of [[1920, 1080], [1024, 768], [800, 600]]) {
+            await p.setViewportSize({ width, height }); await wait(p, 300);
+            for (const step of ['welcome', 'name', 'where', 'playlist', 'done']) {
+                await p.evaluate((x) => setupNext(x), step); await wait(p, 450);
+                fits.push(await p.evaluate(([w, h, x]) => {
+                    const el = document.querySelector(`#setupWizard .setup-step[data-step="${x}"]`), panel = el.closest('.add-song-modal-panel') || el.parentElement, r = panel.getBoundingClientRect();
+                    // The step's last button can be brought into sight inside the card
+                    const last = [...el.querySelectorAll('button')].filter((b) => b.getClientRects().length).pop();
+                    if (last) last.scrollIntoView({ block: 'nearest' });
+                    const l = last ? last.getBoundingClientRect() : r;
+                    return { at: `${w}x${h} ${x}`, shown: el.getClientRects().length > 0, ok: r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight && l.top >= r.top && l.bottom <= r.bottom && panel.scrollWidth <= panel.clientWidth };
+                }, [width, height, step]));
+            }
+        }
+        check('D11 every step fits at 1920x1080, 1024x768 and 800x600: nothing cut off, its last button in reach', fits.every((f) => f.shown && f.ok), fits.filter((f) => !f.shown || !f.ok));
+        await p.setViewportSize({ width: 1440, height: 900 }); await wait(p, 300);
         await p.keyboard.press('Escape'); await wait(p, 400);
         s = await look(p);
         check('D10 Esc closes the setup', !s.open && s.modals.length === 0, s);

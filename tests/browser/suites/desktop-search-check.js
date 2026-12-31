@@ -298,6 +298,19 @@ const QUERY = 'song 1'; // seeded titles are "Song N of <playlist>"
             const back = (await look(p)).focus;
             check(`${tag} F End goes to the last result's last button (its ⋯), Esc back to the field`, end === `ytMore=${YT.length - 1}` && back === 'mSearchInput', { end, back });
 
+            // The results scroll under the field, which stays where it is
+            const roll = await p.evaluate(() => {
+                const page = document.getElementById('mSearchPage'), field = document.querySelector('#mSearchPage .m-search-field'), box = document.getElementById('mSearchResults');
+                box.style.minHeight = '3000px'; page.scrollTop = 0;
+                const t0 = field.getBoundingClientRect().top, r0 = box.getBoundingClientRect().top;
+                page.scrollTop = 900;
+                const f = field.getBoundingClientRect(), on = document.elementFromPoint(f.left + f.width / 2, f.top + f.height / 2);
+                const out = { t0, t: f.top, moved: r0 - box.getBoundingClientRect().top, onTop: field.contains(on), top: page.getBoundingClientRect().top };
+                box.style.minHeight = ''; page.scrollTop = 0;
+                return out;
+            });
+            check(`${tag} F the results scroll under the field, which stays at the top`, roll.moved > 500 && roll.t >= roll.top && roll.t <= roll.t0 && roll.onTop, roll);
+
             // ---- G. A pasted YouTube playlist link offers the import
             const url = 'https://www.youtube.com/playlist?list=PLabcdefghij0123';
             await type(p, url);

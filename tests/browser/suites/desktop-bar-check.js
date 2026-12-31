@@ -3,7 +3,9 @@
 // shows on the crate and the player view when a song is loaded and hides
 // when nothing is; that every control reaches the engine function it
 // should and reflects its state; seek (click, drag, keys); volume both ways
-// with the deck's knob; that the page ends above the bar; and that phones
+// with the deck's knob; that the page ends above the bar; that the layout is
+// there before the script runs; the narrow window (800), long titles and
+// where toasts show; and that phones
 // (390x844, 844x390) and the app shell (?app=1) never get the scope or the bar.
 // (Desktop step 3 changed F: opening a playlist only shows it now.)
 // (Desktop step 6: the cover and title became a button that opens Now
@@ -207,6 +209,10 @@ const check = (name, ok, info) => results.push({ name, ok: !!ok, info });
             await p.keyboard.press('End');
             const s3 = await p.evaluate(() => ({ seeks: window.__seeks.slice(2), now: document.getElementById('dvBarSeek').getAttribute('aria-valuenow') }));
             check(`${tag} C keys: arrows ±5s, Home to the start, End just short of the end`, JSON.stringify(s3.seeks) === JSON.stringify([105, 100, 95, 0, 199]) && s3.now === '199', s3);
+            await p.evaluate(() => { ytPlayer._t = 100; updateSleeveProgress(); window.__seeks.length = 0; });
+            await p.keyboard.press('PageUp'); await p.keyboard.press('PageDown'); await p.keyboard.press('PageDown');
+            const s4 = await p.evaluate(() => window.__seeks.slice());
+            check(`${tag} C PageUp and PageDown step 30s`, JSON.stringify(s4) === JSON.stringify([130, 100, 70]), s4);
             check(`${tag} C errors`, p.__errs.length === 0, p.__errs);
             await ctx.close();
         }
@@ -392,6 +398,23 @@ const check = (name, ok, info) => results.push({ name, ok: !!ok, info });
         check('H errors', p.__errs.length === 0, p.__errs);
         await ctx.close();
     }
+    // The layout is the page's own, there before the app's script runs (no
+    // flash of the phone's on a load): the same with that script missing (and
+    // no service worker, which would have a copy of it)
+    {
+        const bare = {};
+        for (const [k, width, height] of [['wide', 1440, 900], ['narrow', 390, 844]]) {
+            const ctx = await b.newContext({ viewport: { width, height }, storageState: L.state('mid'), serviceWorkers: 'block' });
+            const p = await ctx.newPage();
+            await ctx.route(/youtube\.com|sdk\.scdn|spotify\.com|\/js\/script\.js/, (r) => r.abort());
+            await p.goto(APP); await p.waitForTimeout(600);
+            bare[k] = { ...(await barState(p)), script: await p.evaluate(() => typeof toggleMusic) };
+            await ctx.close();
+        }
+        check('H a page has the right layout before the app\'s script runs, at either width',
+            bare.wide.script === 'undefined' && bare.wide.dv2 && bare.wide.barCls && bare.wide.display !== 'none'
+            && bare.narrow.script === 'undefined' && !bare.narrow.dv2 && bare.narrow.display === 'none', bare);
+    }
 
     // ---- I. Phones and the app shell never get the scope or the bar
     for (const vp of [{ width: 390, height: 844 }, { width: 844, height: 390 }]) {
@@ -407,6 +430,36 @@ const check = (name, ok, info) => results.push({ name, ok: !!ok, info });
         const s = await barState(p);
         check('I app shell (?app=1) at 1440: no html.dv2, no bar', !s.dv2 && !s.barCls && s.display === 'none', s);
         check('I app shell errors', p.__errs.length === 0, p.__errs);
+        await ctx.close();
+    }
+
+    // ---- J. A narrow window (601-900px), long names, and toasts
+    {
+        const { ctx, p } = await open({ vp: { width: 800, height: 600 } });
+        const long = 'A Song Title That Goes On And On Until Nobody Can Possibly Fit It In Any Player Bar';
+        const s = await p.evaluate((t) => {
+            setNowPlayingText(t, t);
+            const shown = (e) => !!e && e.getClientRects().length > 0;
+            const box = (e) => e.getBoundingClientRect();
+            const bar = document.getElementById('dvBar');
+            const items = [...bar.querySelectorAll('button, [role="slider"], .song-title')].filter((e) => shown(e) && !e.closest('[role="menu"]'));
+            const over = [];
+            items.forEach((x, i) => items.slice(i + 1).forEach((y) => {
+                if (x.contains(y) || y.contains(x)) return;
+                const c = box(x), d = box(y);
+                if (Math.min(c.right, d.right) - Math.max(c.left, d.left) > 1 && Math.min(c.bottom, d.bottom) - Math.max(c.top, d.top) > 1) over.push([x.id || x.className, y.id || y.className]);
+            }));
+            const title = bar.querySelector('.song-title'), cs = getComputedStyle(title);
+            return { slider: shown(document.getElementById('dvBarVolume')), mute: shown(document.getElementById('dvBarMute')), n: items.length, over,
+                out: items.filter((e) => box(e).left < 0 || box(e).right > innerWidth).map((e) => e.id || e.className),
+                title: { cut: title.scrollWidth > title.clientWidth, dots: cs.textOverflow, wrap: cs.whiteSpace } };
+        }, long);
+        check('J 800: the volume slider gives way (mute stays), nothing in the bar overlaps or runs off it', !s.slider && s.mute && s.n >= 10 && !s.over.length && !s.out.length, s);
+        check('J 800: a long title ends in "…"', s.title.cut && s.title.dots === 'ellipsis' && s.title.wrap === 'nowrap', s.title);
+        await p.evaluate(() => window.mToast('Added to Favorites')); await p.waitForTimeout(400);
+        const t = await p.evaluate(() => { const r = document.querySelector('.m-toast').getBoundingClientRect(); return { h: r.height, bottom: Math.round(r.bottom), top: Math.round(r.top), bar: Math.round(document.getElementById('dvBar').getBoundingClientRect().top) }; });
+        check('J a toast shows above the bar, not over it', t.h > 0 && t.top > 0 && t.bottom <= t.bar, t);
+        check('J errors', p.__errs.length === 0, p.__errs);
         await ctx.close();
     }
 

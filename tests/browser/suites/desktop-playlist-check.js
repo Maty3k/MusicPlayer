@@ -1,7 +1,8 @@
 // Desktop step 5: the playlist page (the player view under html.dv2) at
 // 1440x900, 1024x768 and 800x600 (beside the icon rail). Checks the header
 // (cover, "Playlist", the name as the page's heading, the count; a total
-// length only when every song has one), the round Play (a playlist that's
+// length only when every song has one), a row's menu clear of the sidebar
+// and the bar, Discover under the songs, the round Play (a playlist that's
 // only shown starts at its saved song and becomes the playing one; the
 // playing one plays and pauses; "Pause" only while that list plays),
 // shuffle (the global mode, in step with the bar), the ⋯ menu (keyboard,
@@ -135,6 +136,7 @@ const check = (name, ok, info) => results.push({ name, ok: !!ok, info });
             empty: shown(document.querySelector('#songList .song-list-empty')),
             loading: shown(document.querySelector('#songList .song-list-loading:not(.is-failed)')),
             failed: shown(document.querySelector('#songList .song-list-loading.is-failed')),
+            alert: shown(document.querySelector('#songList .song-list-loading.is-failed [role="alert"]')),
             retry: shown(document.querySelector('#songList .song-list-retry')),
             busy: document.getElementById('songList').getAttribute('aria-busy'),
             rows,
@@ -299,6 +301,28 @@ const check = (name, ok, info) => results.push({ name, ok: !!ok, info });
             const k = await p.evaluate(() => ({ cur: currentSongIndex, last: window.__played[window.__played.length - 1], want: songsData[3] && songsData[3].title }));
             check(`${tag} E keyboard: arrows move between rows (one in the Tab order), Enter plays the focused one`,
                 f.i === '3' && f.tabs === 1 && k.cur === 3 && k.last === k.want, { f, k });
+            // Space plays like Enter; the context menu key opens the row's ⋯
+            await p.evaluate(() => { document.querySelector('#songList .song-list-item[tabindex="0"]').focus(); });
+            await p.keyboard.press('Home'); await p.waitForTimeout(100);
+            await p.keyboard.press('Space'); await p.waitForTimeout(1600);
+            const sp = await p.evaluate(() => ({ cur: currentSongIndex, last: window.__played[window.__played.length - 1], want: songsData[0].title }));
+            await p.evaluate(() => document.querySelector('#songList .song-list-item[data-index="1"]').focus());
+            const byKey = [];
+            for (const key of ['Shift+F10', 'ContextMenu']) {
+                await p.keyboard.press(key);
+                await p.waitForSelector('.send-menu', { timeout: 2000 }).catch(() => {}); await p.waitForTimeout(200);
+                byKey.push(await p.evaluate(() => { const m = document.querySelector('.send-menu'); return !!m && m.contains(document.activeElement); }));
+                await p.keyboard.press('Escape'); await p.waitForTimeout(150);
+                await p.evaluate(() => document.querySelector('#songList .song-list-item[data-index="1"]').focus());
+            }
+            check(`${tag} E Space plays the focused row; Shift+F10 or the menu key opens its ⋯`, sp.cur === 0 && sp.last === sp.want && byKey.every(Boolean), { sp, byKey });
+            // Hovering a row turns its number into a play triangle
+            await p.mouse.move(2, 2);
+            const numOf = () => p.evaluate(() => { const c = getComputedStyle(document.querySelector('#songList .song-list-item[data-index="2"] .song-list-num')); return { size: parseFloat(c.fontSize), icon: /svg/.test(c.maskImage || c.webkitMaskImage) }; });
+            const n0 = await numOf();
+            await p.hover('#songList .song-list-item[data-index="2"]'); await p.waitForTimeout(250);
+            const n1 = await numOf();
+            check(`${tag} E hovering a row turns its number into a play triangle`, n0.size > 0 && !n0.icon && n1.size === 0 && n1.icon, { n0, n1 });
             // ♥ on hover, and it likes the song. A liked song keeps its filled
             // ♥ showing, and the test data likes every song of this list: take
             // the first one's like off with its own ♥ before. (The saves are
@@ -543,6 +567,7 @@ const check = (name, ok, info) => results.push({ name, ok: !!ok, info });
             p.__getMode = null;
             await p.click('#songList .song-list-retry'); await p.waitForTimeout(1200);
             const s4 = await pageState(p);
+            check(`${tag} I couldn't load is said at once by a screen reader (an alert)`, s3.failed && s3.alert, { alert: s3.alert });
             check(`${tag} I couldn't load: a Retry row; Retry loads the songs`,
                 s3.failed && s3.retry && s3.rows.length === 0 && !s4.failed && s4.rows.length > 0 && s4.onScreen === other, { s3: { failed: s3.failed, retry: s3.retry }, s4: { failed: s4.failed, n: s4.rows.length } });
             check(`${tag} I errors`, p.__errs.length === 0, p.__errs);
@@ -597,6 +622,63 @@ const check = (name, ok, info) => results.push({ name, ok: !!ok, info });
         check(`${tag} J with the deck hidden the bar's progress keeps updating (and the deck's own clock with it)`,
             pr.main === 'none' && pr.bar === '0:42' && pr.total === '3:20' && pr.sleeve === '0:42' && pr.now === '42' && pr2 === '1:01', { pr, pr2 });
         check(`${tag} J errors`, p.__errs.length === 0, p.__errs);
+        await ctx.close();
+    }
+
+    // ---- M. A row's ⋯ menu keeps clear of the sidebar and the bar (it would
+    // go under them); Discover; the narrow window's columns; deleting the
+    // playlist that plays
+    for (const vp of [{ width: 1440, height: 900 }, { width: 800, height: 600 }]) {
+        const tag = `${vp.width}x${vp.height}`;
+        const { ctx, p } = await open({ vp });
+        await openList(p, await otherWithSongs(p, 4));
+        const menuOfFirst = async () => {
+            await p.hover('#songList .song-list-item[data-index="0"]');
+            await p.click('#songList .song-list-item[data-index="0"] .song-send-btn');
+            await p.waitForSelector('.send-menu'); await p.waitForTimeout(200);
+            const m = await p.evaluate(() => {
+                const r = document.querySelector('.send-menu').getBoundingClientRect(), box = (id) => document.getElementById(id).getBoundingClientRect();
+                return { h: r.height, top: r.top, bottom: r.bottom, bar: box('dvBar').top, clear: r.height > 60 && r.top >= 0 && r.right <= innerWidth && r.left >= box('dvSide').right && r.bottom <= box('dvBar').top };
+            });
+            await p.keyboard.press('Escape'); await p.waitForTimeout(150);
+            return m;
+        };
+        const first = await menuOfFirst();
+        // The row where its menu, opening down, would end in the middle of
+        // the bar (in the tall window, which has the room)
+        const low = vp.height > 800 && await p.evaluate((h) => {
+            const list = document.getElementById('songList'), more = list.querySelector('.song-list-item[data-index="0"] .song-send-btn'), bar = document.getElementById('dvBar').getBoundingClientRect();
+            list.style.marginTop = ((bar.top + bar.bottom) / 2 - h - more.getBoundingClientRect().bottom) + 'px';
+            return more.getBoundingClientRect().bottom + h > bar.top;
+        }, first.h);
+        const over = low ? await menuOfFirst() : null;
+        await p.evaluate(() => { document.getElementById('songList').style.marginTop = ''; });
+        check(`${tag} M a row's ⋯ menu opens clear of the sidebar and the bar${vp.height > 800 ? ', upwards where it would reach the bar' : ''}`,
+            first.clear && (vp.height > 800 ? low && over.clear : true), { first, low, over });
+        const x = await p.evaluate(() => { const row = document.querySelector('#songList > .song-list-item'), wide = (sel) => { const e = row.querySelector(sel); return !!e && e.getClientRects().length > 0; }; return { remove: wide('.song-delete-btn'), more: wide('.song-send-btn') }; });
+        check(`${tag} M ${vp.width > 900 ? 'a row has its ×' : 'beside the icon rail rows have no × (their ⋯ stays)'}`, x.more && x.remove === (vp.width > 900), x);
+        // Discover, under the songs
+        await p.evaluate(() => {
+            window.__radio = []; window.playRadioSong = (s) => window.__radio.push(s.title);
+            discoverSource = 'mix'; discoverLoading = false; discoverMixUnavailable = false;
+            discoverMix = [{ title: 'Found One', artist: 'Someone', youtube_id: 'aaaaaaaaaa1', cover: '' }];
+            rebuildSongList();
+        });
+        const under = await p.evaluate(() => { const d = document.querySelector('#songList .discover-item'), rows = [...document.querySelectorAll('#songList > .song-list-item:not(.discover-item)')]; return !!d && d.getBoundingClientRect().top > rows[rows.length - 1].getBoundingClientRect().top; });
+        await p.click('#songList .discover-item'); await p.waitForTimeout(400);
+        const radio = await p.evaluate(() => window.__radio);
+        check(`${tag} M Discover shows under the songs, and a click plays its suggestion`, under && radio.join() === 'Found One', { under, radio });
+        // The playlist that plays: deleting it loads the page again
+        const active = await p.evaluate(() => String(activePlaylistId));
+        await openList(p, active);
+        await p.click('#dvPlMore'); await p.waitForTimeout(150);
+        await p.click('#dvPlMenu [data-dv-pl="delete"]'); await p.waitForTimeout(150);
+        const loaded = p.waitForEvent('load', { timeout: 10000 }).then(() => true, () => false);
+        await p.click('#dvPlMenu [data-dv-pl="delete"]');
+        const again = await loaded; await p.waitForTimeout(900);
+        const said = await p.evaluate(() => (document.querySelector('.m-toast') || {}).textContent || '');
+        check(`${tag} M deleting the playlist that plays loads the page again, and says so`, again && writes(p, 'deletePlaylist').map((w) => w.playlist).join() === active && /^Deleted/.test(said), { again, said });
+        check(`${tag} M errors`, p.__errs.length === 0, p.__errs);
         await ctx.close();
     }
 
