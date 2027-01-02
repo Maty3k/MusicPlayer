@@ -45,6 +45,10 @@ of the normal run. The `youtube` workflow runs it every Wednesday (and on pull
 requests that touch the YouTube code) and keeps one `youtube-check` issue open
 while it fails.
 
+What no test can check (a real lock screen, a headset, a screen reader, Safari
+and Firefox) is listed by device in [MANUAL-TESTING.md](MANUAL-TESTING.md): go
+through the part your change touches.
+
 ## Sending a change
 
 1. Fork the repo and make a branch from `main`.

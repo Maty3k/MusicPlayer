@@ -20,7 +20,8 @@ the rest one feature wherever it shows (`queue-check`, `lyrics-check`). The
 comment at the top of each says what its lettered sections cover, so
 `FAIL R7 …` in `phone-playlist-check` is about reordering a playlist. A check
 for a bug that was fixed goes into the suite of the part it was in, next to
-the checks of the same thing.
+the checks of the same thing. What needs a real device, a screen reader or
+another browser is in [MANUAL-TESTING.md](../../MANUAL-TESTING.md).
 
 The accounts come from `database/seeders/BrowserTestSeeder.php`:
 `demo`, `few`, `mid`, `many` and `empty` `@example.com`, all verified, password

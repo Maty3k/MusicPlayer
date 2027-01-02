@@ -158,10 +158,11 @@ Last reviewed: 2026-12-21.
       (`step4-check`, `step8-fixes-check`, …) are named after what they check
       (`phone-library-check`, `phone-search-check`, …), and each `-fixes`
       suite is part of its parent, so a failure says what broke.
-- [ ] **Merge the two manual checklists** (`DESKTOP-TESTING.md`,
-      `MOBILE-TESTING.md`) down to what the browser suites can't cover (real
-      lock screens, headsets, screen readers), and run them before each
-      release.
+- [x] **Merge the two manual checklists** (`DESKTOP-TESTING.md`,
+      `MOBILE-TESTING.md`, 295 items) into `MANUAL-TESTING.md`: what the
+      browser suites can't check (real lock screens, headsets, screen
+      readers, other browsers), by device. What a suite could check and none
+      did is in the suites now.
 
 ## Decisions to make
 

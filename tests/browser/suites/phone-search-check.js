@@ -35,6 +35,7 @@ const ytFor = (q) => [0, 1].map(i => ({ videoId: (q.replace(/\W/g, '') + i + 'xx
             const o = p.__opts;
             const q = JSON.parse(route.request().postData() || '{}').query;
             p.__yt.push(q);
+            if (o.offline) return route.abort();
             if (o.ytDelay) await sleep(o.ytDelay);
             if (o.yt === 'limited') return route.fulfill({ contentType: 'application/json', body: '{"success":false,"rateLimited":true}' });
             if (o.yt === 'error') return route.fulfill({ contentType: 'application/json', body: '{"success":false,"error":"Failed to fetch YouTube results"}' });
@@ -44,6 +45,7 @@ const ytFor = (q) => [0, 1].map(i => ({ videoId: (q.replace(/\W/g, '') + i + 'xx
         await p.route('**/save-music', async (route) => {
             const body = JSON.parse(route.request().postData() || '{}');
             p.__posts.push(body);
+            if (body.action === 'searchLibrary' && p.__opts.offline) return route.abort();
             if (body.action === 'searchLibrary' && p.__opts.libDelayFor === body.q) {
                 await sleep(p.__opts.libDelayMs || 1200);
                 return route.fulfill({ contentType: 'application/json', body: JSON.stringify({ success: true, results: [{ title: body.q + ' (library)', artist: 'Artist', cover: '', youtube_id: 'libhitxxxxx', playlistSlug: 'favorites', playlistName: 'Favorites', playlistColor: '#d4a574', position: 0 }] }) });
@@ -155,6 +157,17 @@ const ytFor = (q) => [0, 1].map(i => ({ videoId: (q.replace(/\W/g, '') + i + 'xx
         await p.keyboard.press('Enter'); await p.waitForTimeout(900); // picks the first playlist
         const back2 = await p.evaluate(() => ({ add: document.activeElement.dataset && document.activeElement.dataset.add, layer: history.state && history.state.mLayer }));
         check('Y8 closing Add to playlist returns focus to its +', inSheet && back === '1' && back2.add === '0' && back2.layer === 'tab', { inSheet, back, back2 });
+        await ctx.close();
+    }
+    // No connection: neither search answers
+    {
+        const { ctx, p } = await open({ offline: true });
+        await type(p, 'Song 2', 2500);
+        const s = { text: await p.evaluate(() => document.getElementById('mSearchResults').innerText), said: await status(p) };
+        p.__opts.offline = false;
+        await type(p, 'Song 1', 1500);
+        const later = await p.evaluate(() => document.querySelectorAll('#mSearchResults .m-sr-lib [data-lib], #mSearchResults .m-sr-lib button').length);
+        check('N5 with no connection Search says it failed and keeps nothing waiting; with one again it works', /Search failed\. Check your connection/.test(s.text) && !/Searching/.test(s.text) && s.said === 'Search failed' && later > 0, { s, later });
         await ctx.close();
     }
     // YouTube rate-limited

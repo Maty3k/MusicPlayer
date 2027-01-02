@@ -13,7 +13,8 @@
 //   I/J. Jump back in plays in place; the You page, Settings and Stats.
 //   K. Turning the phone.
 //   L. The welcome card of a new member: back and turning don't freeze it.
-//   M. Landscape, the desktop, the app shell and a narrow mouse window.
+//   M. Landscape, the desktop, the app shell and a narrow mouse window; the
+//      bars step aside for the phone's keyboard.
 //   N. The titles and Search's field stay clear of the status bar.
 //   O. The keyboard, focus and announcements.
 const L = require('../lib');
@@ -418,6 +419,20 @@ const check = (name, ok, info) => { results.push({ name, ok: !!ok, info }); };
         await p.click('#mSearchInput'); await p.keyboard.type('Song'); await p.waitForTimeout(700);
         const s = await look(p);
         check('M4 mouse window: tab bar stays while typing', !s.kb && s.tabsVis === 'visible', s);
+        await ctx.close();
+    }
+
+    // ...on a phone, whose keyboard needs the room, both bars go until it's done
+    {
+        const { ctx, p } = await open({ acct: 'many' });
+        await tapTab(p, 'search');
+        const bars = () => p.evaluate(() => { const seen = (id) => { const e = document.getElementById(id), cs = getComputedStyle(e), r = e.getBoundingClientRect(); return cs.visibility === 'visible' && cs.display !== 'none' && r.height > 0 && r.top < innerHeight; }; return { tabs: seen('mTabs'), dock: seen('mDock') }; });
+        const rest = await bars();
+        await p.tap('#mSearchInput'); await p.waitForTimeout(700);
+        const typing = await bars();
+        await p.evaluate(() => document.activeElement.blur()); await p.waitForTimeout(800);
+        const done = await bars();
+        check('M5 phone: the tab bar and the mini player go while typing, and come back after', rest.tabs && rest.dock && !typing.tabs && !typing.dock && done.tabs && done.dock, { rest, typing, done });
         await ctx.close();
     }
 

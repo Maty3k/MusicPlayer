@@ -9,7 +9,8 @@
 // place (Home stays); "Your playlists" as a grid of square cover cards that
 // open the playlist without touching playback, mark the playing one, and
 // keep the edit button and keyboard access; the New playlist / Bring your
-// music over tiles; the empty-library states (demo, empty); no sideways
+// music over tiles; the greeting changing with the hour, a card without a
+// cover, ⋯ on a touch tablet; the empty-library states (demo, empty); no sideways
 // overflow; an axe scan with no violations; and that phones (390x844,
 // 844x390) and the app shell (?app=1) keep their own Home. Writes to
 // /save-music are faked and recorded (reads go through).
@@ -324,6 +325,33 @@ const check = (name, ok, info) => results.push({ name, ok: !!ok, info });
         await ctx.close();
     }
 
+    // ---- E. Coming back to the tab later; a playlist with no cover; touch
+    {
+        const { ctx, p } = await open();
+        const greet = (h) => p.evaluate((hour) => { const real = Date.prototype.getHours; Date.prototype.getHours = () => hour; document.dispatchEvent(new Event('visibilitychange')); Date.prototype.getHours = real; return document.getElementById('mGreeting').textContent; }, h);
+        const said = [await greet(9), await greet(15), await greet(21)];
+        check('E the greeting follows the time of day when the tab is looked at again', said.join() === 'Good morning,Good afternoon,Good evening', said);
+        const c = await p.evaluate(() => {
+            const id = Object.keys(playlistsMeta).find((k) => playlistsMeta[k].songCount === 0);
+            const card = document.querySelector(`#vinylCrateView .record-card[data-playlist="${id}"]`);
+            const cover = card.querySelector('.record-card-cover');
+            const art = getComputedStyle(cover.querySelector('.cover-art'), '::before');
+            const note = art.content !== 'none' && /svg/.test(art.maskImage || art.webkitMaskImage) && parseFloat(art.width) > 20;
+            const imgs = cover.querySelectorAll('img.cover-main').length;
+            const more = getComputedStyle(card.querySelector('.card-more')).opacity;
+            return { id, imgs, note, more };
+        });
+        check('E a playlist with no cover shows a music note', c.id && c.imgs === 0 && c.note, c);
+        await p.mouse.move(2, 2);
+        const cdp = await ctx.newCDPSession(p);
+        await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
+        await p.waitForTimeout(400);
+        const t = await p.evaluate(() => ({ none: matchMedia('(hover: none)').matches, dv2: document.documentElement.classList.contains('dv2'), op: [...document.querySelectorAll('#vinylCrateView .record-card .card-more')].map((e) => getComputedStyle(e).opacity) }));
+        check('E on a touch tablet every card\'s ⋯ shows without hovering', c.more === '0' && t.none && t.dv2 && t.op.length > 1 && t.op.every((o) => o === '1'), { mouse: c.more, t });
+        check('E errors (2)', p.__errs.length === 0, p.__errs);
+        await ctx.close();
+    }
+
     // ---- F. Room themes and reduced motion
     {
         const { ctx, p } = await open({ reduced: true });
@@ -360,6 +388,9 @@ const check = (name, ok, info) => results.push({ name, ok: !!ok, info });
         await p.evaluate(() => hideAddSongModal()); await p.waitForTimeout(300);
         const v = await axeScan(p);
         check('G demo: axe finds no violations on the empty Home', v.length === 0, v);
+        await p.evaluate(() => { songsData.push({ title: 'First', artist: 'Song', youtube_id: 'aaaaaaaaaa1', cover: '' }); rebuildSongList(); updateTrackCount(); });
+        const left = await p.evaluate(() => { const e = document.getElementById('crateEmptyHint'); return !!e && e.getClientRects().length > 0; });
+        check('G demo: the first song in, the first-run card goes', !left, left);
         check('G demo errors', p.__errs.length === 0, p.__errs);
         await ctx.close();
     }

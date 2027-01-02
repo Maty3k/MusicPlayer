@@ -115,6 +115,7 @@ const SUITES = [
     { name: 'queue-check' },
     { name: 'update-check' },
     { name: 'app-script-check' },
+    { name: 'offline-check' },
     { name: 'brave-check' },
     { name: 'back-check', verify: verifyBack },
     { name: 'media-keys-check', verify: verifyKeys },

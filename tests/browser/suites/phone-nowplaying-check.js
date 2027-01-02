@@ -4,7 +4,9 @@
 //   H. The ♥: in and outside Favorites, for radio songs, during a song
 //      change, a failed like, a double tap.
 //   T. Toasts show near the top and never cover the close button.
-//   S. The sleep timer and its sheet.
+//   S. The sleep timer and its sheet, and what happens when it goes off.
+//   G. A finger: dragging Now Playing down, the progress bar, swiping the
+//      mini player.
 //   Q. Up next opens the queue.
 //   I. An iPhone has no volume button (its volume can't be set).
 //   O. Landscape and the desktop have no tools row.
@@ -205,6 +207,86 @@ const check = (name, ok, info) => results.push({ name, ok: !!ok, info });
         await p.waitForTimeout(200);
         const bb = await p.evaluate(() => ({ off: document.getElementById('mSleepOff').hidden, st: document.getElementById('mSleepStatus').textContent }));
         check('S5 the open sleep sheet follows the timer', !a.off && a.st.includes('30') && bb.off && !bb.st.includes('min'), { a, bb });
+        await ctx.close();
+    }
+    // the timer going off: the music fades, then pauses; "End of this song"
+    {
+        const { ctx, p } = await open('many');
+        await p.evaluate(() => {
+            window.__log = [];
+            const stub = { _s: 1, loadVideoById() { window.__log.push('load'); }, cueVideoById() { window.__log.push('load'); }, playVideo() { window.__log.push('play'); this._s = 1; },
+                pauseVideo() { window.__log.push('pause'); this._s = 2; }, stopVideo() {}, seekTo() {}, setVolume(v) { window.__log.push(v); }, getVolume() { return 80; }, mute() {}, unMute() {}, isMuted() { return false; },
+                getPlayerState() { return this._s; }, getCurrentTime() { return 10; }, getDuration() { return 200; }, getVideoData() { return {}; }, destroy() {} };
+            ytPlayer = ytPlayerReal = stub; ytPlayerReady = true;
+            window.playSongSource = () => window.__log.push('next');
+            setVolume(80); window.__log.length = 0;
+            setSleepTimer(15); sleepDeadline = Date.now() + 500;
+        });
+        await p.waitForFunction(() => window.__log.includes('pause'), null, { timeout: 12000 }).catch(() => {});
+        await p.waitForTimeout(300);
+        const f = await p.evaluate(() => ({ log: window.__log.slice(), vol: currentVolume, deadline: sleepDeadline, label: document.getElementById('mNpSleepLabel').textContent }));
+        const down = f.log.slice(0, f.log.indexOf('pause'));
+        check('S6 when the time is up the volume fades to 0, the music pauses, and the volume is back for next time',
+            down.length >= 10 && down[down.length - 1] === 0 && down.every((v, i) => typeof v === 'number' && (!i || v <= down[i - 1])) && f.log[f.log.length - 1] === 80 && f.vol === 80 && !f.deadline && f.label === '', f);
+        await p.evaluate(() => { window.__log.length = 0; ytPlayer._s = 0; setSleepTimer('end'); playNextByLoop(); });
+        await p.waitForTimeout(1200);
+        const e = await p.evaluate(() => ({ log: window.__log.slice(), end: sleepEndOfTrack }));
+        await p.evaluate(() => { window.__log.length = 0; playNextByLoop(); });
+        await p.waitForFunction(() => window.__log.includes('next'), null, { timeout: 6000 }).catch(() => {});
+        const on = await p.evaluate(() => window.__log.slice());
+        check('S7 "End of this song": the song ends and nothing follows it (without the timer the next one does)', e.log.includes('pause') && !e.log.includes('next') && !e.end && on.includes('next'), { e, on });
+        check('S errors', p.__errs.length === 0, p.__errs);
+        await ctx.close();
+    }
+    // a finger on Now Playing's header and progress bar, and on the mini player
+    {
+        const { ctx, p } = await open('many');
+        await p.evaluate(() => {
+            window.__calls = [];
+            const stub = { getPlayerState() { return 1; }, getCurrentTime() { return 10; }, getDuration() { return 200; }, seekTo(t) { window.__calls.push(Math.round(t)); }, setVolume() {}, playVideo() {}, pauseVideo() {}, loadVideoById() {}, cueVideoById() {}, getVideoData() { return {}; } };
+            ytPlayer = ytPlayerReal = stub; ytPlayerReady = true;
+            window.nextSong = () => window.__calls.push('next'); window.prevSong = () => window.__calls.push('prev');
+        });
+        const cdp = await ctx.newCDPSession(p);
+        const touch = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
+        // From a to b in steps, `ms` apart; `held` looks before the finger lifts
+        const drag = async (a, z, ms, held) => {
+            await touch('touchStart', ...a);
+            for (let i = 1; i <= 8; i++) { await touch('touchMove', a[0] + (z[0] - a[0]) * i / 8, a[1] + (z[1] - a[1]) * i / 8); await p.waitForTimeout(ms); }
+            const h = held ? await held() : null;
+            await touch('touchEnd'); await p.waitForTimeout(700);
+            return h;
+        };
+        const mid = (sel) => p.evaluate((s) => { const r = document.querySelector(s).getBoundingClientRect(); return { x: r.left, y: r.top + r.height / 2, w: r.width }; }, sel);
+        const calls = () => p.evaluate(() => window.__calls.splice(0));
+        const sheet = () => p.evaluate(() => ({ np: document.body.classList.contains('m-np-open'), top: Math.round(document.querySelector('.music-main').getBoundingClientRect().top) }));
+
+        const d = await mid('#mDockInfo'), dx = d.x + d.w / 2;
+        await drag([dx + 50, d.y], [dx - 60, d.y], 25);
+        const left = await calls();
+        await drag([dx - 60, d.y], [dx + 50, d.y], 25);
+        const right = await calls();
+        check('G1 swiping the mini player left plays the next song, right the one before; Now Playing stays closed', left.join() === 'next' && right.join() === 'prev' && !(await sheet()).np, { left, right });
+        await drag([dx + 30, d.y], [dx - 30, d.y - 160], 25);
+        await drag([dx, d.y], [dx + 6, d.y - 200], 25);
+        const sloppy = { calls: await calls(), ...(await sheet()) };
+        check('G2 a slanted or an upward swipe over it changes no song and opens nothing', !sloppy.calls.length && !sloppy.np, sloppy);
+
+        if (!sloppy.np) await p.tap('#mDockInfo');
+        await p.waitForTimeout(800);
+        const h = await mid('#mNpHeader'), hx = h.x + h.w / 2;
+        const half = await drag([hx, h.y], [hx, h.y + 180], 90, sheet);
+        const after = await sheet();
+        check('G3 dragged halfway down slowly, Now Playing follows the finger and springs back', half.top > 120 && after.np && after.top === 0, { half, after });
+        const bar = await mid('#sleeveProgressBar');
+        await calls();
+        const during = await drag([bar.x + bar.w * 0.1, bar.y], [bar.x + bar.w * 0.75, bar.y + 12], 25, () => p.evaluate(() => ({ calls: window.__calls.slice(), time: document.getElementById('sleeveTimeElapsed').textContent, fill: parseFloat(document.getElementById('sleeveProgressFill').style.width) })));
+        const sought = await calls();
+        check('G4 dragging along the progress bar shows the time under the finger and seeks once, on letting go', !during.calls.length && during.time === '2:30' && Math.abs(during.fill - 75) < 1 && sought.length === 1 && Math.abs(sought[0] - 150) <= 1 && (await sheet()).np, { during, sought });
+        await drag([hx, h.y], [hx, h.y + 420], 25);
+        const shut = await sheet();
+        check('G5 dragged most of the way down, it closes', !shut.np, shut);
+        check('G errors', p.__errs.length === 0, p.__errs);
         await ctx.close();
     }
     // iPhone: no volume button; landscape/desktop: no tools row

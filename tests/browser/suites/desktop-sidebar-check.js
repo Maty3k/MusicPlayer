@@ -119,6 +119,8 @@ const check = (name, ok, info) => results.push({ name, ok: !!ok, info });
                 s.rows.length === ids.length && s.rows.every((r, i) => r.id === ids[i] && r.name === m[r.id].name && r.count === `${m[r.id].songCount} ${m[r.id].songCount === 1 ? 'song' : 'songs'}`), { rows: s.rows, ids });
             const playing = s.rows.filter(r => r.playing);
             check(`${tag} A only the playing playlist is marked (amber + bars)`, playing.length === 1 && playing[0].id === active && playing[0].eq && s.rows.filter(r => r.eq).length === 1, { playing, active });
+            const state = await p.evaluate(() => [...document.querySelectorAll('#dvSideList .dv-side-pl')].filter((r) => { const e = r.querySelector('.dv-side-state'), c = getComputedStyle(e); return /^Playing\b/.test(e.textContent) && !e.closest('[aria-hidden="true"]') && c.display !== 'none' && c.visibility !== 'hidden'; }).map((r) => r.dataset.playlist));
+            check(`${tag} A a screen reader hears "Playing" on that one only`, state.join() === active, state);
             check(`${tag} A on the collection: Home is current, no playlist is`, s.home === 'page' && !s.search && s.rows.every(r => !r.current), s);
             const sem = await p.evaluate(() => {
                 const nav = document.getElementById('dvSide');
@@ -295,6 +297,17 @@ const check = (name, ok, info) => results.push({ name, ok: !!ok, info });
             await p.evaluate(() => savePlaylistEdit()); await p.waitForTimeout(600);
             const g5 = await p.evaluate((i) => document.querySelector(`#dvSideList [data-playlist="${i}"]`).style.getPropertyValue('--pl-color'), id2);
             check(`${tag} G a recolour reaches the row`, g5.trim() === '#ff8fa3', g5);
+            // Another song's cover picked for it reaches the row too
+            const g6 = await p.evaluate(async () => {
+                const id = Object.keys(playlistsMeta).find((k) => new Set((playlistsMeta[k].covers || []).map((c) => c.url)).size > 1);
+                if (!id) return null;
+                const src = () => document.querySelector(`#dvSideList [data-playlist="${id}"] .dv-side-art img`).getAttribute('src');
+                const before = src(), pick = playlistsMeta[id].covers.find((c) => c.url !== before);
+                showPlaylistEditModal(id); selectedCoverIndex = pick.index;
+                await savePlaylistEdit(); await new Promise((r) => setTimeout(r, 500));
+                return { before, after: src(), want: pick.url };
+            });
+            check(`${tag} G a new cover reaches the row`, !!g6 && g6.after === g6.want && g6.after !== g6.before, g6);
             check(`${tag} F/G errors`, p.__errs.length === 0, p.__errs);
             await ctx.close();
         }

@@ -215,6 +215,13 @@ const LRC = Array.from({ length: 30 }, (_, i) => `[00:${String(i * 2).padStart(2
         check('D portrait phone: no split', s.grid !== 'grid', { grid: s.grid });
         await port.ctx.close();
 
+        // A very small phone on its side (under 600px wide) keeps the portrait layout, tabs and all
+        const tiny = await open({ width: 568, height: 320 });
+        await tiny.p.evaluate(() => showPlaylistPicker()); await tiny.p.waitForTimeout(500);
+        const t = await tiny.p.evaluate(() => { const r = document.getElementById('mTabs').getBoundingClientRect(); return { tabs: r.height > 0 && r.bottom <= innerHeight + 1, home: !!document.documentElement.dataset.mTab, dv2: document.documentElement.classList.contains('dv2') }; });
+        check('D a very small phone (568x320) keeps the tabs on its side', t.tabs && t.home && !t.dv2, t);
+        await tiny.ctx.close();
+
         const desk = await open({ width: 1440, height: 900 }, { touch: false });
         const d = await layout(desk.p);
         check('D desktop: no split, no phone transport', d.grid !== 'grid' && (!d.transport || d.transport.d === 'none'), { grid: d.grid, transport: d.transport });
